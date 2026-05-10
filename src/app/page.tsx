@@ -9,8 +9,8 @@ export default function HomePage() {
         <span className="text-2xl font-bold text-indigo-600">Spacia</span>
         <div className="flex items-center gap-4">
           <Link href="/listings" className="text-gray-600 hover:text-gray-900 text-sm">Browse</Link>
-          <Link href="/auth/login" className="text-gray-600 hover:text-gray-900 text-sm">Log in</Link>
-          <Link href="/auth/signup" className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 transition-colors">
+          <Link href="/login" className="text-gray-600 hover:text-gray-900 text-sm">Log in</Link>
+          <Link href="/signup" className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 transition-colors">
             Get started
           </Link>
         </div>
@@ -64,7 +64,7 @@ export default function HomePage() {
         <div className="max-w-2xl mx-auto px-6">
           <h2 className="text-3xl font-bold text-gray-900 mb-4">Are you a landlord or agent?</h2>
           <p className="text-gray-500 mb-8">List your property and reach thousands of students actively searching for accommodation.</p>
-          <Link href="/auth/signup?role=landlord" className="bg-indigo-600 text-white px-8 py-3 rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors">
+          <Link href="/signup?role=landlord" className="bg-indigo-600 text-white px-8 py-3 rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors">
             List your property
           </Link>
         </div>
@@ -72,7 +72,7 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="border-t border-gray-100 py-8 text-center text-sm text-gray-400">
-        © {new Date().getFullYear()} Spacia. Student housing made simple.
+        © 2025 Spacia. Student housing made simple.
       </footer>
     </main>
   )

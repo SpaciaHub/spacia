@@ -1,3 +1,5 @@
+'use client'
+
 export default function FilterPanel() {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-6">
