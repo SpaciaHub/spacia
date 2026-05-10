@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import { MapPin, Clock, Shield, Camera, Bookmark } from 'lucide-react'
 
