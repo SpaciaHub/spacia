@@ -1,0 +1,44 @@
+import mongoose, { Schema, Document } from 'mongoose'
+
+export interface IUser extends Document {
+  full_name: string
+  email: string
+  phone: string
+  password: string
+  role: 'student' | 'landlord' | 'agent' | 'admin'
+  avatar_url?: string
+  university?: string
+  level?: string
+  student_id?: string
+  business_name?: string
+  nin?: string
+  cac_number?: string
+  verification_status: 'unverified' | 'pending' | 'verified' | 'suspended'
+  universities?: string[]
+  is_active: boolean
+  created_at: Date
+}
+
+const UserSchema = new Schema<IUser>({
+  full_name: { type: String, required: true, trim: true },
+  email: { type: String, required: true, unique: true, lowercase: true },
+  phone: { type: String, required: true },
+  password: { type: String, required: true },
+  role: { type: String, enum: ['student', 'landlord', 'agent', 'admin'], required: true },
+  avatar_url: String,
+  university: String,
+  level: String,
+  student_id: String,
+  business_name: String,
+  nin: String,
+  cac_number: String,
+  verification_status: {
+    type: String,
+    enum: ['unverified', 'pending', 'verified', 'suspended'],
+    default: 'unverified',
+  },
+  universities: [String],
+  is_active: { type: Boolean, default: true },
+}, { timestamps: true })
+
+export default mongoose.model<IUser>('User', UserSchema)

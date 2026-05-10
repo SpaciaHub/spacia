@@ -1,0 +1,33 @@
+import mongoose, { Schema, Document } from 'mongoose'
+
+export interface IReport extends Document {
+  reporter_id: mongoose.Types.ObjectId
+  reported_user_id?: mongoose.Types.ObjectId
+  reported_listing_id?: mongoose.Types.ObjectId
+  reason: 'scam' | 'misleading' | 'harassment' | 'fake_listing' | 'other'
+  evidence_url?: string
+  notes?: string
+  status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
+  reviewed_by?: mongoose.Types.ObjectId
+}
+
+const ReportSchema = new Schema<IReport>({
+  reporter_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  reported_user_id: { type: Schema.Types.ObjectId, ref: 'User' },
+  reported_listing_id: { type: Schema.Types.ObjectId, ref: 'Listing' },
+  reason: {
+    type: String,
+    enum: ['scam', 'misleading', 'harassment', 'fake_listing', 'other'],
+    required: true,
+  },
+  evidence_url: String,
+  notes: String,
+  status: {
+    type: String,
+    enum: ['pending', 'reviewing', 'resolved', 'dismissed'],
+    default: 'pending',
+  },
+  reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' },
+}, { timestamps: true })
+
+export default mongoose.model<IReport>('Report', ReportSchema)

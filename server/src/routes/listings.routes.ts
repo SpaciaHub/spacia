@@ -1,0 +1,17 @@
+import { Router } from 'express'
+import {
+  getListings, getListing, createListing,
+  updateListing, deleteListing, getMyListings,
+} from '../controllers/listings.controller'
+import { authenticate, requireRole } from '../middleware/auth'
+
+const router = Router()
+
+router.get('/', getListings)
+router.get('/mine', authenticate, requireRole('landlord', 'agent'), getMyListings)
+router.get('/:id', getListing)
+router.post('/', authenticate, requireRole('landlord', 'agent'), createListing)
+router.put('/:id', authenticate, requireRole('landlord', 'agent'), updateListing)
+router.delete('/:id', authenticate, requireRole('landlord', 'agent'), deleteListing)
+
+export default router
