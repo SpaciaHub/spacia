@@ -4,19 +4,19 @@ import FilterPanel from '@/components/listings/FilterPanel'
 
 export default function ListingsPage() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-zinc-950">
       {/* Header */}
-      <div className="bg-white border-b border-gray-100 px-6 py-4">
+      <div className="bg-zinc-900 border-b border-zinc-800 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
-          <div className="flex-1 flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5">
-            <Search className="w-4 h-4 text-gray-400 shrink-0" />
+          <div className="flex-1 flex items-center gap-3 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5">
+            <Search className="w-4 h-4 text-zinc-500 shrink-0" />
             <input
               type="text"
               placeholder="Search by university, area, or property type..."
-              className="flex-1 bg-transparent outline-none text-sm text-gray-700 placeholder-gray-400"
+              className="flex-1 bg-transparent outline-none text-sm text-white placeholder-zinc-500"
             />
           </div>
-          <button className="flex items-center gap-2 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors">
+          <button className="flex items-center gap-2 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 transition-colors">
             <SlidersHorizontal className="w-4 h-4" />
             Filters
           </button>
@@ -32,8 +32,8 @@ export default function ListingsPage() {
         {/* Listings grid */}
         <div className="flex-1">
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-gray-500">Showing results near <span className="font-medium text-gray-900">UNILAG</span></p>
-            <select className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 outline-none text-gray-600">
+            <p className="text-sm text-zinc-500">Showing results near <span className="font-medium text-white">UNILAG</span></p>
+            <select className="text-sm bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 outline-none text-zinc-300">
               <option>Verified first</option>
               <option>Newest</option>
               <option>Price: Low to High</option>
