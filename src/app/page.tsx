@@ -1,7 +1,7 @@
-import Link from 'next/link'
-import { Search, Shield, Camera, Star } from 'lucide-react'
+import { Shield, Camera, Star } from 'lucide-react'
 import LandingNav from '@/components/landing/LandingNav'
 import LandingCTA from '@/components/landing/LandingCTA'
+import LandingSearch from '@/components/landing/LandingSearch'
 
 export default function HomePage() {
   return (
@@ -20,17 +20,7 @@ export default function HomePage() {
         <p className="text-xl text-zinc-400 mb-10 max-w-2xl mx-auto">
           Verified student housing near Nigerian universities. Browse 360° virtual tours, connect with vetted landlords, and secure your room from anywhere.
         </p>
-        <div className="flex items-center gap-3 max-w-xl mx-auto bg-zinc-900 border border-zinc-700 rounded-xl p-2">
-          <Search className="w-5 h-5 text-zinc-500 ml-2" />
-          <input
-            type="text"
-            placeholder="Search by university or area..."
-            className="flex-1 bg-transparent outline-none text-white placeholder-zinc-500 text-sm"
-          />
-          <Link href="/listings" className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-indigo-500 transition-colors">
-            Search
-          </Link>
-        </div>
+        <LandingSearch />
       </section>
 
       {/* Features */}

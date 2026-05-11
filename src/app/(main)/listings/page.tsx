@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Search, SlidersHorizontal } from 'lucide-react'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
 import FilterPanel, { Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
@@ -30,6 +31,9 @@ function CardSkeleton() {
 
 export default function ListingsPage() {
   const { user } = useAuth()
+  const searchParams = useSearchParams()
+  const initialSearch = searchParams.get('search') ?? ''
+
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [listings, setListings] = useState<ListingData[]>([])
   const [total, setTotal] = useState(0)
@@ -37,12 +41,12 @@ export default function ListingsPage() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState('verified')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [showFilters, setShowFilters] = useState(false)
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
 
   // Debounced values — what actually triggers the fetch
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch)
   const [debouncedFilters, setDebouncedFilters] = useState<Filters>(DEFAULT_FILTERS)
 
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)

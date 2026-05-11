@@ -5,7 +5,7 @@ import Payment from '../models/Payment'
 import { AuthRequest } from '../middleware/auth'
 
 const PAYSTACK_SECRET = () => process.env.PAYSTACK_SECRET_KEY!
-const LISTING_FEE_KOBO = 50000 // ₦500 in kobo
+const LISTING_FEE_KOBO = 1000000 // ₦10,000 in kobo
 
 export async function initializePayment(req: AuthRequest, res: Response) {
   try {

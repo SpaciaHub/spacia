@@ -18,7 +18,8 @@ function AdminContent() {
 
   useEffect(() => {
     const token = localStorage.getItem('token')
-    fetch('http://localhost:5000/api/admin/stats', {
+    const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    fetch(`${base}/admin/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())

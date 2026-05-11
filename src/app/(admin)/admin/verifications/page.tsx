@@ -172,7 +172,8 @@ function QueueContent() {
 // inline request helper (admin routes need auth)
 async function request(path: string, options: RequestInit = {}) {
   const token = localStorage.getItem('token')
-  const res = await fetch(`http://localhost:5000/api${path}`, {
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+  const res = await fetch(`${base}${path}`, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers },
   })
