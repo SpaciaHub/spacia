@@ -17,6 +17,9 @@ export interface IUser extends Document {
   verification_note?: string
   email_verified: boolean
   email_verification_token?: string
+  password_reset_token?: string
+  password_reset_expires?: Date
+  saved_listings: mongoose.Types.ObjectId[]
   verification_status: 'unverified' | 'pending' | 'verified' | 'suspended'
   universities?: string[]
   is_active: boolean
