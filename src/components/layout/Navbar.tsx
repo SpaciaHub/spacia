@@ -60,6 +60,13 @@ export default function Navbar() {
                 {user.full_name?.[0]?.toUpperCase()}
               </div>
               <span className="hidden sm:block max-w-[120px] truncate">{user.full_name?.split(' ')[0]}</span>
+              <span className={`hidden sm:block text-xs font-medium px-1.5 py-0.5 rounded-md ${
+                user.role === 'landlord' || user.role === 'agent' ? 'bg-amber-500/20 text-amber-400' :
+                user.role === 'admin' ? 'bg-red-500/20 text-red-400' :
+                'bg-indigo-500/20 text-indigo-400'
+              }`}>
+                {user.role === 'agent' ? 'Agent' : user.role === 'landlord' ? 'Landlord' : user.role === 'admin' ? 'Admin' : 'Student'}
+              </span>
               <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
             </button>
 
