@@ -1,74 +1,238 @@
-import Link from 'next/link'
-import { Plus, Eye, MessageSquare, Clock, AlertCircle } from 'lucide-react'
+'use client'
 
-export default function DashboardPage() {
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight } from 'lucide-react'
+import RequireAuth from '@/components/auth/RequireAuth'
+import { useAuth } from '@/context/AuthContext'
+import { api } from '@/lib/api'
+
+type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'suspended'
+
+interface Stats {
+  listings: number
+  conversations: number
+}
+
+interface ListingItem {
+  _id: string
+  title: string
+  property_type: string
+  price_per_year: number
+  status: string
+  views: number
+  inquiries: number
+}
+
+function StatCard({ label, value, icon: Icon, loading }: { label: string; value: number; icon: React.ElementType; loading: boolean }) {
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+      <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center mb-3">
+        <Icon className="w-5 h-5 text-indigo-400" />
+      </div>
+      {loading ? (
+        <div className="h-8 w-12 bg-zinc-800 rounded animate-pulse mb-1" />
+      ) : (
+        <p className="text-2xl font-bold text-white">{value}</p>
+      )}
+      <p className="text-sm text-zinc-400 mt-0.5">{label}</p>
+    </div>
+  )
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  single_room: 'Single room',
+  self_contain: 'Self-contain',
+  mini_flat: 'Mini flat',
+  flat: 'Flat',
+  shared_room: 'Shared room',
+}
+
+function DashboardContent() {
+  const { user } = useAuth()
+  const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0 })
+  const [myListings, setMyListings] = useState<ListingItem[]>([])
+  const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const requests: Promise<unknown>[] = [
+          api.messages.getAll() as Promise<unknown[]>,
+          user?.role !== 'student' ? api.listings.getMine() as Promise<ListingItem[]> : Promise.resolve([]),
+          user?.role !== 'student' ? api.verification.getStatus() : Promise.resolve(null),
+        ]
+        const [convData, listingsData, verData] = await Promise.all(requests)
+        setStats({
+          listings: (listingsData as ListingItem[]).length,
+          conversations: (convData as unknown[]).length,
+        })
+        setMyListings((listingsData as ListingItem[]).slice(0, 5))
+        if (verData) setVerificationStatus((verData as { verification_status: VerificationStatus }).verification_status)
+      } catch {}
+      finally { setLoading(false) }
+    }
+    load()
+  }, [user])
+
   return (
     <div className="min-h-screen bg-zinc-950">
       <div className="max-w-6xl mx-auto px-6 py-8">
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Dashboard</h1>
-            <p className="text-zinc-400 text-sm mt-1">Manage your listings and inquiries</p>
+            <p className="text-zinc-400 text-sm mt-1">Welcome back, {user?.full_name?.split(' ')[0]}</p>
           </div>
-          <Link
-            href="/dashboard/listings/new"
-            className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            New listing
-          </Link>
+          {user?.role !== 'student' && (
+            <Link
+              href="/dashboard/listings/new"
+              className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              New listing
+            </Link>
+          )}
         </div>
 
-        {/* Verification banner */}
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 mb-6 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-amber-300">Your account is not yet verified</p>
-            <p className="text-xs text-amber-400/70 mt-0.5">Complete verification to list properties and gain the verified badge.</p>
+        {/* Verification banner — landlords/agents only */}
+        {user?.role !== 'student' && !loading && verificationStatus !== 'verified' && (
+          <div className={`rounded-2xl p-4 mb-6 flex items-center gap-3 ${
+            verificationStatus === 'pending'
+              ? 'bg-indigo-500/10 border border-indigo-500/30'
+              : verificationStatus === 'suspended'
+              ? 'bg-red-500/10 border border-red-500/30'
+              : 'bg-amber-500/10 border border-amber-500/30'
+          }`}>
+            <AlertCircle className={`w-5 h-5 shrink-0 ${
+              verificationStatus === 'pending' ? 'text-indigo-400'
+              : verificationStatus === 'suspended' ? 'text-red-400'
+              : 'text-amber-400'
+            }`} />
+            <div className="flex-1">
+              {verificationStatus === 'pending' ? (
+                <>
+                  <p className="text-sm font-medium text-indigo-300">Verification under review</p>
+                  <p className="text-xs text-indigo-400/70 mt-0.5">We're reviewing your documents. This usually takes 1–2 business days.</p>
+                </>
+              ) : verificationStatus === 'suspended' ? (
+                <>
+                  <p className="text-sm font-medium text-red-300">Verification rejected</p>
+                  <p className="text-xs text-red-400/70 mt-0.5">Your documents were not accepted. Please resubmit.</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-amber-300">Your account is not yet verified</p>
+                  <p className="text-xs text-amber-400/70 mt-0.5">Complete verification to gain the verified badge on your listings.</p>
+                </>
+              )}
+            </div>
+            {verificationStatus !== 'pending' && (
+              <Link href="/dashboard/verify" className="bg-amber-500 text-zinc-900 px-4 py-2 rounded-lg text-xs font-medium hover:bg-amber-400 transition-colors shrink-0">
+                {verificationStatus === 'suspended' ? 'Resubmit' : 'Get verified'}
+              </Link>
+            )}
           </div>
-          <Link href="/dashboard/verify" className="bg-amber-500 text-zinc-900 px-4 py-2 rounded-lg text-xs font-medium hover:bg-amber-400 transition-colors shrink-0">
-            Get verified
-          </Link>
-        </div>
+        )}
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          {[
-            { label: 'Total listings', value: '0', icon: Eye },
-            { label: 'Total inquiries', value: '0', icon: MessageSquare },
-            { label: 'Viewings booked', value: '0', icon: Clock },
-          ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center mb-3">
-                <Icon className="w-5 h-5 text-indigo-400" />
-              </div>
-              <p className="text-2xl font-bold text-white">{value}</p>
-              <p className="text-sm text-zinc-400 mt-0.5">{label}</p>
-            </div>
-          ))}
+          <StatCard
+            label={user?.role === 'student' ? 'Saved listings' : 'Your listings'}
+            value={stats.listings}
+            icon={Eye}
+            loading={loading}
+          />
+          <StatCard label="Conversations" value={stats.conversations} icon={MessageSquare} loading={loading} />
+          <StatCard label="Viewings booked" value={0} icon={Clock} loading={loading} />
         </div>
 
-        {/* Listings */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl">
-          <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
-            <h2 className="font-semibold text-white">Your listings</h2>
-            <Link href="/dashboard/listings" className="text-sm text-indigo-400 hover:text-indigo-300">View all</Link>
-          </div>
-          <div className="p-12 text-center">
-            <div className="w-16 h-16 bg-zinc-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Plus className="w-8 h-8 text-zinc-600" />
+        {/* Verification CTA card — landlords who are unverified or rejected */}
+        {user?.role !== 'student' && !loading && (verificationStatus === 'unverified' || verificationStatus === 'suspended') && (
+          <Link
+            href="/dashboard/verify"
+            className="flex items-center gap-4 bg-indigo-600/10 border border-indigo-500/30 rounded-2xl p-5 mb-6 hover:border-indigo-400 transition-colors group"
+          >
+            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
+              <Shield className="w-6 h-6 text-indigo-400" />
             </div>
-            <p className="text-zinc-500 text-sm mb-4">No listings yet. Create your first listing to get started.</p>
-            <Link
-              href="/dashboard/listings/new"
-              className="inline-flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Create listing
-            </Link>
+            <div className="flex-1">
+              <p className="font-semibold text-white">
+                {verificationStatus === 'suspended' ? 'Resubmit your verification documents' : 'Get your account verified'}
+              </p>
+              <p className="text-sm text-zinc-400 mt-0.5">
+                {verificationStatus === 'suspended'
+                  ? 'Your previous submission was rejected. Upload valid documents to try again.'
+                  : 'Verified landlords get a badge on listings, rank higher in search, and build tenant trust faster.'}
+              </p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0 group-hover:translate-x-1 transition-transform" />
+          </Link>
+        )}
+
+        {/* Listings table — landlords/agents only */}
+        {user?.role !== 'student' && (
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl">
+            <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
+              <h2 className="font-semibold text-white">Your listings</h2>
+              <Link href="/dashboard/listings" className="text-sm text-indigo-400 hover:text-indigo-300">View all</Link>
+            </div>
+
+            {loading ? (
+              <div className="p-6 space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-12 bg-zinc-800 rounded-xl animate-pulse" />
+                ))}
+              </div>
+            ) : myListings.length === 0 ? (
+              <div className="p-12 text-center">
+                <div className="w-16 h-16 bg-zinc-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                  <Plus className="w-8 h-8 text-zinc-600" />
+                </div>
+                <p className="text-zinc-500 text-sm mb-4">No listings yet. Create your first listing to get started.</p>
+                <Link
+                  href="/dashboard/listings/new"
+                  className="inline-flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  Create listing
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-800">
+                {myListings.map((listing) => (
+                  <div key={listing._id} className="px-6 py-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{listing.title}</p>
+                      <p className="text-xs text-zinc-500 mt-0.5">{TYPE_LABELS[listing.property_type]} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr</p>
+                    </div>
+                    <div className="flex items-center gap-4 shrink-0 text-xs text-zinc-500">
+                      <span>{listing.views} views</span>
+                      <span>{listing.inquiries} inquiries</span>
+                      <span className={`px-2 py-0.5 rounded-full font-medium ${
+                        listing.status === 'active' ? 'bg-green-500/20 text-green-400' :
+                        listing.status === 'pending' ? 'bg-amber-500/20 text-amber-400' :
+                        'bg-zinc-700 text-zinc-400'
+                      }`}>
+                        {listing.status}
+                      </span>
+                      <Link href={`/listings/${listing._id}`} className="text-indigo-400 hover:text-indigo-300">View</Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
     </div>
+  )
+}
+
+export default function DashboardPage() {
+  return (
+    <RequireAuth>
+      <DashboardContent />
+    </RequireAuth>
   )
 }

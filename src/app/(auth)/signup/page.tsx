@@ -2,10 +2,40 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { api } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 import { UserRole } from '@/types'
 
 export default function SignupPage() {
+  const router = useRouter()
+  const { setAuth } = useAuth()
   const [role, setRole] = useState<UserRole>('student')
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [university, setUniversity] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const body: Record<string, unknown> = { full_name: fullName, email, phone, password, role }
+      if (role === 'student' && university) body.university = university
+      await api.auth.signup(body)
+      const { token, user } = await api.auth.login({ email, password }) as { token: string; user: { id: string; full_name: string; email: string; role: string } }
+      setAuth(token, user)
+      router.push('/check-email')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Sign up failed')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4 py-12">
@@ -21,6 +51,7 @@ export default function SignupPage() {
           {(['student', 'landlord'] as UserRole[]).map((r) => (
             <button
               key={r}
+              type="button"
               onClick={() => setRole(r)}
               className={`py-3 rounded-xl text-sm font-medium border-2 transition-colors capitalize ${
                 role === r
@@ -33,12 +64,21 @@ export default function SignupPage() {
           ))}
         </div>
 
-        <form className="space-y-4">
+        {error && (
+          <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400">
+            {error}
+          </div>
+        )}
+
+        <form className="space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="block text-sm font-medium text-zinc-300 mb-1">Full name</label>
             <input
               type="text"
               placeholder="John Doe"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
               className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
@@ -47,6 +87,9 @@ export default function SignupPage() {
             <input
               type="email"
               placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
               className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
@@ -55,6 +98,9 @@ export default function SignupPage() {
             <input
               type="tel"
               placeholder="080XXXXXXXX"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              required
               className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
@@ -62,25 +108,18 @@ export default function SignupPage() {
           {role === 'student' && (
             <div>
               <label className="block text-sm font-medium text-zinc-300 mb-1">University</label>
-              <select className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              <select
+                value={university}
+                onChange={(e) => setUniversity(e.target.value)}
+                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              >
                 <option value="">Select your university</option>
-                <option>University of Lagos (UNILAG)</option>
-                <option>University of Ibadan (UI)</option>
-                <option>Ahmadu Bello University (ABU)</option>
-                <option>University of Nigeria, Nsukka (UNN)</option>
-                <option>Obafemi Awolowo University (OAU)</option>
+                <option value="UNILAG">University of Lagos (UNILAG)</option>
+                <option value="UI">University of Ibadan (UI)</option>
+                <option value="ABU">Ahmadu Bello University (ABU)</option>
+                <option value="UNN">University of Nigeria, Nsukka (UNN)</option>
+                <option value="OAU">Obafemi Awolowo University (OAU)</option>
               </select>
-            </div>
-          )}
-
-          {role === 'landlord' && (
-            <div>
-              <label className="block text-sm font-medium text-zinc-300 mb-1">Business name (optional)</label>
-              <input
-                type="text"
-                placeholder="Your agency name"
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              />
             </div>
           )}
 
@@ -89,15 +128,20 @@ export default function SignupPage() {
             <input
               type="password"
               placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
               className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full bg-indigo-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-500 transition-colors"
+            disabled={loading}
+            className="w-full bg-indigo-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Create account
+            {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
 

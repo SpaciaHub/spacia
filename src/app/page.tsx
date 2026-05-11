@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { Search, Shield, Camera, Star } from 'lucide-react'
+import LandingNav from '@/components/landing/LandingNav'
+import LandingCTA from '@/components/landing/LandingCTA'
 
 export default function HomePage() {
   return (
@@ -7,13 +9,7 @@ export default function HomePage() {
       {/* Nav */}
       <nav className="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
         <span className="text-2xl font-bold text-indigo-400">Spacia</span>
-        <div className="flex items-center gap-4">
-          <Link href="/listings" className="text-zinc-400 hover:text-white text-sm transition-colors">Browse</Link>
-          <Link href="/login" className="text-zinc-400 hover:text-white text-sm transition-colors">Log in</Link>
-          <Link href="/signup" className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-500 transition-colors">
-            Get started
-          </Link>
-        </div>
+        <LandingNav />
       </nav>
 
       {/* Hero */}
@@ -64,9 +60,7 @@ export default function HomePage() {
         <div className="max-w-2xl mx-auto px-6">
           <h2 className="text-3xl font-bold text-white mb-4">Are you a landlord or agent?</h2>
           <p className="text-zinc-400 mb-8">List your property and reach thousands of students actively searching for accommodation.</p>
-          <Link href="/signup?role=landlord" className="bg-indigo-600 text-white px-8 py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors">
-            List your property
-          </Link>
+          <LandingCTA />
         </div>
       </section>
 

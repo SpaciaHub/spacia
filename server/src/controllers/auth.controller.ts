@@ -1,7 +1,10 @@
 import { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import crypto from 'crypto'
 import User from '../models/User'
+import { sendVerificationEmail, sendWelcomeEmail } from '../services/email.service'
+import { AuthRequest } from '../middleware/auth'
 
 function signToken(id: string, role: string) {
   return jwt.sign({ id, role }, process.env.JWT_SECRET!, { expiresIn: '7d' })
@@ -15,14 +18,39 @@ export async function signup(req: Request, res: Response) {
     if (existing) return res.status(400).json({ message: 'Email already in use' })
 
     const hashed = await bcrypt.hash(password, 12)
+    const email_verification_token = crypto.randomBytes(32).toString('hex')
+
     const user = await User.create({
       full_name, email, phone, password: hashed, role,
       university, level, business_name,
+      email_verification_token,
     })
+
+    // Send verification email (non-blocking)
+    sendVerificationEmail(email, full_name, email_verification_token).catch(() => {})
 
     const token = signToken(user.id, user.role)
     res.status(201).json({ token, user: { id: user.id, full_name, email, role } })
   } catch (err) {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function verifyEmail(req: Request, res: Response) {
+  try {
+    const { token } = req.query
+
+    const user = await User.findOne({ email_verification_token: token })
+    if (!user) return res.status(400).json({ message: 'Invalid or expired link' })
+
+    user.email_verified = true
+    user.email_verification_token = undefined
+    await user.save()
+
+    sendWelcomeEmail(user.email, user.full_name).catch(() => {})
+
+    res.json({ message: 'Email verified' })
+  } catch {
     res.status(500).json({ message: 'Server error' })
   }
 }
@@ -40,15 +68,18 @@ export async function login(req: Request, res: Response) {
     if (!user.is_active) return res.status(403).json({ message: 'Account suspended' })
 
     const token = signToken(user.id, user.role)
-    res.json({ token, user: { id: user.id, full_name: user.full_name, email, role: user.role } })
+    res.json({
+      token,
+      user: { id: user.id, full_name: user.full_name, email, role: user.role, email_verified: user.email_verified },
+    })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
 }
 
-export async function getMe(req: Request, res: Response) {
+export async function getMe(req: AuthRequest, res: Response) {
   try {
-    const user = await User.findById((req as any).user.id).select('-password')
+    const user = await User.findById(req.user!.id).select('-password -email_verification_token')
     res.json(user)
   } catch {
     res.status(500).json({ message: 'Server error' })
