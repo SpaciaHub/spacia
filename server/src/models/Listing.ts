@@ -49,6 +49,7 @@ const ListingSchema = new Schema<IListing>({
   house_rules: String,
   photos: [String],
   has_360_tour: { type: Boolean, default: false },
+  tour_photos: [String],
   tour_url: String,
   video_url: String,
   status: {

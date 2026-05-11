@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
+import dynamic from 'next/dynamic'
+
+const PanoPreview = dynamic(() => import('@/components/listings/PanoPreview'), { ssr: false })
 import { api } from '@/lib/api'
 
 const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
@@ -20,6 +23,9 @@ function NewListingForm() {
   const [loading, setLoading] = useState(false)
   const [amenities, setAmenities] = useState<string[]>([])
   const [has360, setHas360] = useState(false)
+  const [tourMode, setTourMode] = useState<'upload' | 'url'>('upload')
+  const [tourPhotos, setTourPhotos] = useState<string[]>([])
+  const [tourUrl, setTourUrl] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
 
   function toggleAmenity(a: string) {
@@ -48,17 +54,19 @@ function NewListingForm() {
       gender_policy: get('gender_policy'),
       house_rules: get('house_rules'),
       amenities,
-      has_360_tour: has360,
+      has_360_tour: has360 && (tourPhotos.length > 0 || tourUrl.trim() !== ''),
+      tour_photos: has360 && tourMode === 'upload' ? tourPhotos : [],
+      tour_url: has360 && tourMode === 'url' ? tourUrl.trim() : undefined,
       photos,
-      status: 'active',
+      status: 'pending',
     }
 
     try {
-      await api.listings.create(body)
-      router.push('/dashboard')
+      const listing = await api.listings.create(body) as { _id: string }
+      const { authorization_url } = await api.payments.initialize(listing._id)
+      window.location.href = authorization_url
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to create listing')
-    } finally {
       setLoading(false)
     }
   }
@@ -197,7 +205,7 @@ function NewListingForm() {
             <h2 className="font-semibold text-white mb-1">Photos</h2>
             <p className="text-sm text-zinc-400 mb-4">Upload at least 5 photos. Clear, well-lit photos get more inquiries.</p>
             <PhotoUploader value={photos} onChange={setPhotos} />
-            <div className="mt-4">
+            <div className="mt-4 space-y-3">
               <label className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
                 <input
                   type="checkbox"
@@ -205,8 +213,63 @@ function NewListingForm() {
                   onChange={(e) => setHas360(e.target.checked)}
                   className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
                 />
-                I also have a 360° photo/video tour to upload
+                Add a 360° virtual tour
               </label>
+
+              {has360 && (
+                <div className="bg-zinc-800/50 rounded-xl p-4 border border-zinc-700 space-y-4">
+                  {/* Mode toggle */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTourMode('upload')}
+                      className={`py-2 rounded-lg text-sm font-medium border transition-colors ${
+                        tourMode === 'upload'
+                          ? 'border-indigo-500 bg-indigo-600/20 text-indigo-400'
+                          : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+                      }`}
+                    >
+                      Upload photos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTourMode('url')}
+                      className={`py-2 rounded-lg text-sm font-medium border transition-colors ${
+                        tourMode === 'url'
+                          ? 'border-indigo-500 bg-indigo-600/20 text-indigo-400'
+                          : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+                      }`}
+                    >
+                      Paste tour link
+                    </button>
+                  </div>
+
+                  {tourMode === 'upload' ? (
+                    <div>
+                      <p className="text-sm font-medium text-zinc-300 mb-1">Upload 360° equirectangular photos</p>
+                      <p className="text-xs text-zinc-500 mb-3">
+                        Use a 360° camera (Ricoh Theta, Insta360) or the <span className="text-indigo-400">Google Street View app</span> on your phone — it exports equirectangular images for free. Upload one photo per room.
+                      </p>
+                      <PhotoUploader value={tourPhotos} onChange={setTourPhotos} />
+                      <PanoPreview photos={tourPhotos} />
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-sm font-medium text-zinc-300 mb-1">Paste your tour link</p>
+                      <p className="text-xs text-zinc-500 mb-3">
+                        Create a free tour on <span className="text-indigo-400">kuula.co</span> or <span className="text-indigo-400">matterport.com</span>, then paste the shareable link below. It will be embedded directly on your listing.
+                      </p>
+                      <input
+                        type="url"
+                        placeholder="https://kuula.co/share/... or https://my.matterport.com/show/?m=..."
+                        value={tourUrl}
+                        onChange={(e) => setTourUrl(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -220,7 +283,7 @@ function NewListingForm() {
               disabled={loading}
               className="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Publishing…' : 'Publish listing'}
+              {loading ? 'Creating listing…' : 'Publish listing — ₦500'}
             </button>
           </div>
         </form>

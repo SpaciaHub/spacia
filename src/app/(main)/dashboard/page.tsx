@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight } from 'lucide-react'
+import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight, Bookmark } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
@@ -48,6 +48,30 @@ const TYPE_LABELS: Record<string, string> = {
   shared_room: 'Shared room',
 }
 
+function PayNowButton({ listingId }: { listingId: string }) {
+  const [loading, setLoading] = useState(false)
+
+  async function handlePay() {
+    setLoading(true)
+    try {
+      const { authorization_url } = await api.payments.initialize(listingId) as { authorization_url: string }
+      window.location.href = authorization_url
+    } catch {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <button
+      onClick={handlePay}
+      disabled={loading}
+      className="text-xs bg-amber-500 text-zinc-900 font-semibold px-3 py-1 rounded-lg hover:bg-amber-400 transition-colors disabled:opacity-60"
+    >
+      {loading ? 'Loading…' : 'Pay ₦500'}
+    </button>
+  )
+}
+
 function DashboardContent() {
   const { user } = useAuth()
   const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0 })
@@ -62,10 +86,13 @@ function DashboardContent() {
           api.messages.getAll() as Promise<unknown[]>,
           user?.role !== 'student' ? api.listings.getMine() as Promise<ListingItem[]> : Promise.resolve([]),
           user?.role !== 'student' ? api.verification.getStatus() : Promise.resolve(null),
+          user?.role === 'student' ? api.saved.getIds() : Promise.resolve({ ids: [] }),
         ]
-        const [convData, listingsData, verData] = await Promise.all(requests)
+        const [convData, listingsData, verData, savedData] = await Promise.all(requests)
         setStats({
-          listings: (listingsData as ListingItem[]).length,
+          listings: user?.role === 'student'
+            ? (savedData as { ids: string[] }).ids.length
+            : (listingsData as ListingItem[]).length,
           conversations: (convData as unknown[]).length,
         })
         setMyListings((listingsData as ListingItem[]).slice(0, 5))
@@ -170,6 +197,23 @@ function DashboardContent() {
           </Link>
         )}
 
+        {/* Saved listings CTA — students only */}
+        {user?.role === 'student' && (
+          <Link
+            href="/dashboard/saved"
+            className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-6 hover:border-zinc-600 transition-colors group"
+          >
+            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
+              <Bookmark className="w-6 h-6 text-indigo-400" />
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold text-white">Your saved listings</p>
+              <p className="text-sm text-zinc-400 mt-0.5">View all the listings you&apos;ve bookmarked</p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
+          </Link>
+        )}
+
         {/* Listings table — landlords/agents only */}
         {user?.role !== 'student' && (
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl">
@@ -216,7 +260,11 @@ function DashboardContent() {
                       }`}>
                         {listing.status}
                       </span>
-                      <Link href={`/listings/${listing._id}`} className="text-indigo-400 hover:text-indigo-300">View</Link>
+                      {listing.status === 'pending' ? (
+                        <PayNowButton listingId={listing._id} />
+                      ) : (
+                        <Link href={`/listings/${listing._id}`} className="text-indigo-400 hover:text-indigo-300">View</Link>
+                      )}
                     </div>
                   </div>
                 ))}

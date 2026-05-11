@@ -8,6 +8,9 @@ import messagesRoutes from './routes/messages.routes'
 import adminRoutes from './routes/admin.routes'
 import uploadRoutes from './routes/upload.routes'
 import verificationRoutes from './routes/verification.routes'
+import reviewsRoutes from './routes/reviews.routes'
+import savedRoutes from './routes/saved.routes'
+import paymentsRoutes from './routes/payments.routes'
 
 dotenv.config()
 
@@ -23,6 +26,9 @@ app.use('/api/conversations', messagesRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/upload', uploadRoutes)
 app.use('/api/verification', verificationRoutes)
+app.use('/api/listings/:id/reviews', reviewsRoutes)
+app.use('/api/saved', savedRoutes)
+app.use('/api/payments', paymentsRoutes)
 
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }))
 

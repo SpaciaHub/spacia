@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown } from 'lucide-react'
+import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 
@@ -31,6 +31,12 @@ export default function Navbar() {
               <MessageSquare className="w-4 h-4" />
               Messages
             </Link>
+            {user.role === 'student' && (
+              <Link href="/dashboard/saved" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
+                <Bookmark className="w-4 h-4" />
+                Saved
+              </Link>
+            )}
             <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
               <LayoutDashboard className="w-4 h-4" />
               Dashboard
@@ -69,6 +75,16 @@ export default function Navbar() {
                     <LayoutDashboard className="w-4 h-4" />
                     Dashboard
                   </Link>
+                  {user.role === 'student' && (
+                    <Link
+                      href="/dashboard/saved"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                    >
+                      <Bookmark className="w-4 h-4" />
+                      Saved listings
+                    </Link>
+                  )}
                   {user.role === 'admin' && (
                     <Link
                       href="/admin"

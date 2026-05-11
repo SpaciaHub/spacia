@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Search, SlidersHorizontal } from 'lucide-react'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
 import FilterPanel, { Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
 import { api } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 const SORT_OPTIONS = [
   { label: 'Verified first', value: 'verified' },
@@ -28,55 +29,100 @@ function CardSkeleton() {
 }
 
 export default function ListingsPage() {
+  const { user } = useAuth()
+  const [savedIds, setSavedIds] = useState<string[]>([])
   const [listings, setListings] = useState<ListingData[]>([])
   const [total, setTotal] = useState(0)
+  const [pages, setPages] = useState(1)
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState('verified')
   const [search, setSearch] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
-  const [appliedFilters, setAppliedFilters] = useState<Filters>(DEFAULT_FILTERS)
+
+  // Debounced values — what actually triggers the fetch
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedFilters, setDebouncedFilters] = useState<Filters>(DEFAULT_FILTERS)
+
+  const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const filterDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  function handleSearch(value: string) {
+    setSearch(value)
+    setPage(1)
+    if (searchDebounce.current) clearTimeout(searchDebounce.current)
+    searchDebounce.current = setTimeout(() => setDebouncedSearch(value), 400)
+  }
+
+  function handleFilterChange(next: Filters) {
+    setFilters(next)
+    setPage(1)
+    // Checkboxes/selects: 0ms (instant). Price inputs: 500ms.
+    const delay = 0
+    if (filterDebounce.current) clearTimeout(filterDebounce.current)
+    filterDebounce.current = setTimeout(() => setDebouncedFilters(next), delay)
+  }
+
+  function handlePriceChange(next: Filters) {
+    setFilters(next)
+    setPage(1)
+    if (filterDebounce.current) clearTimeout(filterDebounce.current)
+    filterDebounce.current = setTimeout(() => setDebouncedFilters(next), 500)
+  }
 
   const fetchListings = useCallback(async () => {
     setLoading(true)
     try {
-      const params: Record<string, string> = { sort }
-      if (search) params.search = search
-      if (appliedFilters.university) params.university = appliedFilters.university
-      if (appliedFilters.min_price) params.min_price = appliedFilters.min_price
-      if (appliedFilters.max_price) params.max_price = appliedFilters.max_price
-      if (appliedFilters.property_types.length) params.property_type = appliedFilters.property_types.join(',')
-      if (appliedFilters.max_distance) params.max_distance = appliedFilters.max_distance
-      if (appliedFilters.gender_policy) params.gender_policy = appliedFilters.gender_policy
-      if (appliedFilters.amenities.length) params.amenities = appliedFilters.amenities.join(',')
-      if (appliedFilters.verified_only) params.verified_only = 'true'
+      const params: Record<string, string> = { sort, page: String(page) }
+      if (debouncedSearch) params.search = debouncedSearch
+      if (debouncedFilters.university) params.university = debouncedFilters.university
+      if (debouncedFilters.min_price) params.min_price = debouncedFilters.min_price
+      if (debouncedFilters.max_price) params.max_price = debouncedFilters.max_price
+      if (debouncedFilters.property_types.length) params.property_type = debouncedFilters.property_types.join(',')
+      if (debouncedFilters.max_distance) params.max_distance = debouncedFilters.max_distance
+      if (debouncedFilters.gender_policy) params.gender_policy = debouncedFilters.gender_policy
+      if (debouncedFilters.amenities.length) params.amenities = debouncedFilters.amenities.join(',')
+      if (debouncedFilters.verified_only) params.verified_only = 'true'
 
-      const data = await api.listings.getAll(params) as { listings: ListingData[]; total: number }
+      const data = await api.listings.getAll(params) as { listings: ListingData[]; total: number; pages: number }
       setListings(data.listings)
       setTotal(data.total)
+      setPages(data.pages)
     } catch {
       setListings([])
     } finally {
       setLoading(false)
     }
-  }, [sort, search, appliedFilters])
+  }, [sort, page, debouncedSearch, debouncedFilters])
 
   useEffect(() => { fetchListings() }, [fetchListings])
 
+  useEffect(() => {
+    if (user) {
+      api.saved.getIds().then(({ ids }) => setSavedIds(ids)).catch(() => {})
+    }
+  }, [user])
+
+  function clearFilters() {
+    setFilters(DEFAULT_FILTERS)
+    setDebouncedFilters(DEFAULT_FILTERS)
+    setPage(1)
+  }
+
   const activeFilterCount = [
-    appliedFilters.university,
-    appliedFilters.min_price,
-    appliedFilters.max_price,
-    appliedFilters.max_distance,
-    appliedFilters.gender_policy,
-    appliedFilters.verified_only ? 'v' : '',
-    ...appliedFilters.property_types,
-    ...appliedFilters.amenities,
+    debouncedFilters.university,
+    debouncedFilters.min_price,
+    debouncedFilters.max_price,
+    debouncedFilters.max_distance,
+    debouncedFilters.gender_policy,
+    debouncedFilters.verified_only ? 'v' : '',
+    ...debouncedFilters.property_types,
+    ...debouncedFilters.amenities,
   ].filter(Boolean).length
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      {/* Header */}
       <div className="bg-zinc-900 border-b border-zinc-800 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
           <div className="flex-1 flex items-center gap-3 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5">
@@ -85,7 +131,7 @@ export default function ListingsPage() {
               type="text"
               placeholder="Search by university, area, or property type..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearch(e.target.value)}
               className="flex-1 bg-transparent outline-none text-sm text-white placeholder-zinc-500"
             />
           </div>
@@ -105,35 +151,28 @@ export default function ListingsPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-6 py-6 flex gap-6">
-        {/* Filter sidebar */}
         <aside className={`w-64 shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block`}>
           <FilterPanel
             filters={filters}
-            onChange={setFilters}
-            onApply={() => {
-              setAppliedFilters(filters)
-              setShowFilters(false)
-            }}
+            onChange={handleFilterChange}
+            onPriceChange={handlePriceChange}
+            onClear={clearFilters}
           />
         </aside>
 
-        {/* Listings grid */}
         <div className="flex-1">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm text-zinc-500">
               {loading ? 'Loading…' : `${total} listing${total !== 1 ? 's' : ''} found`}
               {activeFilterCount > 0 && !loading && (
-                <button
-                  onClick={() => { setFilters(DEFAULT_FILTERS); setAppliedFilters(DEFAULT_FILTERS) }}
-                  className="ml-2 text-indigo-400 hover:text-indigo-300"
-                >
+                <button onClick={clearFilters} className="ml-2 text-indigo-400 hover:text-indigo-300">
                   Clear filters
                 </button>
               )}
             </p>
             <select
               value={sort}
-              onChange={(e) => setSort(e.target.value)}
+              onChange={(e) => { setSort(e.target.value); setPage(1) }}
               className="text-sm bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 outline-none text-zinc-300"
             >
               {SORT_OPTIONS.map((o) => (
@@ -151,11 +190,43 @@ export default function ListingsPage() {
               <p className="text-zinc-500 text-sm">No listings found. Try adjusting your filters.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {listings.map((listing) => (
-                <ListingCard key={listing._id} listing={listing} />
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {listings.map((listing) => (
+                  <ListingCard key={listing._id} listing={listing} initialSaved={savedIds.includes(listing._id)} />
+                ))}
+              </div>
+
+              {pages > 1 && (
+                <div className="flex items-center justify-center gap-2 mt-8">
+                  <button
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page === 1}
+                    className="px-4 py-2 rounded-lg text-sm border border-zinc-700 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Previous
+                  </button>
+                  {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setPage(p)}
+                      className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
+                        p === page ? 'bg-indigo-600 text-white' : 'border border-zinc-700 text-zinc-400 hover:bg-zinc-800'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setPage((p) => Math.min(pages, p + 1))}
+                    disabled={page === pages}
+                    className="px-4 py-2 rounded-lg text-sm border border-zinc-700 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

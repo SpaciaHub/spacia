@@ -25,7 +25,8 @@ export const DEFAULT_FILTERS: Filters = {
 interface Props {
   filters: Filters
   onChange: (f: Filters) => void
-  onApply: () => void
+  onPriceChange: (f: Filters) => void
+  onClear: () => void
 }
 
 const selectClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
@@ -37,10 +38,18 @@ const PROPERTY_TYPES = [
   { label: 'Flat', value: 'flat' },
   { label: 'Shared room', value: 'shared_room' },
 ]
+
 const AMENITIES = ['Generator', 'WiFi', 'Running water', 'Security', 'Parking']
 
-export default function FilterPanel({ filters, onChange, onApply }: Props) {
-  function toggle<K extends 'property_types' | 'amenities'>(key: K, value: string) {
+const GENDER_OPTIONS = [
+  { label: 'Any', value: '' },
+  { label: 'Mixed', value: 'mixed' },
+  { label: 'Female only', value: 'female_only' },
+  { label: 'Male only', value: 'male_only' },
+]
+
+export default function FilterPanel({ filters, onChange, onPriceChange, onClear }: Props) {
+  function toggleArray<K extends 'property_types' | 'amenities'>(key: K, value: string) {
     const arr = filters[key] as string[]
     onChange({
       ...filters,
@@ -48,10 +57,26 @@ export default function FilterPanel({ filters, onChange, onApply }: Props) {
     })
   }
 
+  const hasActive = !!(
+    filters.university || filters.min_price || filters.max_price ||
+    filters.max_distance || filters.gender_policy || filters.verified_only ||
+    filters.property_types.length || filters.amenities.length
+  )
+
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-6">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-5 sticky top-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-white">Filters</h3>
+        {hasActive && (
+          <button onClick={onClear} className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
+            Clear all
+          </button>
+        )}
+      </div>
+
+      {/* University */}
       <div>
-        <h3 className="text-sm font-semibold text-white mb-3">University</h3>
+        <p className="text-xs font-medium text-zinc-400 mb-2">University</p>
         <select
           value={filters.university}
           onChange={(e) => onChange({ ...filters, university: e.target.value })}
@@ -66,36 +91,38 @@ export default function FilterPanel({ filters, onChange, onApply }: Props) {
         </select>
       </div>
 
+      {/* Price */}
       <div>
-        <h3 className="text-sm font-semibold text-white mb-3">Price range (₦/year)</h3>
+        <p className="text-xs font-medium text-zinc-400 mb-2">Price range (₦/year)</p>
         <div className="flex gap-2">
           <input
             type="number"
             placeholder="Min"
             value={filters.min_price}
-            onChange={(e) => onChange({ ...filters, min_price: e.target.value })}
+            onChange={(e) => onPriceChange({ ...filters, min_price: e.target.value })}
             className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <input
             type="number"
             placeholder="Max"
             value={filters.max_price}
-            onChange={(e) => onChange({ ...filters, max_price: e.target.value })}
+            onChange={(e) => onPriceChange({ ...filters, max_price: e.target.value })}
             className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
       </div>
 
+      {/* Property type */}
       <div>
-        <h3 className="text-sm font-semibold text-white mb-3">Property type</h3>
+        <p className="text-xs font-medium text-zinc-400 mb-2">Property type</p>
         <div className="space-y-2">
           {PROPERTY_TYPES.map(({ label, value }) => (
-            <label key={value} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
+            <label key={value} className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={filters.property_types.includes(value)}
-                onChange={() => toggle('property_types', value)}
-                className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+                onChange={() => toggleArray('property_types', value)}
+                className="rounded border-zinc-600 bg-zinc-800 text-indigo-600 focus:ring-indigo-500"
               />
               {label}
             </label>
@@ -103,8 +130,9 @@ export default function FilterPanel({ filters, onChange, onApply }: Props) {
         </div>
       </div>
 
+      {/* Distance */}
       <div>
-        <h3 className="text-sm font-semibold text-white mb-3">Distance from campus</h3>
+        <p className="text-xs font-medium text-zinc-400 mb-2">Distance from campus</p>
         <select
           value={filters.max_distance}
           onChange={(e) => onChange({ ...filters, max_distance: e.target.value })}
@@ -117,38 +145,38 @@ export default function FilterPanel({ filters, onChange, onApply }: Props) {
         </select>
       </div>
 
+      {/* Gender policy */}
       <div>
-        <h3 className="text-sm font-semibold text-white mb-3">Gender policy</h3>
-        <div className="space-y-2">
-          {[
-            { label: 'Mixed', value: 'mixed' },
-            { label: 'Female only', value: 'female_only' },
-            { label: 'Male only', value: 'male_only' },
-          ].map(({ label, value }) => (
-            <label key={value} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
-              <input
-                type="radio"
-                name="gender"
-                checked={filters.gender_policy === value}
-                onChange={() => onChange({ ...filters, gender_policy: value })}
-                className="border-zinc-600 text-indigo-600"
-              />
+        <p className="text-xs font-medium text-zinc-400 mb-2">Gender policy</p>
+        <div className="flex flex-wrap gap-2">
+          {GENDER_OPTIONS.map(({ label, value }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onChange({ ...filters, gender_policy: value })}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                filters.gender_policy === value
+                  ? 'border-indigo-500 bg-indigo-600/20 text-indigo-400'
+                  : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+              }`}
+            >
               {label}
-            </label>
+            </button>
           ))}
         </div>
       </div>
 
+      {/* Amenities */}
       <div>
-        <h3 className="text-sm font-semibold text-white mb-3">Amenities</h3>
+        <p className="text-xs font-medium text-zinc-400 mb-2">Amenities</p>
         <div className="space-y-2">
           {AMENITIES.map((a) => (
-            <label key={a} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
+            <label key={a} className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={filters.amenities.includes(a)}
-                onChange={() => toggle('amenities', a)}
-                className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+                onChange={() => toggleArray('amenities', a)}
+                className="rounded border-zinc-600 bg-zinc-800 text-indigo-600 focus:ring-indigo-500"
               />
               {a}
             </label>
@@ -156,31 +184,17 @@ export default function FilterPanel({ filters, onChange, onApply }: Props) {
         </div>
       </div>
 
+      {/* Verified only */}
       <div className="pt-2 border-t border-zinc-800">
-        <label className="flex items-center gap-2 text-sm font-medium text-zinc-300 cursor-pointer">
+        <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
           <input
             type="checkbox"
             checked={filters.verified_only}
             onChange={(e) => onChange({ ...filters, verified_only: e.target.checked })}
-            className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+            className="rounded border-zinc-600 bg-zinc-800 text-indigo-600 focus:ring-indigo-500"
           />
           Verified landlords only
         </label>
-      </div>
-
-      <div className="flex gap-2">
-        <button
-          onClick={() => onChange(DEFAULT_FILTERS)}
-          className="flex-1 border border-zinc-700 text-zinc-400 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
-        >
-          Clear
-        </button>
-        <button
-          onClick={onApply}
-          className="flex-1 bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
-        >
-          Apply
-        </button>
       </div>
     </div>
   )

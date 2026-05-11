@@ -1,11 +1,14 @@
 'use client'
 
 import { use, useEffect, useState } from 'react'
-import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock } from 'lucide-react'
+import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import dynamic from 'next/dynamic'
+
+const PanoViewer = dynamic(() => import('@/components/listings/PanoViewer'), { ssr: false })
 
 interface Landlord {
   _id: string
@@ -32,7 +35,21 @@ interface Listing {
   house_rules?: string
   photos: string[]
   has_360_tour: boolean
+  tour_photos?: string[]
+  tour_url?: string
   landlord_id: Landlord
+}
+
+interface Review {
+  _id: string
+  rating: number
+  accuracy_rating: number
+  responsiveness_rating: number
+  value_rating: number
+  safety_rating: number
+  comment: string
+  createdAt: string
+  student_id: { _id: string; full_name: string }
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -58,20 +75,62 @@ const AMENITY_ICONS: Record<string, React.ElementType> = {
   Parking: Car,
 }
 
+const SUB_RATINGS = [
+  { key: 'accuracy_rating', label: 'Accuracy' },
+  { key: 'responsiveness_rating', label: 'Responsiveness' },
+  { key: 'value_rating', label: 'Value' },
+  { key: 'safety_rating', label: 'Safety' },
+] as const
+
+function StarRow({ value, onChange, size = 5 }: { value: number; onChange?: (v: number) => void; size?: number }) {
+  return (
+    <div className="flex gap-0.5">
+      {Array.from({ length: size }, (_, i) => i + 1).map((n) => (
+        <Star
+          key={n}
+          className={`w-4 h-4 ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'} ${onChange ? 'cursor-pointer' : ''}`}
+          onClick={() => onChange?.(n)}
+        />
+      ))}
+    </div>
+  )
+}
+
 export default function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const { user } = useAuth()
   const router = useRouter()
+
   const [listing, setListing] = useState<Listing | null>(null)
   const [loading, setLoading] = useState(true)
   const [activePhoto, setActivePhoto] = useState(0)
+  const [showTour, setShowTour] = useState(false)
+
+  // Contact
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
 
+  // Reviews
+  const [reviews, setReviews] = useState<Review[]>([])
+  const [avgRating, setAvgRating] = useState<number | null>(null)
+  const [showReviewForm, setShowReviewForm] = useState(false)
+  const [submittingReview, setSubmittingReview] = useState(false)
+  const [reviewError, setReviewError] = useState('')
+  const [newReview, setNewReview] = useState({
+    rating: 0,
+    accuracy_rating: 0,
+    responsiveness_rating: 0,
+    value_rating: 0,
+    safety_rating: 0,
+    comment: '',
+  })
+
   useEffect(() => {
-    api.listings.getOne(id).then((data) => {
-      setListing(data as Listing)
-    }).catch(() => {}).finally(() => setLoading(false))
+    api.listings.getOne(id).then((data) => setListing(data as Listing)).catch(() => {}).finally(() => setLoading(false))
+    api.reviews.getForListing(id).then((data: any) => {
+      setReviews(data.reviews)
+      setAvgRating(data.avg)
+    }).catch(() => {})
   }, [id])
 
   async function handleContact(e: React.FormEvent) {
@@ -84,6 +143,30 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       router.push('/messages')
     } catch {}
     finally { setSending(false) }
+  }
+
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!user) { router.push('/login'); return }
+    setReviewError('')
+    const { rating, accuracy_rating, responsiveness_rating, value_rating, safety_rating, comment } = newReview
+    if (!rating || !accuracy_rating || !responsiveness_rating || !value_rating || !safety_rating) {
+      setReviewError('Please fill in all star ratings')
+      return
+    }
+    if (!comment.trim()) { setReviewError('Please write a comment'); return }
+    setSubmittingReview(true)
+    try {
+      const review = await api.reviews.create(id, newReview) as Review
+      setReviews((prev) => [review, ...prev])
+      setAvgRating((prev) => prev === null ? rating : (prev * reviews.length + rating) / (reviews.length + 1))
+      setShowReviewForm(false)
+      setNewReview({ rating: 0, accuracy_rating: 0, responsiveness_rating: 0, value_rating: 0, safety_rating: 0, comment: '' })
+    } catch (err: any) {
+      setReviewError(err.message || 'Failed to submit review')
+    } finally {
+      setSubmittingReview(false)
+    }
   }
 
   if (loading) {
@@ -104,9 +187,29 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const verified = listing.landlord_id?.verification_status === 'verified'
+  const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
+  const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
+  const hasTour = hasTour || !!listing.tour_url
 
   return (
     <div className="min-h-screen bg-zinc-950">
+      {/* Uploaded 360° photos — PSV viewer */}
+      {showTour && hasTour && (
+        <PanoViewer photos={tourPhotos} title={listing.title} onClose={() => setShowTour(false)} />
+      )}
+      {/* External tour URL — iframe overlay */}
+      {showTour && tourPhotos.length === 0 && listing.tour_url && (
+        <div className="fixed inset-0 z-50 bg-black flex flex-col" style={{ height: '100dvh' }}>
+          <div className="flex items-center justify-between px-4 py-3 bg-zinc-900 border-b border-zinc-800">
+            <span className="text-sm font-medium text-white">{listing.title} — 3D Tour</span>
+            <button onClick={() => setShowTour(false)} className="p-1.5 rounded-full hover:bg-zinc-800 transition-colors">
+              <X className="w-4 h-4 text-zinc-400" />
+            </button>
+          </div>
+          <iframe src={listing.tour_url} className="flex-1 w-full" allow="xr-spatial-tracking; fullscreen" allowFullScreen />
+        </div>
+      )}
+
       <div className="border-b border-zinc-800 px-6 py-4 bg-zinc-900">
         <Link href="/listings" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white transition-colors w-fit">
           <ChevronLeft className="w-4 h-4" />
@@ -120,11 +223,14 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           <div className="mb-8">
             <div className="relative rounded-2xl overflow-hidden h-80 bg-zinc-800 mb-2">
               <img src={listing.photos[activePhoto]} alt={listing.title} className="w-full h-full object-cover" />
-              {listing.has_360_tour && (
-                <div className="absolute top-3 left-3 bg-zinc-900/90 backdrop-blur-sm rounded-lg px-3 py-1 text-xs font-medium text-indigo-400 flex items-center gap-1 border border-zinc-700">
-                  <Camera className="w-3 h-3" />
-                  360° Tour available
-                </div>
+              {hasTour && (
+                <button
+                  onClick={() => setShowTour(true)}
+                  className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-zinc-900/95 backdrop-blur-sm rounded-full px-4 py-2 text-sm font-medium text-white flex items-center gap-2 border border-zinc-700 hover:bg-zinc-800 transition-colors shadow-lg"
+                >
+                  <Camera className="w-4 h-4 text-indigo-400" />
+                  3D Tour {tourPhotos.length > 1 ? `(${tourPhotos.length} rooms)` : ''}
+                </button>
               )}
             </div>
             {listing.photos.length > 1 && (
@@ -138,20 +244,17 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2 mb-8 rounded-2xl overflow-hidden h-80">
-            <div className="col-span-2 bg-zinc-800 relative flex items-center justify-center">
-              {listing.has_360_tour && (
-                <div className="absolute top-3 left-3 bg-zinc-900/90 backdrop-blur-sm rounded-lg px-3 py-1 text-xs font-medium text-indigo-400 flex items-center gap-1 border border-zinc-700">
-                  <Camera className="w-3 h-3" />
-                  360° Tour available
-                </div>
-              )}
-              <p className="text-zinc-600 text-sm">No photos yet</p>
-            </div>
-            <div className="grid grid-rows-2 gap-2">
-              <div className="bg-zinc-700 rounded" />
-              <div className="bg-zinc-700 rounded" />
-            </div>
+          <div className="relative rounded-2xl h-80 bg-zinc-800 flex items-center justify-center mb-8">
+            {hasTour && (
+              <button
+                onClick={() => setShowTour(true)}
+                className="absolute top-3 left-3 bg-zinc-900/90 backdrop-blur-sm rounded-lg px-3 py-1.5 text-xs font-medium text-indigo-400 flex items-center gap-1.5 border border-zinc-700 hover:bg-zinc-800 transition-colors"
+              >
+                <Camera className="w-3 h-3" />
+                View 360° Tour
+              </button>
+            )}
+            <p className="text-zinc-600 text-sm">No photos yet</p>
           </div>
         )}
 
@@ -173,15 +276,15 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
                 <h1 className="text-2xl font-bold text-white mb-1">{listing.title}</h1>
                 <div className="flex items-center gap-4 text-sm text-zinc-400 flex-wrap">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-4 h-4" />
-                    {listing.address}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-4 h-4" />
-                    {listing.distance_minutes} min walk to {listing.nearest_university}
-                  </span>
+                  <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{listing.address}</span>
+                  <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{listing.distance_minutes} min walk to {listing.nearest_university}</span>
                 </div>
+                {avgRating !== null && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <StarRow value={Math.round(avgRating)} />
+                    <span className="text-sm text-zinc-400">{avgRating.toFixed(1)} · {reviews.length} review{reviews.length !== 1 ? 's' : ''}</span>
+                  </div>
+                )}
               </div>
               <div className="text-right shrink-0">
                 <p className="text-2xl font-bold text-white">₦{listing.price_per_year.toLocaleString('en-NG')}</p>
@@ -242,6 +345,87 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   {verified && <p className="text-xs text-green-400 flex items-center gap-1 mt-0.5"><Shield className="w-3 h-3" />Verified</p>}
                 </div>
               </div>
+            </div>
+
+            {/* Reviews */}
+            <div className="border-t border-zinc-800 py-6">
+              <div className="flex items-center justify-between mb-5">
+                <h2 className="font-semibold text-white">
+                  Reviews {reviews.length > 0 && <span className="text-zinc-500 font-normal text-sm">({reviews.length})</span>}
+                </h2>
+                {user?.role === 'student' && !alreadyReviewed && !showReviewForm && (
+                  <button
+                    onClick={() => setShowReviewForm(true)}
+                    className="text-sm text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
+                  >
+                    Write a review
+                  </button>
+                )}
+              </div>
+
+              {showReviewForm && (
+                <form onSubmit={handleReviewSubmit} className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 mb-6 space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-zinc-300 mb-2">Overall rating</p>
+                    <StarRow value={newReview.rating} onChange={(v) => setNewReview((r) => ({ ...r, rating: v }))} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    {SUB_RATINGS.map(({ key, label }) => (
+                      <div key={key}>
+                        <p className="text-xs text-zinc-400 mb-1">{label}</p>
+                        <StarRow value={newReview[key]} onChange={(v) => setNewReview((r) => ({ ...r, [key]: v }))} />
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <textarea
+                      rows={3}
+                      placeholder="Share your experience with this property…"
+                      value={newReview.comment}
+                      onChange={(e) => setNewReview((r) => ({ ...r, comment: e.target.value }))}
+                      className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                    />
+                  </div>
+                  {reviewError && <p className="text-sm text-red-400">{reviewError}</p>}
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setShowReviewForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={submittingReview} className="flex-1 bg-indigo-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50">
+                      {submittingReview ? 'Submitting…' : 'Submit review'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {reviews.length === 0 ? (
+                <p className="text-zinc-500 text-sm">No reviews yet. Be the first to leave one.</p>
+              ) : (
+                <div className="space-y-5">
+                  {reviews.map((r) => (
+                    <div key={r._id} className="border-b border-zinc-800 pb-5 last:border-0">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-medium text-white">
+                            {r.student_id.full_name[0]}
+                          </div>
+                          <span className="text-sm font-medium text-white">{r.student_id.full_name}</span>
+                        </div>
+                        <span className="text-xs text-zinc-500">{new Date(r.createdAt).toLocaleDateString('en-NG', { month: 'short', year: 'numeric' })}</span>
+                      </div>
+                      <StarRow value={r.rating} />
+                      <p className="text-sm text-zinc-400 mt-2 leading-relaxed">{r.comment}</p>
+                      <div className="flex gap-4 mt-3">
+                        {SUB_RATINGS.map(({ key, label }) => (
+                          <div key={key} className="text-xs text-zinc-500">
+                            {label}: <span className="text-amber-400">{r[key]}★</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

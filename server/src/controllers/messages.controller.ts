@@ -36,7 +36,8 @@ export async function getConversation(req: AuthRequest, res: Response) {
 
 export async function startConversation(req: AuthRequest, res: Response) {
   try {
-    const { listing_id, message } = req.body
+    const { listing_id, content, message } = req.body
+    const text = content || message
     const student_id = req.user!.id
 
     const listing = await Listing.findById(listing_id)
@@ -49,16 +50,19 @@ export async function startConversation(req: AuthRequest, res: Response) {
         listing_id,
         student_id,
         landlord_id: listing.landlord_id,
-        messages: [{ sender_id: student_id, content: message }],
+        messages: [{ sender_id: student_id, content: text }],
         last_message_at: new Date(),
       })
       await Listing.findByIdAndUpdate(listing_id, { $inc: { inquiries: 1 } })
     } else {
-      conversation.messages.push({ sender_id: student_id as any, content: message, created_at: new Date() })
+      conversation.messages.push({ sender_id: student_id as any, content: text, created_at: new Date() })
       conversation.last_message_at = new Date()
       await conversation.save()
     }
 
+    await conversation.populate('listing_id', 'title photos price_per_year address')
+    await conversation.populate('student_id', 'full_name avatar_url')
+    await conversation.populate('landlord_id', 'full_name avatar_url verification_status')
     res.status(201).json(conversation)
   } catch {
     res.status(500).json({ message: 'Server error' })
@@ -75,7 +79,10 @@ export async function sendMessage(req: AuthRequest, res: Response) {
     conversation.last_message_at = new Date()
     await conversation.save()
 
-    res.json(conversation.messages[conversation.messages.length - 1])
+    await conversation.populate('listing_id', 'title photos price_per_year address')
+    await conversation.populate('student_id', 'full_name avatar_url')
+    await conversation.populate('landlord_id', 'full_name avatar_url verification_status')
+    res.json(conversation)
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
