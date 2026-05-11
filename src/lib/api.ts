@@ -60,6 +60,14 @@ export const api = {
     start: (body: object) => request('/conversations', { method: 'POST', body: JSON.stringify(body) }),
     send: (id: string, body: object) => request(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify(body) }),
   },
+  viewings: {
+    request: (body: object) => request('/viewings', { method: 'POST', body: JSON.stringify(body) }),
+    getAll: () => request('/viewings'),
+    updateStatus: (id: string, status: string) => request(`/viewings/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  },
+  reports: {
+    create: (body: object) => request('/reports', { method: 'POST', body: JSON.stringify(body) }),
+  },
   upload: {
     photos: async (files: File[]): Promise<string[]> => {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null

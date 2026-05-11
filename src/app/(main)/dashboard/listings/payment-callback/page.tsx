@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
@@ -94,7 +94,14 @@ export default function PaymentCallbackPage() {
         <div className="mb-6 text-center">
           <Link href="/" className="text-2xl font-bold text-indigo-400">Spacia</Link>
         </div>
-        <PaymentCallbackContent />
+        <Suspense fallback={
+          <div className="flex flex-col items-center gap-4">
+            <div className="w-14 h-14 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+            <p className="text-white font-semibold">Confirming your payment…</p>
+          </div>
+        }>
+          <PaymentCallbackContent />
+        </Suspense>
       </div>
     </div>
   )

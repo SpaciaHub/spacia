@@ -1,0 +1,25 @@
+import mongoose, { Schema, Document } from 'mongoose'
+
+export interface IViewing extends Document {
+  listing_id: mongoose.Types.ObjectId
+  student_id: mongoose.Types.ObjectId
+  landlord_id: mongoose.Types.ObjectId
+  requested_date: Date
+  message?: string
+  status: 'pending' | 'confirmed' | 'declined' | 'cancelled'
+}
+
+const ViewingSchema = new Schema<IViewing>({
+  listing_id: { type: Schema.Types.ObjectId, ref: 'Listing', required: true },
+  student_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  landlord_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  requested_date: { type: Date, required: true },
+  message: String,
+  status: {
+    type: String,
+    enum: ['pending', 'confirmed', 'declined', 'cancelled'],
+    default: 'pending',
+  },
+}, { timestamps: true })
+
+export default mongoose.model<IViewing>('Viewing', ViewingSchema)

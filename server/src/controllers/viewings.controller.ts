@@ -1,0 +1,73 @@
+import { Response } from 'express'
+import Viewing from '../models/Viewing'
+import Listing from '../models/Listing'
+import { AuthRequest } from '../middleware/auth'
+
+export async function requestViewing(req: AuthRequest, res: Response) {
+  try {
+    const { listing_id, requested_date, message } = req.body
+
+    const listing = await Listing.findById(listing_id)
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+
+    const existing = await Viewing.findOne({
+      listing_id,
+      student_id: req.user!.id,
+      status: 'pending',
+    })
+    if (existing) return res.status(400).json({ message: 'You already have a pending viewing request for this listing' })
+
+    const viewing = await Viewing.create({
+      listing_id,
+      student_id: req.user!.id,
+      landlord_id: listing.landlord_id,
+      requested_date: new Date(requested_date),
+      message,
+    })
+
+    await viewing.populate([
+      { path: 'listing_id', select: 'title address' },
+      { path: 'student_id', select: 'full_name phone' },
+    ])
+
+    res.status(201).json(viewing)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function getMyViewings(req: AuthRequest, res: Response) {
+  try {
+    const { role, id } = req.user!
+    const filter = role === 'student' ? { student_id: id } : { landlord_id: id }
+
+    const viewings = await Viewing.find(filter)
+      .populate('listing_id', 'title address photos')
+      .populate('student_id', 'full_name phone email')
+      .sort({ requested_date: 1 })
+
+    res.json(viewings)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function updateViewingStatus(req: AuthRequest, res: Response) {
+  try {
+    const { status } = req.body
+    const { id: userId, role } = req.user!
+
+    const filter = role === 'student'
+      ? { _id: req.params.id, student_id: userId }
+      : { _id: req.params.id, landlord_id: userId }
+
+    const viewing = await Viewing.findOneAndUpdate(filter, { status }, { new: true })
+      .populate('listing_id', 'title address')
+      .populate('student_id', 'full_name phone')
+
+    if (!viewing) return res.status(404).json({ message: 'Viewing not found' })
+    res.json(viewing)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}

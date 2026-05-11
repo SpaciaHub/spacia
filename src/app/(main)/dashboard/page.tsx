@@ -12,6 +12,7 @@ type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'suspended'
 interface Stats {
   listings: number
   conversations: number
+  viewings: number
 }
 
 interface ListingItem {
@@ -74,7 +75,7 @@ function PayNowButton({ listingId }: { listingId: string }) {
 
 function DashboardContent() {
   const { user } = useAuth()
-  const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0 })
+  const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0, viewings: 0 })
   const [myListings, setMyListings] = useState<ListingItem[]>([])
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified')
   const [loading, setLoading] = useState(true)
@@ -87,8 +88,9 @@ function DashboardContent() {
           user?.role !== 'student' ? api.listings.getMine() as Promise<ListingItem[]> : Promise.resolve([]),
           user?.role !== 'student' ? api.verification.getStatus() : Promise.resolve(null),
           user?.role === 'student' ? api.saved.getIds() : Promise.resolve({ ids: [] }),
+          api.viewings.getAll() as Promise<unknown[]>,
         ]
-        const [convData, listingsData, verData, savedData] = await Promise.all(requests)
+        const [convData, listingsData, verData, savedData, viewingsData] = await Promise.all(requests)
         setStats({
           listings: user?.role === 'student'
             ? (savedData as { ids: string[] }).ids.length
@@ -96,6 +98,7 @@ function DashboardContent() {
           conversations: (convData as unknown[]).length,
         })
         setMyListings((listingsData as ListingItem[]).slice(0, 5))
+        setStats((prev) => ({ ...prev, viewings: (viewingsData as unknown[]).length }))
         if (verData) setVerificationStatus((verData as { verification_status: VerificationStatus }).verification_status)
       } catch {}
       finally { setLoading(false) }
@@ -171,7 +174,7 @@ function DashboardContent() {
             loading={loading}
           />
           <StatCard label="Conversations" value={stats.conversations} icon={MessageSquare} loading={loading} />
-          <StatCard label="Viewings booked" value={0} icon={Clock} loading={loading} />
+          <StatCard label="Viewings" value={stats.viewings} icon={Clock} loading={loading} />
         </div>
 
         {/* Verification CTA card — landlords who are unverified or rejected */}

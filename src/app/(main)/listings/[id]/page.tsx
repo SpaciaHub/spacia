@@ -1,7 +1,7 @@
 'use client'
 
 import { use, useEffect, useState } from 'react'
-import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X } from 'lucide-react'
+import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
@@ -110,6 +110,20 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
 
+  // Viewing request
+  const [showViewingForm, setShowViewingForm] = useState(false)
+  const [viewingDate, setViewingDate] = useState('')
+  const [viewingMsg, setViewingMsg] = useState('')
+  const [submittingViewing, setSubmittingViewing] = useState(false)
+  const [viewingSuccess, setViewingSuccess] = useState(false)
+
+  // Report
+  const [showReportModal, setShowReportModal] = useState(false)
+  const [reportReason, setReportReason] = useState('')
+  const [reportDetails, setReportDetails] = useState('')
+  const [submittingReport, setSubmittingReport] = useState(false)
+  const [reportDone, setReportDone] = useState(false)
+
   // Reviews
   const [reviews, setReviews] = useState<Review[]>([])
   const [avgRating, setAvgRating] = useState<number | null>(null)
@@ -167,6 +181,33 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     } finally {
       setSubmittingReview(false)
     }
+  }
+
+  async function handleViewingRequest(e: React.FormEvent) {
+    e.preventDefault()
+    if (!user) { router.push('/login'); return }
+    if (!listing || !viewingDate) return
+    setSubmittingViewing(true)
+    try {
+      await api.viewings.request({ listing_id: listing._id, requested_date: viewingDate, message: viewingMsg })
+      setViewingSuccess(true)
+      setShowViewingForm(false)
+    } catch (err: any) {
+      alert(err.message || 'Failed to request viewing')
+    } finally {
+      setSubmittingViewing(false)
+    }
+  }
+
+  async function handleReport(e: React.FormEvent) {
+    e.preventDefault()
+    if (!user || !listing || !reportReason) return
+    setSubmittingReport(true)
+    try {
+      await api.reports.create({ reported_listing_id: listing._id, reason: reportReason, details: reportDetails })
+      setReportDone(true)
+    } catch {}
+    finally { setSubmittingReport(false) }
   }
 
   if (loading) {
@@ -450,10 +491,125 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 </button>
               </form>
               <p className="text-xs text-zinc-600 text-center mt-3">No payment required</p>
+
+              {/* Request viewing */}
+              <div className="mt-4 pt-4 border-t border-zinc-800">
+                {viewingSuccess ? (
+                  <div className="flex items-center gap-2 text-green-400 text-sm justify-center py-1">
+                    <CalendarDays className="w-4 h-4" />
+                    Viewing request sent!
+                  </div>
+                ) : showViewingForm ? (
+                  <form onSubmit={handleViewingRequest} className="space-y-3">
+                    <p className="text-sm font-medium text-white">Request a viewing</p>
+                    <div>
+                      <label className="text-xs text-zinc-400 mb-1 block">Preferred date</label>
+                      <input
+                        type="date"
+                        required
+                        min={new Date().toISOString().split('T')[0]}
+                        value={viewingDate}
+                        onChange={(e) => setViewingDate(e.target.value)}
+                        className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Any message for the landlord? (optional)"
+                      value={viewingMsg}
+                      onChange={(e) => setViewingMsg(e.target.value)}
+                      className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                    />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={submittingViewing} className="flex-1 bg-zinc-700 text-white py-2 rounded-lg text-sm font-medium hover:bg-zinc-600 transition-colors disabled:opacity-50">
+                        {submittingViewing ? 'Sending…' : 'Request'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <button
+                    onClick={() => user ? setShowViewingForm(true) : router.push('/login')}
+                    className="w-full flex items-center justify-center gap-2 border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
+                  >
+                    <CalendarDays className="w-4 h-4" />
+                    Request a viewing
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Report listing */}
+            {user && user.id !== listing.landlord_id._id && (
+              <div className="mt-3 text-center">
+                <button
+                  onClick={() => setShowReportModal(true)}
+                  className="text-xs text-zinc-600 hover:text-zinc-400 flex items-center gap-1 mx-auto transition-colors"
+                >
+                  <Flag className="w-3 h-3" />
+                  Report this listing
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Report modal */}
+      {showReportModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm">
+            {reportDone ? (
+              <div className="text-center py-4">
+                <p className="text-white font-semibold mb-1">Report submitted</p>
+                <p className="text-zinc-400 text-sm mb-4">Our team will review it shortly. Thanks for keeping Spacia safe.</p>
+                <button onClick={() => { setShowReportModal(false); setReportDone(false) }} className="bg-zinc-800 text-white px-5 py-2 rounded-xl text-sm hover:bg-zinc-700 transition-colors">
+                  Close
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleReport}>
+                <h3 className="font-semibold text-white mb-4">Report listing</h3>
+                <div className="space-y-3 mb-4">
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Reason</label>
+                    <select
+                      required
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">Select a reason</option>
+                      <option value="scam">Scam / fraud</option>
+                      <option value="fake_listing">Fake or duplicate listing</option>
+                      <option value="misleading">Misleading information</option>
+                      <option value="harassment">Harassment</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder="Additional details (optional)"
+                    value={reportDetails}
+                    onChange={(e) => setReportDetails(e.target.value)}
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                  />
+                </div>
+                <div className="flex gap-3">
+                  <button type="button" onClick={() => setShowReportModal(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2.5 rounded-xl text-sm hover:bg-zinc-800 transition-colors">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={submittingReport || !reportReason} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-red-500 transition-colors disabled:opacity-50">
+                    {submittingReport ? 'Submitting…' : 'Submit report'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

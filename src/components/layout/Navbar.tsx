@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark } from 'lucide-react'
+import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 
@@ -37,6 +37,10 @@ export default function Navbar() {
                 Saved
               </Link>
             )}
+            <Link href="/dashboard/viewings" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
+              <CalendarDays className="w-4 h-4" />
+              Viewings
+            </Link>
             <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
               <LayoutDashboard className="w-4 h-4" />
               Dashboard
