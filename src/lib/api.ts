@@ -1,0 +1,62 @@
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  })
+
+  const data = await res.json()
+  if (!res.ok) throw new Error(data.message || 'Request failed')
+  return data
+}
+
+export const api = {
+  auth: {
+    signup: (body: object) => request('/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
+    login: (body: object) => request<{ token: string; user: object }>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+    me: () => request('/auth/me'),
+  },
+  listings: {
+    getAll: (params?: Record<string, string>) => {
+      const qs = params ? '?' + new URLSearchParams(params).toString() : ''
+      return request(`/listings${qs}`)
+    },
+    getOne: (id: string) => request(`/listings/${id}`),
+    getMine: () => request('/listings/mine'),
+    create: (body: object) => request('/listings', { method: 'POST', body: JSON.stringify(body) }),
+    update: (id: string, body: object) => request(`/listings/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    delete: (id: string) => request(`/listings/${id}`, { method: 'DELETE' }),
+  },
+  verification: {
+    getStatus: () => request('/verification/status'),
+    submit: (body: object) => request('/verification/submit', { method: 'POST', body: JSON.stringify(body) }),
+  },
+  upload: {
+    photos: async (files: File[]): Promise<string[]> => {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+      const form = new FormData()
+      files.forEach((f) => form.append('photos', f))
+      const res = await fetch(`${BASE_URL}/upload/photos`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message || 'Upload failed')
+      return data.urls as string[]
+    },
+  },
+  messages: {
+    getAll: () => request('/conversations'),
+    getOne: (id: string) => request(`/conversations/${id}`),
+    start: (body: object) => request('/conversations', { method: 'POST', body: JSON.stringify(body) }),
+    send: (id: string, body: object) => request(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify(body) }),
+  },
+}

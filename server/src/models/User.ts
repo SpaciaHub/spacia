@@ -13,6 +13,10 @@ export interface IUser extends Document {
   business_name?: string
   nin?: string
   cac_number?: string
+  verification_docs?: string[]
+  verification_note?: string
+  email_verified: boolean
+  email_verification_token?: string
   verification_status: 'unverified' | 'pending' | 'verified' | 'suspended'
   universities?: string[]
   is_active: boolean
@@ -32,6 +36,10 @@ const UserSchema = new Schema<IUser>({
   business_name: String,
   nin: String,
   cac_number: String,
+  verification_docs: [String],
+  verification_note: String,
+  email_verified: { type: Boolean, default: false },
+  email_verification_token: String,
   verification_status: {
     type: String,
     enum: ['unverified', 'pending', 'verified', 'suspended'],

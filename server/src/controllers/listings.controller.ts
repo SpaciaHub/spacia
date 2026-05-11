@@ -1,19 +1,30 @@
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
+import User from '../models/User'
 import { AuthRequest } from '../middleware/auth'
 
 export async function getListings(req: Request, res: Response) {
   try {
     const {
-      university, min_price, max_price, property_type,
+      search, university, min_price, max_price, property_type,
       max_distance, gender_policy, amenities, verified_only,
       sort = 'verified', page = 1, limit = 12,
     } = req.query
 
     const filter: any = { status: 'active' }
 
+    if (search) {
+      filter.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { address: { $regex: search, $options: 'i' } },
+        { nearest_university: { $regex: search, $options: 'i' } },
+      ]
+    }
     if (university) filter.nearest_university = university
-    if (property_type) filter.property_type = property_type
+    if (property_type) {
+      const types = (property_type as string).split(',').map((t) => t.trim())
+      filter.property_type = types.length === 1 ? types[0] : { $in: types }
+    }
     if (gender_policy) filter.gender_policy = gender_policy
     if (min_price || max_price) {
       filter.price_per_year = {}
@@ -23,8 +34,13 @@ export async function getListings(req: Request, res: Response) {
     if (max_distance) filter.distance_minutes = { $lte: Number(max_distance) }
     if (amenities) filter.amenities = { $all: (amenities as string).split(',') }
 
+    if (verified_only === 'true') {
+      const verifiedLandlords = await User.find({ verification_status: 'verified' }).select('_id')
+      filter.landlord_id = { $in: verifiedLandlords.map((u) => u._id) }
+    }
+
     const sortMap: any = {
-      verified: { 'landlord.verification_status': -1, createdAt: -1 },
+      verified: { createdAt: -1 },
       newest: { createdAt: -1 },
       price_asc: { price_per_year: 1 },
       price_desc: { price_per_year: -1 },
@@ -35,14 +51,15 @@ export async function getListings(req: Request, res: Response) {
 
     const listings = await Listing.find(filter)
       .populate('landlord_id', 'full_name verification_status avatar_url')
-      .sort(sortMap[sort as string] || sortMap.verified)
+      .sort(sortMap[sort as string] || sortMap.newest)
       .skip(skip)
       .limit(Number(limit))
 
     const total = await Listing.countDocuments(filter)
 
     res.json({ listings, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
-  } catch {
+  } catch (err) {
+    console.error(err)
     res.status(500).json({ message: 'Server error' })
   }
 }

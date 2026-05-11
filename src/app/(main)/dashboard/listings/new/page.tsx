@@ -1,11 +1,68 @@
+'use client'
+
 import Link from 'next/link'
-import { ChevronLeft, Upload } from 'lucide-react'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ChevronLeft } from 'lucide-react'
+import RequireAuth from '@/components/auth/RequireAuth'
+import PhotoUploader from '@/components/listings/PhotoUploader'
+import { api } from '@/lib/api'
 
 const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
 const selectClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
 const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
 
-export default function NewListingPage() {
+const AMENITY_OPTIONS = ['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking']
+
+function NewListingForm() {
+  const router = useRouter()
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [amenities, setAmenities] = useState<string[]>([])
+  const [has360, setHas360] = useState(false)
+  const [photos, setPhotos] = useState<string[]>([])
+
+  function toggleAmenity(a: string) {
+    setAmenities((prev) => prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a])
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+
+    const form = e.currentTarget
+    const get = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value
+
+    const body = {
+      title: get('title'),
+      property_type: get('property_type'),
+      nearest_university: get('nearest_university'),
+      address: get('address'),
+      distance_minutes: Number(get('distance_minutes')),
+      price_per_year: Number(get('price_per_year')),
+      rooms_available: Number(get('rooms_available')),
+      availability_date: get('availability_date'),
+      bathroom_type: get('bathroom_type'),
+      furnishing: get('furnishing'),
+      gender_policy: get('gender_policy'),
+      house_rules: get('house_rules'),
+      amenities,
+      has_360_tour: has360,
+      photos,
+      status: 'active',
+    }
+
+    try {
+      await api.listings.create(body)
+      router.push('/dashboard')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create listing')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950">
       <div className="max-w-3xl mx-auto px-6 py-8">
@@ -17,61 +74,67 @@ export default function NewListingPage() {
         <h1 className="text-2xl font-bold text-white mb-2">Create a new listing</h1>
         <p className="text-zinc-400 text-sm mb-8">Fill in the details about your property</p>
 
-        <form className="space-y-6">
+        {error && (
+          <div className="mb-6 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400">
+            {error}
+          </div>
+        )}
+
+        <form className="space-y-6" onSubmit={handleSubmit}>
           {/* Basic info */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
             <h2 className="font-semibold text-white mb-4">Basic information</h2>
             <div className="space-y-4">
               <div>
                 <label className={labelClass}>Property title</label>
-                <input type="text" placeholder="e.g. Modern self-contain near UNILAG Gate 1" className={inputClass} />
+                <input name="title" type="text" placeholder="e.g. Modern self-contain near UNILAG Gate 1" required className={inputClass} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Property type</label>
-                  <select className={selectClass}>
+                  <select name="property_type" required className={selectClass}>
                     <option value="">Select type</option>
-                    <option>Single room</option>
-                    <option>Self-contain</option>
-                    <option>Mini flat</option>
-                    <option>Flat</option>
-                    <option>Shared room</option>
+                    <option value="single_room">Single room</option>
+                    <option value="self_contain">Self-contain</option>
+                    <option value="mini_flat">Mini flat</option>
+                    <option value="flat">Flat</option>
+                    <option value="shared_room">Shared room</option>
                   </select>
                 </div>
                 <div>
                   <label className={labelClass}>Nearest university</label>
-                  <select className={selectClass}>
+                  <select name="nearest_university" required className={selectClass}>
                     <option value="">Select university</option>
-                    <option>UNILAG</option>
-                    <option>UI</option>
-                    <option>ABU</option>
-                    <option>UNN</option>
-                    <option>OAU</option>
+                    <option value="UNILAG">UNILAG</option>
+                    <option value="UI">UI</option>
+                    <option value="ABU">ABU</option>
+                    <option value="UNN">UNN</option>
+                    <option value="OAU">OAU</option>
                   </select>
                 </div>
               </div>
               <div>
                 <label className={labelClass}>Address</label>
-                <input type="text" placeholder="Full property address" className={inputClass} />
+                <input name="address" type="text" placeholder="Full property address" required className={inputClass} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Distance from campus (mins walk)</label>
-                  <input type="number" placeholder="e.g. 5" className={inputClass} />
+                  <input name="distance_minutes" type="number" min="1" placeholder="e.g. 5" required className={inputClass} />
                 </div>
                 <div>
                   <label className={labelClass}>Rent per year (₦)</label>
-                  <input type="number" placeholder="e.g. 350000" className={inputClass} />
+                  <input name="price_per_year" type="number" min="1" placeholder="e.g. 350000" required className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Rooms available</label>
-                  <input type="number" placeholder="e.g. 2" className={inputClass} />
+                  <input name="rooms_available" type="number" min="1" placeholder="e.g. 2" required className={inputClass} />
                 </div>
                 <div>
                   <label className={labelClass}>Available from</label>
-                  <input type="date" className={inputClass} />
+                  <input name="availability_date" type="date" required className={inputClass} />
                 </div>
               </div>
             </div>
@@ -84,34 +147,39 @@ export default function NewListingPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Bathroom</label>
-                  <select className={selectClass}>
-                    <option>Private</option>
-                    <option>Shared</option>
+                  <select name="bathroom_type" className={selectClass}>
+                    <option value="private">Private</option>
+                    <option value="shared">Shared</option>
                   </select>
                 </div>
                 <div>
                   <label className={labelClass}>Furnishing</label>
-                  <select className={selectClass}>
-                    <option>Furnished</option>
-                    <option>Semi-furnished</option>
-                    <option>Unfurnished</option>
+                  <select name="furnishing" className={selectClass}>
+                    <option value="furnished">Furnished</option>
+                    <option value="semi_furnished">Semi-furnished</option>
+                    <option value="unfurnished">Unfurnished</option>
                   </select>
                 </div>
               </div>
               <div>
                 <label className={labelClass}>Gender policy</label>
-                <select className={selectClass}>
-                  <option>Mixed</option>
-                  <option>Female only</option>
-                  <option>Male only</option>
+                <select name="gender_policy" className={selectClass}>
+                  <option value="mixed">Mixed</option>
+                  <option value="female_only">Female only</option>
+                  <option value="male_only">Male only</option>
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-zinc-300 mb-2">Amenities</label>
                 <div className="grid grid-cols-2 gap-2">
-                  {['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking'].map((a) => (
+                  {AMENITY_OPTIONS.map((a) => (
                     <label key={a} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
-                      <input type="checkbox" className="rounded border-zinc-600 bg-zinc-800 text-indigo-600" />
+                      <input
+                        type="checkbox"
+                        checked={amenities.includes(a)}
+                        onChange={() => toggleAmenity(a)}
+                        className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+                      />
                       {a}
                     </label>
                   ))}
@@ -119,7 +187,7 @@ export default function NewListingPage() {
               </div>
               <div>
                 <label className={labelClass}>House rules</label>
-                <textarea rows={3} placeholder="e.g. No loud music after 10pm, no overnight guests..." className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+                <textarea name="house_rules" rows={3} placeholder="e.g. No loud music after 10pm..." className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
               </div>
             </div>
           </div>
@@ -128,14 +196,15 @@ export default function NewListingPage() {
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
             <h2 className="font-semibold text-white mb-1">Photos</h2>
             <p className="text-sm text-zinc-400 mb-4">Upload at least 5 photos. Clear, well-lit photos get more inquiries.</p>
-            <div className="border-2 border-dashed border-zinc-700 rounded-xl p-8 text-center hover:border-indigo-500 transition-colors cursor-pointer">
-              <Upload className="w-8 h-8 text-zinc-600 mx-auto mb-3" />
-              <p className="text-sm text-zinc-400">Click to upload or drag and drop</p>
-              <p className="text-xs text-zinc-600 mt-1">PNG, JPG up to 10MB each</p>
-            </div>
+            <PhotoUploader value={photos} onChange={setPhotos} />
             <div className="mt-4">
               <label className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
-                <input type="checkbox" className="rounded border-zinc-600 bg-zinc-800 text-indigo-600" />
+                <input
+                  type="checkbox"
+                  checked={has360}
+                  onChange={(e) => setHas360(e.target.checked)}
+                  className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+                />
                 I also have a 360° photo/video tour to upload
               </label>
             </div>
@@ -143,15 +212,27 @@ export default function NewListingPage() {
 
           {/* Submit */}
           <div className="flex gap-3">
-            <button type="button" className="flex-1 border border-zinc-700 text-zinc-300 py-3 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors">
-              Save as draft
-            </button>
-            <button type="submit" className="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors">
-              Publish listing
+            <Link href="/dashboard" className="flex-1 border border-zinc-700 text-zinc-300 py-3 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center">
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? 'Publishing…' : 'Publish listing'}
             </button>
           </div>
         </form>
       </div>
     </div>
+  )
+}
+
+export default function NewListingPage() {
+  return (
+    <RequireAuth role="landlord">
+      <NewListingForm />
+    </RequireAuth>
   )
 }
