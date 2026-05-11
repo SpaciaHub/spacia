@@ -22,6 +22,8 @@ export const api = {
     signup: (body: object) => request('/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
     login: (body: object) => request<{ token: string; user: object }>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
     me: () => request('/auth/me'),
+    forgotPassword: (email: string) => request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+    resetPassword: (token: string, password: string) => request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
   },
   listings: {
     getAll: (params?: Record<string, string>) => {
@@ -34,9 +36,29 @@ export const api = {
     update: (id: string, body: object) => request(`/listings/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
     delete: (id: string) => request(`/listings/${id}`, { method: 'DELETE' }),
   },
+  saved: {
+    getAll: () => request('/saved'),
+    getIds: () => request<{ ids: string[] }>('/saved/ids'),
+    toggle: (listingId: string) => request<{ saved: boolean }>(`/saved/${listingId}/toggle`, { method: 'POST' }),
+  },
+  payments: {
+    initialize: (listing_id: string) => request<{ authorization_url: string; reference: string }>('/payments/initialize', { method: 'POST', body: JSON.stringify({ listing_id }) }),
+    verify: (reference: string) => request(`/payments/verify/${reference}`),
+  },
   verification: {
     getStatus: () => request('/verification/status'),
     submit: (body: object) => request('/verification/submit', { method: 'POST', body: JSON.stringify(body) }),
+  },
+  reviews: {
+    getForListing: (listingId: string) => request(`/listings/${listingId}/reviews`),
+    create: (listingId: string, body: object) =>
+      request(`/listings/${listingId}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
+  },
+  messages: {
+    getAll: () => request('/conversations'),
+    getOne: (id: string) => request(`/conversations/${id}`),
+    start: (body: object) => request('/conversations', { method: 'POST', body: JSON.stringify(body) }),
+    send: (id: string, body: object) => request(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify(body) }),
   },
   upload: {
     photos: async (files: File[]): Promise<string[]> => {
@@ -52,11 +74,5 @@ export const api = {
       if (!res.ok) throw new Error(data.message || 'Upload failed')
       return data.urls as string[]
     },
-  },
-  messages: {
-    getAll: () => request('/conversations'),
-    getOne: (id: string) => request(`/conversations/${id}`),
-    start: (body: object) => request('/conversations', { method: 'POST', body: JSON.stringify(body) }),
-    send: (id: string, body: object) => request(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify(body) }),
   },
 }

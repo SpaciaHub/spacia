@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
 import User from '../models/User'
-import { sendVerificationEmail, sendWelcomeEmail } from '../services/email.service'
+import { sendVerificationEmail, sendWelcomeEmail, sendPasswordResetEmail } from '../services/email.service'
 import { AuthRequest } from '../middleware/auth'
 
 function signToken(id: string, role: string) {
@@ -72,6 +72,45 @@ export async function login(req: Request, res: Response) {
       token,
       user: { id: user.id, full_name: user.full_name, email, role: user.role, email_verified: user.email_verified },
     })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  try {
+    const { email } = req.body
+    const user = await User.findOne({ email })
+    // Always respond OK so we don't leak whether the email exists
+    if (!user) return res.json({ message: 'If that email exists, a reset link has been sent' })
+
+    const token = crypto.randomBytes(32).toString('hex')
+    user.password_reset_token = token
+    user.password_reset_expires = new Date(Date.now() + 60 * 60 * 1000) // 1 hour
+    await user.save()
+
+    sendPasswordResetEmail(user.email, user.full_name, token).catch(() => {})
+    res.json({ message: 'If that email exists, a reset link has been sent' })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  try {
+    const { token, password } = req.body
+    const user = await User.findOne({
+      password_reset_token: token,
+      password_reset_expires: { $gt: new Date() },
+    })
+    if (!user) return res.status(400).json({ message: 'Reset link is invalid or has expired' })
+
+    user.password = await bcrypt.hash(password, 12)
+    user.password_reset_token = undefined
+    user.password_reset_expires = undefined
+    await user.save()
+
+    res.json({ message: 'Password reset successfully' })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }

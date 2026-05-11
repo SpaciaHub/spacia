@@ -40,6 +40,9 @@ const UserSchema = new Schema<IUser>({
   verification_note: String,
   email_verified: { type: Boolean, default: false },
   email_verification_token: String,
+  password_reset_token: String,
+  password_reset_expires: Date,
+  saved_listings: [{ type: Schema.Types.ObjectId, ref: 'Listing' }],
   verification_status: {
     type: String,
     enum: ['unverified', 'pending', 'verified', 'suspended'],

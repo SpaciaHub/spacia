@@ -1,7 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import { MapPin, Clock, Shield, Camera, Bookmark } from 'lucide-react'
+import { api } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 export interface ListingData {
   _id: string
@@ -12,6 +15,7 @@ export interface ListingData {
   address: string
   nearest_university: string
   has_360_tour: boolean
+  tour_photos?: string[]
   photos: string[]
   landlord_id?: { verification_status?: string }
 }
@@ -32,8 +36,29 @@ function areaFromAddress(address: string) {
   return address.split(',')[0] ?? address
 }
 
-export default function ListingCard({ listing }: { listing: ListingData }) {
+export default function ListingCard({
+  listing,
+  initialSaved = false,
+}: {
+  listing: ListingData
+  initialSaved?: boolean
+}) {
+  const { user } = useAuth()
   const verified = listing.landlord_id?.verification_status === 'verified'
+  const [saved, setSaved] = useState(initialSaved)
+  const [saving, setSaving] = useState(false)
+
+  async function toggleSave(e: React.MouseEvent) {
+    e.preventDefault()
+    if (!user) return
+    if (saving) return
+    setSaving(true)
+    try {
+      const { saved: nowSaved } = await api.saved.toggle(listing._id)
+      setSaved(nowSaved)
+    } catch {}
+    finally { setSaving(false) }
+  }
 
   return (
     <Link href={`/listings/${listing._id}`} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden hover:border-zinc-600 transition-colors group">
@@ -42,18 +67,24 @@ export default function ListingCard({ listing }: { listing: ListingData }) {
         {listing.photos?.[0] && (
           <img src={listing.photos[0]} alt={listing.title} className="w-full h-full object-cover" />
         )}
-        {listing.has_360_tour && (
-          <div className="absolute top-2 left-2 bg-zinc-900/90 backdrop-blur-sm border border-zinc-700 rounded-lg px-2 py-1 text-xs font-medium text-indigo-400 flex items-center gap-1">
-            <Camera className="w-3 h-3" />
-            360°
+        {listing.tour_photos && listing.tour_photos.length > 0 && (
+          <div className="absolute bottom-2 left-2 bg-zinc-900/90 backdrop-blur-sm border border-zinc-700 rounded-full px-2.5 py-1 text-xs font-medium text-white flex items-center gap-1.5">
+            <Camera className="w-3 h-3 text-indigo-400" />
+            3D Tour
           </div>
         )}
-        <button
-          onClick={(e) => e.preventDefault()}
-          className="absolute top-2 right-2 w-7 h-7 bg-zinc-900/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-zinc-800 transition-colors border border-zinc-700"
-        >
-          <Bookmark className="w-3.5 h-3.5 text-zinc-400" />
-        </button>
+        {user && (
+          <button
+            onClick={toggleSave}
+            disabled={saving}
+            aria-label={saved ? 'Unsave listing' : 'Save listing'}
+            className="absolute top-2 right-2 w-7 h-7 bg-zinc-900/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-zinc-800 transition-colors border border-zinc-700"
+          >
+            <Bookmark
+              className={`w-3.5 h-3.5 transition-colors ${saved ? 'text-indigo-400 fill-indigo-400' : 'text-zinc-400'}`}
+            />
+          </button>
+        )}
       </div>
 
       {/* Info */}
