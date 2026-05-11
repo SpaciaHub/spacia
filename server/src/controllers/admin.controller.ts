@@ -92,6 +92,35 @@ export async function getUsers(req: Request, res: Response) {
   }
 }
 
+export async function getAllListings(req: Request, res: Response) {
+  try {
+    const { status, page = 1, limit = 50 } = req.query
+    const filter: any = {}
+    if (status) filter.status = status
+
+    const listings = await Listing.find(filter)
+      .populate('landlord_id', 'full_name email verification_status')
+      .sort({ createdAt: -1 })
+      .skip((Number(page) - 1) * Number(limit))
+      .limit(Number(limit))
+
+    const total = await Listing.countDocuments(filter)
+    res.json({ listings, total })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function adminUpdateListing(req: AuthRequest, res: Response) {
+  try {
+    const listing = await Listing.findByIdAndUpdate(req.params.id, req.body, { new: true })
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    res.json(listing)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
 export async function toggleUserStatus(req: AuthRequest, res: Response) {
   try {
     const user = await User.findById(req.params.id)

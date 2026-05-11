@@ -67,7 +67,7 @@ function PayNowButton({ listingId }: { listingId: string }) {
       disabled={loading}
       className="text-xs bg-amber-500 text-zinc-900 font-semibold px-3 py-1 rounded-lg hover:bg-amber-400 transition-colors disabled:opacity-60"
     >
-      {loading ? 'Loading…' : 'Pay ₦500'}
+      {loading ? 'Loading…' : 'Pay ₦10,000'}
     </button>
   )
 }
@@ -265,6 +265,7 @@ function DashboardContent() {
                       ) : (
                         <Link href={`/listings/${listing._id}`} className="text-indigo-400 hover:text-indigo-300">View</Link>
                       )}
+                      <Link href={`/dashboard/listings/${listing._id}/edit`} className="text-zinc-400 hover:text-white transition-colors">Edit</Link>
                     </div>
                   </div>
                 ))}
