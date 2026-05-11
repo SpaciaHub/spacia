@@ -13,7 +13,7 @@ function SavedContent() {
 
   useEffect(() => {
     api.saved.getAll()
-      .then((data) => setListings(data as ListingData[]))
+      .then((data) => setListings((data as { listings: ListingData[] }).listings ?? []))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
