@@ -6,8 +6,8 @@ import User from '../models/User'
 import { sendVerificationEmail, sendWelcomeEmail, sendPasswordResetEmail } from '../services/email.service'
 import { AuthRequest } from '../middleware/auth'
 
-function signToken(id: string, role: string) {
-  return jwt.sign({ id, role }, process.env.JWT_SECRET!, { expiresIn: '7d' })
+function signToken(id: string, role: string, email: string) {
+  return jwt.sign({ id, role, email }, process.env.JWT_SECRET!, { expiresIn: '7d' })
 }
 
 export async function signup(req: Request, res: Response) {
@@ -29,7 +29,7 @@ export async function signup(req: Request, res: Response) {
     // Send verification email (non-blocking)
     sendVerificationEmail(email, full_name, email_verification_token).catch(() => {})
 
-    const token = signToken(user.id, user.role)
+    const token = signToken(user.id, user.role, email)
     res.status(201).json({ token, user: { id: user.id, full_name, email, role } })
   } catch (err) {
     res.status(500).json({ message: 'Server error' })
@@ -67,7 +67,7 @@ export async function login(req: Request, res: Response) {
 
     if (!user.is_active) return res.status(403).json({ message: 'Account suspended' })
 
-    const token = signToken(user.id, user.role)
+    const token = signToken(user.id, user.role, user.email)
     res.json({
       token,
       user: { id: user.id, full_name: user.full_name, email, role: user.role, email_verified: user.email_verified },

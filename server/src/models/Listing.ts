@@ -19,6 +19,7 @@ export interface IListing extends Document {
   house_rules?: string
   photos: string[]
   has_360_tour: boolean
+  tour_photos?: string[]
   tour_url?: string
   video_url?: string
   status: 'active' | 'pending' | 'rented' | 'expired' | 'flagged'

@@ -189,7 +189,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const verified = listing.landlord_id?.verification_status === 'verified'
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
-  const hasTour = hasTour || !!listing.tour_url
+  const hasTour = tourPhotos.length > 0 || !!listing.tour_url
 
   return (
     <div className="min-h-screen bg-zinc-950">

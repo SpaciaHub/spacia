@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, Shield, Clock, CheckCircle, XCircle, Upload, X } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
@@ -59,7 +59,7 @@ function VerifyContent() {
   const [cacNumber, setCacNumber] = useState('')
   const [docs, setDocs] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
-  const inputRef = useState<React.RefObject<HTMLInputElement>>(() => ({ current: null }))[0]
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     api.verification.getStatus().then((data) => {
