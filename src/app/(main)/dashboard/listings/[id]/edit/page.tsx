@@ -47,6 +47,7 @@ function EditListingForm() {
   const [error, setError] = useState('')
   const [amenities, setAmenities] = useState<string[]>([])
   const [photos, setPhotos] = useState<string[]>([])
+  const [status, setStatus] = useState('active')
 
   useEffect(() => {
     api.listings.getOne(id)
@@ -55,6 +56,7 @@ function EditListingForm() {
         setListing(l)
         setAmenities(l.amenities || [])
         setPhotos(l.photos || [])
+        setStatus(l.status)
       })
       .catch(() => setError('Failed to load listing'))
       .finally(() => setLoading(false))
@@ -86,6 +88,7 @@ function EditListingForm() {
       house_rules: get('house_rules'),
       amenities,
       photos,
+      status,
     }
 
     try {
@@ -291,12 +294,7 @@ function EditListingForm() {
           {/* Status */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
             <h2 className="font-semibold text-white mb-4">Listing status</h2>
-            <select name="status" defaultValue={listing.status} className={selectClass}
-              onChange={(e) => {
-                // will be submitted with the form
-                (e.target as HTMLSelectElement).name = 'status'
-              }}
-            >
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
               <option value="active">Active — visible to students</option>
               <option value="rented">Rented — hidden from search</option>
               <option value="expired">Expired</option>
