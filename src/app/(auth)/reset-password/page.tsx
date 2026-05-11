@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
 
@@ -108,7 +108,9 @@ export default function ResetPasswordPage() {
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Choose a new password</h1>
           <p className="text-zinc-400 text-sm">Make it strong and memorable.</p>
         </div>
-        <ResetPasswordForm />
+        <Suspense fallback={<div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />}>
+          <ResetPasswordForm />
+        </Suspense>
         <p className="text-center text-sm text-zinc-500 mt-6">
           <Link href="/login" className="text-indigo-400 font-medium hover:text-indigo-300">Back to login</Link>
         </p>
