@@ -1,0 +1,358 @@
+'use client'
+
+import Link from 'next/link'
+import { useState, useEffect } from 'react'
+import { useRouter, useParams } from 'next/navigation'
+import { ChevronLeft, Trash2 } from 'lucide-react'
+import RequireAuth from '@/components/auth/RequireAuth'
+import PhotoUploader from '@/components/listings/PhotoUploader'
+import { api } from '@/lib/api'
+
+const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+const selectClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
+
+const AMENITY_OPTIONS = ['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking']
+
+interface ListingFull {
+  _id: string
+  title: string
+  property_type: string
+  nearest_university: string
+  address: string
+  distance_minutes: number
+  price_per_year: number
+  rooms_available: number
+  availability_date: string
+  bathroom_type: string
+  furnishing: string
+  gender_policy: string
+  house_rules?: string
+  amenities: string[]
+  photos: string[]
+  tour_url?: string
+  status: string
+}
+
+function EditListingForm() {
+  const router = useRouter()
+  const params = useParams()
+  const id = params.id as string
+
+  const [listing, setListing] = useState<ListingFull | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [error, setError] = useState('')
+  const [amenities, setAmenities] = useState<string[]>([])
+  const [photos, setPhotos] = useState<string[]>([])
+
+  useEffect(() => {
+    api.listings.getOne(id)
+      .then((data) => {
+        const l = data as ListingFull
+        setListing(l)
+        setAmenities(l.amenities || [])
+        setPhotos(l.photos || [])
+      })
+      .catch(() => setError('Failed to load listing'))
+      .finally(() => setLoading(false))
+  }, [id])
+
+  function toggleAmenity(a: string) {
+    setAmenities((prev) => prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a])
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    setSaving(true)
+    const form = e.currentTarget
+    const get = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value
+
+    const body = {
+      title: get('title'),
+      property_type: get('property_type'),
+      nearest_university: get('nearest_university'),
+      address: get('address'),
+      distance_minutes: Number(get('distance_minutes')),
+      price_per_year: Number(get('price_per_year')),
+      rooms_available: Number(get('rooms_available')),
+      availability_date: get('availability_date'),
+      bathroom_type: get('bathroom_type'),
+      furnishing: get('furnishing'),
+      gender_policy: get('gender_policy'),
+      house_rules: get('house_rules'),
+      amenities,
+      photos,
+    }
+
+    try {
+      await api.listings.update(id, body)
+      router.push('/dashboard')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to save')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    try {
+      await api.listings.delete(id)
+      router.push('/dashboard')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete')
+      setDeleting(false)
+      setConfirmDelete(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  if (!listing) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-zinc-400 mb-4">Listing not found or you don&apos;t have access.</p>
+          <Link href="/dashboard" className="text-indigo-400 hover:text-indigo-300 text-sm">Back to dashboard</Link>
+        </div>
+      </div>
+    )
+  }
+
+  const availabilityDate = listing.availability_date
+    ? new Date(listing.availability_date).toISOString().split('T')[0]
+    : ''
+
+  return (
+    <div className="min-h-screen bg-zinc-950">
+      <div className="max-w-3xl mx-auto px-6 py-8">
+        <Link href="/dashboard" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white mb-6 w-fit transition-colors">
+          <ChevronLeft className="w-4 h-4" />
+          Back to dashboard
+        </Link>
+
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-white">Edit listing</h1>
+            <p className="text-zinc-400 text-sm mt-1 truncate max-w-sm">{listing.title}</p>
+          </div>
+          <button
+            onClick={() => setConfirmDelete(true)}
+            className="flex items-center gap-2 border border-red-500/40 text-red-400 px-4 py-2 rounded-xl text-sm font-medium hover:bg-red-500/10 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            Delete
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-6 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400">
+            {error}
+          </div>
+        )}
+
+        <form className="space-y-6" onSubmit={handleSubmit}>
+          {/* Basic info */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <h2 className="font-semibold text-white mb-4">Basic information</h2>
+            <div className="space-y-4">
+              <div>
+                <label className={labelClass}>Property title</label>
+                <input name="title" type="text" required defaultValue={listing.title} className={inputClass} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>Property type</label>
+                  <select name="property_type" required defaultValue={listing.property_type} className={selectClass}>
+                    <option value="single_room">Single room</option>
+                    <option value="self_contain">Self-contain</option>
+                    <option value="mini_flat">Mini flat</option>
+                    <option value="flat">Flat</option>
+                    <option value="shared_room">Shared room</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Nearest university</label>
+                  <select name="nearest_university" required defaultValue={listing.nearest_university} className={selectClass}>
+                    <option value="UNILAG">UNILAG</option>
+                    <option value="UI">UI</option>
+                    <option value="ABU">ABU</option>
+                    <option value="UNN">UNN</option>
+                    <option value="LASU">LASU</option>
+                    <option value="OAU">OAU</option>
+                    <option value="UNIBEN">UNIBEN</option>
+                    <option value="UNIPORT">UNIPORT</option>
+                    <option value="FUTA">FUTA</option>
+                    <option value="FUTMINNA">FUTMINNA</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={labelClass}>Full address</label>
+                <input name="address" type="text" required defaultValue={listing.address} className={inputClass} />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>Distance to campus (minutes walk)</label>
+                  <input name="distance_minutes" type="number" min="1" required defaultValue={listing.distance_minutes} className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Price per year (₦)</label>
+                  <input name="price_per_year" type="number" min="1" required defaultValue={listing.price_per_year} className={inputClass} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Details */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <h2 className="font-semibold text-white mb-4">Details</h2>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>Rooms available</label>
+                  <input name="rooms_available" type="number" min="1" required defaultValue={listing.rooms_available} className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Available from</label>
+                  <input name="availability_date" type="date" required defaultValue={availabilityDate} className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className={labelClass}>Bathroom</label>
+                  <select name="bathroom_type" defaultValue={listing.bathroom_type} className={selectClass}>
+                    <option value="shared">Shared</option>
+                    <option value="private">Private</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Furnishing</label>
+                  <select name="furnishing" defaultValue={listing.furnishing} className={selectClass}>
+                    <option value="furnished">Furnished</option>
+                    <option value="semi_furnished">Semi-furnished</option>
+                    <option value="unfurnished">Unfurnished</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Gender policy</label>
+                  <select name="gender_policy" defaultValue={listing.gender_policy} className={selectClass}>
+                    <option value="mixed">Mixed</option>
+                    <option value="female_only">Female only</option>
+                    <option value="male_only">Male only</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={labelClass}>House rules (optional)</label>
+                <textarea name="house_rules" rows={3} defaultValue={listing.house_rules || ''} placeholder="e.g. No loud music after 10pm" className={`${inputClass} resize-none`} />
+              </div>
+            </div>
+          </div>
+
+          {/* Amenities */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <h2 className="font-semibold text-white mb-4">Amenities</h2>
+            <div className="flex flex-wrap gap-2">
+              {AMENITY_OPTIONS.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => toggleAmenity(a)}
+                  className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                    amenities.includes(a)
+                      ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300'
+                      : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'
+                  }`}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Photos */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <h2 className="font-semibold text-white mb-1">Photos</h2>
+            <p className="text-sm text-zinc-500 mb-4">Upload new photos or remove existing ones.</p>
+            <PhotoUploader value={photos} onChange={setPhotos} />
+          </div>
+
+          {/* Status */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <h2 className="font-semibold text-white mb-4">Listing status</h2>
+            <select name="status" defaultValue={listing.status} className={selectClass}
+              onChange={(e) => {
+                // will be submitted with the form
+                (e.target as HTMLSelectElement).name = 'status'
+              }}
+            >
+              <option value="active">Active — visible to students</option>
+              <option value="rented">Rented — hidden from search</option>
+              <option value="expired">Expired</option>
+            </select>
+          </div>
+
+          <div className="flex gap-3">
+            <Link href="/dashboard" className="flex-1 border border-zinc-700 text-zinc-300 py-3 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center">
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Delete confirmation modal */}
+      {confirmDelete && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm">
+            <h3 className="font-semibold text-white mb-2">Delete this listing?</h3>
+            <p className="text-sm text-zinc-400 mb-6">
+              This will permanently remove <span className="text-white">{listing.title}</span> and all associated data. This cannot be undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="flex-1 border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-red-500 transition-colors disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Yes, delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function EditListingPage() {
+  return (
+    <RequireAuth role="landlord">
+      <EditListingForm />
+    </RequireAuth>
+  )
+}
