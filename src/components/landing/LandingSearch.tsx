@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search } from 'lucide-react'
 
-export default function LandingSearch() {
+export default function LandingSearch({ variant = 'hero' }: { variant?: 'hero' | 'cta' }) {
   const [query, setQuery] = useState('')
   const router = useRouter()
 
@@ -15,16 +14,18 @@ export default function LandingSearch() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-3 max-w-xl mx-auto bg-zinc-900 border border-zinc-700 rounded-xl p-2">
-      <Search className="w-5 h-5 text-zinc-500 ml-2 shrink-0" />
+    <form onSubmit={handleSubmit} className="flex items-center w-full">
       <input
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search by university or area..."
-        className="flex-1 bg-transparent outline-none text-white placeholder-zinc-500 text-sm"
+        placeholder="Enter a university, area or state…"
+        className="flex-1 lg:h-[88px] h-[60px] rounded-l bg-[#FDFEFF] lg:px-6 px-4 lg:text-[20px] text-[16px] font-main text-[#160917] placeholder-[#B3B7BA] outline-none"
       />
-      <button type="submit" className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm hover:bg-indigo-500 transition-colors shrink-0">
+      <button
+        type="submit"
+        className="lg:h-[88px] h-[60px] px-6 lg:px-8 bg-[#498262] hover:bg-[#152E20] transition-colors text-[#FDFEFF] font-bold lg:text-[18px] text-[16px] rounded-r whitespace-nowrap"
+      >
         Search
       </button>
     </form>

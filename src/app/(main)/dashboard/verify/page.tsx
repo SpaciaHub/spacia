@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, Shield, Clock, CheckCircle, XCircle, Upload, X } from 'lucide-react'
+import { ChevronLeft, Shield, Clock, CheckCircle, XCircle, Upload, X, Camera, RefreshCw } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
 
@@ -32,7 +32,7 @@ function StatusBadge({ status }: { status: string }) {
       <Clock className="w-6 h-6 text-amber-400 shrink-0" />
       <div>
         <p className="font-semibold text-amber-300">Verification under review</p>
-        <p className="text-sm text-amber-400/70 mt-0.5">We've received your documents and are reviewing them. This usually takes 1–2 business days.</p>
+        <p className="text-sm text-amber-400/70 mt-0.5">We&apos;ve received your documents and are reviewing them. This usually takes 1–2 business days.</p>
       </div>
     </div>
   )
@@ -48,18 +48,119 @@ function StatusBadge({ status }: { status: string }) {
   return null
 }
 
+function SelfieCapture({ onCapture }: { onCapture: (base64: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [streaming, setStreaming] = useState(false)
+  const [captured, setCaptured] = useState<string | null>(null)
+  const [cameraError, setCameraError] = useState('')
+  const streamRef = useRef<MediaStream | null>(null)
+
+  async function startCamera() {
+    setCameraError('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+      streamRef.current = stream
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        videoRef.current.play()
+        setStreaming(true)
+      }
+    } catch {
+      setCameraError('Could not access camera. Please allow camera access and try again.')
+    }
+  }
+
+  function stopCamera() {
+    streamRef.current?.getTracks().forEach((t) => t.stop())
+    setStreaming(false)
+  }
+
+  function capture() {
+    if (!videoRef.current || !canvasRef.current) return
+    const video = videoRef.current
+    const canvas = canvasRef.current
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    canvas.getContext('2d')?.drawImage(video, 0, 0)
+    const base64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1]
+    setCaptured(canvas.toDataURL('image/jpeg', 0.85))
+    onCapture(base64)
+    stopCamera()
+  }
+
+  function retake() {
+    setCaptured(null)
+    onCapture('')
+    startCamera()
+  }
+
+  useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()) }, [])
+
+  return (
+    <div className="flex flex-col items-center">
+      <canvas ref={canvasRef} className="hidden" />
+
+      {captured ? (
+        <div className="relative w-full max-w-xs">
+          <img src={captured} alt="Selfie" className="w-full rounded-2xl border-2 border-green-500/50" />
+          <div className="absolute top-2 right-2 w-7 h-7 bg-green-500 rounded-full flex items-center justify-center">
+            <CheckCircle className="w-4 h-4 text-white" />
+          </div>
+          <button
+            type="button"
+            onClick={retake}
+            className="mt-3 w-full flex items-center justify-center gap-2 border border-zinc-700 text-zinc-400 py-2 rounded-xl text-sm hover:bg-zinc-800 transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Retake
+          </button>
+        </div>
+      ) : streaming ? (
+        <div className="w-full max-w-xs">
+          <video ref={videoRef} className="w-full rounded-2xl border border-zinc-700" autoPlay muted playsInline />
+          <button
+            type="button"
+            onClick={capture}
+            className="mt-3 w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
+          >
+            <Camera className="w-4 h-4" />
+            Take photo
+          </button>
+        </div>
+      ) : (
+        <div className="w-full">
+          {cameraError && (
+            <p className="text-xs text-red-400 mb-3 text-center">{cameraError}</p>
+          )}
+          <button
+            type="button"
+            onClick={startCamera}
+            className="w-full flex flex-col items-center justify-center border-2 border-dashed border-zinc-700 rounded-xl p-8 hover:border-indigo-500 transition-colors"
+          >
+            <Camera className="w-8 h-8 text-zinc-600 mb-2" />
+            <p className="text-sm text-zinc-400">Click to open camera</p>
+            <p className="text-xs text-zinc-600 mt-1">Make sure your face is well lit</p>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function VerifyContent() {
   const [status, setStatus] = useState<VerificationStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [ninName, setNinName] = useState('')
 
   const [nin, setNin] = useState('')
   const [cacNumber, setCacNumber] = useState('')
   const [docs, setDocs] = useState<string[]>([])
+  const [selfieBase64, setSelfieBase64] = useState('')
   const [uploading, setUploading] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     api.verification.getStatus().then((data) => {
@@ -84,12 +185,19 @@ function VerifyContent() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!nin.trim()) { setError('NIN is required'); return }
+    if (!selfieBase64) { setError('Please take a selfie for facial verification'); return }
     if (docs.length === 0) { setError('Upload at least one document'); return }
     setError('')
     setSubmitting(true)
     try {
-      await api.verification.submit({ nin, cac_number: cacNumber, verification_docs: docs })
+      const result = await api.verification.submit({
+        nin,
+        cac_number: cacNumber,
+        verification_docs: docs,
+        selfie: selfieBase64,
+      }) as { nin_name?: string }
       setSuccess(true)
+      if (result.nin_name) setNinName(result.nin_name)
       setStatus((prev) => prev ? { ...prev, verification_status: 'pending' } : null)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Submission failed')
@@ -133,7 +241,7 @@ function VerifyContent() {
 
         {success && (
           <div className="mb-6 px-4 py-3 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-400">
-            Documents submitted successfully. We'll review within 1–2 business days.
+            NIN verified{ninName ? ` — matched to ${ninName}` : ''} and face confirmed. Documents submitted. We&apos;ll complete the review within 1–2 business days.
           </div>
         )}
 
@@ -145,8 +253,13 @@ function VerifyContent() {
 
         {!isLocked && (
           <form onSubmit={handleSubmit} className="space-y-6">
+
+            {/* Step 1 — NIN & CAC */}
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4">
-              <h2 className="font-semibold text-white">Identity documents</h2>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0">1</span>
+                <h2 className="font-semibold text-white">Identity information</h2>
+              </div>
 
               <div>
                 <label className={labelClass}>National Identification Number (NIN) <span className="text-red-400">*</span></label>
@@ -173,9 +286,23 @@ function VerifyContent() {
               </div>
             </div>
 
+            {/* Step 2 — Selfie */}
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-              <h2 className="font-semibold text-white mb-1">Supporting documents</h2>
-              <p className="text-sm text-zinc-400 mb-4">Upload a government-issued ID (NIN slip, passport, driver's licence) and proof of property ownership.</p>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0">2</span>
+                <h2 className="font-semibold text-white">Facial verification</h2>
+              </div>
+              <p className="text-sm text-zinc-400 mb-4">Take a clear selfie. Your face will be matched against your NIN record.</p>
+              <SelfieCapture onCapture={setSelfieBase64} />
+            </div>
+
+            {/* Step 3 — Documents */}
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0">3</span>
+                <h2 className="font-semibold text-white">Supporting documents</h2>
+              </div>
+              <p className="text-sm text-zinc-400 mb-4">Upload your NIN slip, passport, or driver&apos;s licence and proof of property ownership.</p>
 
               {docs.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 mb-3">
@@ -213,7 +340,7 @@ function VerifyContent() {
               disabled={submitting}
               className="w-full bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
             >
-              {submitting ? 'Submitting…' : 'Submit for verification'}
+              {submitting ? 'Verifying identity…' : 'Submit for verification'}
             </button>
           </form>
         )}
