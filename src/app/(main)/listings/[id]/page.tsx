@@ -156,6 +156,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   async function handleContact(e: React.FormEvent) {
     e.preventDefault()
     if (!user) { router.push('/login'); return }
+    if (listing?.landlord_id?._id === user.id) return
     if (!message.trim() || !listing) return
     setSending(true)
     try {
@@ -192,6 +193,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   async function handleViewingRequest(e: React.FormEvent) {
     e.preventDefault()
     if (!user) { router.push('/login'); return }
+    if (user.role !== 'student' || listing?.landlord_id?._id === user.id) return
     if (!listing || !viewingDate) return
     setSubmittingViewing(true)
     try {
@@ -234,6 +236,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const verified = listing.landlord_id?.verification_status === 'verified'
+  const isOwner = Boolean(user && listing.landlord_id?._id === user.id)
+  const canRequestViewing = Boolean(user?.role === 'student' && !isOwner)
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
   const hasTour = tourPhotos.length > 0 || !!listing.tour_url
@@ -479,76 +483,101 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           {/* Sidebar */}
           <div className="w-80 shrink-0">
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sticky top-6">
-              <h3 className="font-semibold text-white mb-4">Interested? Send a message</h3>
-              <form onSubmit={handleContact} className="space-y-3">
-                <textarea
-                  rows={4}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Hi, I'm interested in this property and would like to arrange a viewing…"
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !message.trim()}
-                  className="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
-                >
-                  {sending ? 'Sending…' : user ? 'Send message' : 'Log in to contact'}
-                </button>
-              </form>
-              <p className="text-xs text-zinc-600 text-center mt-3">No payment required</p>
-
-              {/* Request viewing */}
-              <div className="mt-4 pt-4 border-t border-zinc-800">
-                {viewingSuccess ? (
-                  <div className="flex items-center gap-2 text-green-400 text-sm justify-center py-1">
-                    <CalendarDays className="w-4 h-4" />
-                    Viewing request sent!
-                  </div>
-                ) : showViewingForm ? (
-                  <form onSubmit={handleViewingRequest} className="space-y-3">
-                    <p className="text-sm font-medium text-white">Request a viewing</p>
-                    <div>
-                      <label className="text-xs text-zinc-400 mb-1 block">Preferred date</label>
-                      <input
-                        type="date"
-                        required
-                        min={new Date().toISOString().split('T')[0]}
-                        value={viewingDate}
-                        onChange={(e) => setViewingDate(e.target.value)}
-                        className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
+              {isOwner ? (
+                <>
+                  <h3 className="font-semibold text-white mb-2">This is your listing</h3>
+                  <p className="text-sm text-zinc-400 mb-4">
+                    Students will use this page to message you and request viewings.
+                  </p>
+                  <Link
+                    href={`/dashboard/listings/${listing._id}/edit`}
+                    className="block w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors text-center"
+                  >
+                    Edit listing
+                  </Link>
+                  <Link
+                    href="/dashboard/viewings"
+                    className="mt-3 block w-full border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center"
+                  >
+                    View requests
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <h3 className="font-semibold text-white mb-4">Interested? Send a message</h3>
+                  <form onSubmit={handleContact} className="space-y-3">
                     <textarea
-                      rows={2}
-                      placeholder="Any message for the landlord? (optional)"
-                      value={viewingMsg}
-                      onChange={(e) => setViewingMsg(e.target.value)}
+                      rows={4}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="Hi, I'm interested in this property and would like to arrange a viewing…"
                       className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                     />
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">
-                        Cancel
-                      </button>
-                      <button type="submit" disabled={submittingViewing} className="flex-1 bg-zinc-700 text-white py-2 rounded-lg text-sm font-medium hover:bg-zinc-600 transition-colors disabled:opacity-50">
-                        {submittingViewing ? 'Sending…' : 'Request'}
-                      </button>
-                    </div>
+                    <button
+                      type="submit"
+                      disabled={sending || !message.trim()}
+                      className="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
+                    >
+                      {sending ? 'Sending…' : user ? 'Send message' : 'Log in to contact'}
+                    </button>
                   </form>
-                ) : (
-                  <button
-                    onClick={() => user ? setShowViewingForm(true) : router.push('/login')}
-                    className="w-full flex items-center justify-center gap-2 border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
-                  >
-                    <CalendarDays className="w-4 h-4" />
-                    Request a viewing
-                  </button>
-                )}
-              </div>
+                  <p className="text-xs text-zinc-600 text-center mt-3">No payment required</p>
+
+                  {/* Request viewing */}
+                  <div className="mt-4 pt-4 border-t border-zinc-800">
+                    {viewingSuccess ? (
+                      <div className="flex items-center gap-2 text-green-400 text-sm justify-center py-1">
+                        <CalendarDays className="w-4 h-4" />
+                        Viewing request sent!
+                      </div>
+                    ) : showViewingForm ? (
+                      <form onSubmit={handleViewingRequest} className="space-y-3">
+                        <p className="text-sm font-medium text-white">Request a viewing</p>
+                        <div>
+                          <label className="text-xs text-zinc-400 mb-1 block">Preferred date</label>
+                          <input
+                            type="date"
+                            required
+                            min={new Date().toISOString().split('T')[0]}
+                            value={viewingDate}
+                            onChange={(e) => setViewingDate(e.target.value)}
+                            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          placeholder="Any message for the landlord? (optional)"
+                          value={viewingMsg}
+                          onChange={(e) => setViewingMsg(e.target.value)}
+                          className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                        />
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">
+                            Cancel
+                          </button>
+                          <button type="submit" disabled={submittingViewing} className="flex-1 bg-zinc-700 text-white py-2 rounded-lg text-sm font-medium hover:bg-zinc-600 transition-colors disabled:opacity-50">
+                            {submittingViewing ? 'Sending…' : 'Request'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : canRequestViewing || !user ? (
+                      <button
+                        onClick={() => user ? setShowViewingForm(true) : router.push('/login')}
+                        className="w-full flex items-center justify-center gap-2 border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
+                      >
+                        <CalendarDays className="w-4 h-4" />
+                        Request a viewing
+                      </button>
+                    ) : (
+                      <p className="text-center text-sm text-zinc-500">Viewing requests are only available to students.</p>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Report listing */}
-            {user && user.id !== listing.landlord_id._id && (
+            {user && !isOwner && (
               <div className="mt-3 text-center">
                 <button
                   onClick={() => setShowReportModal(true)}

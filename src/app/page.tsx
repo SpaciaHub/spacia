@@ -1,317 +1,395 @@
 'use client'
 
-import { useRef } from 'react'
-import { motion, useInView } from 'framer-motion'
 import Link from 'next/link'
+import { motion } from 'framer-motion'
+import {
+  BadgeCheck,
+  Building2,
+  CalendarDays,
+  Camera,
+  ChevronRight,
+  Clock,
+  Home,
+  MapPin,
+  MessageSquare,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+} from 'lucide-react'
 import LandingSearch from '@/components/landing/LandingSearch'
 import LandingNav from '@/components/landing/LandingNav'
 
-/* ─── Social Proof ─────────────────────────────────────────────── */
+const featuredListings = [
+  {
+    title: 'Self-contain near UNILAG Gate',
+    area: 'Akoka, Lagos',
+    price: 'N350k/year',
+    distance: '6 min walk',
+    image: '/images/benefit1.svg',
+    tags: ['Verified', '360 tour'],
+  },
+  {
+    title: 'Shared apartment for students',
+    area: 'Yaba, Lagos',
+    price: 'N180k/year',
+    distance: '10 min walk',
+    image: '/images/benefit2.svg',
+    tags: ['Water', 'Security'],
+  },
+]
+
+const stats = [
+  { value: '1', label: 'launch university focus' },
+  { value: '360', label: 'virtual tour ready' },
+  { value: '24h', label: 'viewing reminders' },
+]
+
+const universities = [
+  { src: '/images/unilag.svg', alt: 'University of Lagos', className: 'h-8 w-auto' },
+  { src: '/images/oau.svg', alt: 'Obafemi Awolowo University', className: 'h-9 w-auto' },
+  { src: '/images/futa.svg', alt: 'FUTA', className: 'h-8 w-auto' },
+  { src: '/images/lasu.svg', alt: 'Lagos State University', className: 'h-9 w-auto' },
+]
+
+const features = [
+  {
+    icon: ShieldCheck,
+    title: 'Verified landlords',
+    body: 'Listings are tied to landlord or agent profiles, verification status, and report history.',
+  },
+  {
+    icon: Camera,
+    title: '360 previews',
+    body: 'Students can inspect rooms, bathrooms, and shared areas before spending transport money.',
+  },
+  {
+    icon: CalendarDays,
+    title: 'Viewing requests',
+    body: 'Students request dates in-app. Landlords confirm, decline, or suggest next steps.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'In-app messaging',
+    body: 'Conversations stay on-platform so students have a record if a listing becomes suspicious.',
+  },
+]
+
+const steps = [
+  {
+    icon: Search,
+    title: 'Search near campus',
+    body: 'Filter by university, price, distance, property type, and amenities.',
+  },
+  {
+    icon: BadgeCheck,
+    title: 'Check the proof',
+    body: 'Review photos, verification status, landlord profile, and virtual tour availability.',
+  },
+  {
+    icon: Clock,
+    title: 'Book a viewing',
+    body: 'Send a viewing request and keep the conversation in one place.',
+  },
+]
+
 function SocialProof() {
   return (
-    <aside className="w-full bg-zinc-900 border-y border-zinc-800 lg:py-6 lg:px-[60px] py-3 px-8 overflow-hidden">
-      <div className="lg:flex justify-between items-center block">
-        <p className="text-zinc-500 font-normal text-[12px] lg:text-[14px] leading-[22px] lg:mr-[200px] mb-2 lg:mb-0">
-          Trusted by students from
-        </p>
-        <motion.div
-          animate={{ x: ['110%', '-110%'] }}
-          transition={{ duration: 10, ease: 'linear', repeat: Infinity }}
-          className="flex items-center gap-8 w-full"
-        >
-          {[
-            { src: '/images/unilag.svg', alt: 'University of Lagos', cls: 'w-[80px]' },
-            { src: '/images/oau.svg',    alt: 'Obafemi Awolowo University', cls: 'w-[32px] lg:w-[40px]' },
-            { src: '/images/futa.svg',   alt: 'FUTA', cls: 'w-[100px]' },
-            { src: '/images/lasu.svg',   alt: 'Lagos State University', cls: 'w-[30px] lg:w-[40px]' },
-          ].map(({ src, alt, cls }) => (
-            <img key={src} src={src} alt={alt} className={cls} />
+    <section className="border-y border-zinc-800 bg-zinc-900/70 px-6 py-6 lg:px-[60px]">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <p className="text-sm text-zinc-500">Built for student communities around Nigerian universities</p>
+        <div className="flex flex-wrap items-center gap-8">
+          {universities.map((school) => (
+            <img
+              key={school.alt}
+              src={school.src}
+              alt={school.alt}
+              className={`${school.className} opacity-75 grayscale invert`}
+            />
           ))}
-        </motion.div>
+        </div>
       </div>
-    </aside>
+    </section>
   )
 }
 
-/* ─── Single Benefit Card ───────────────────────────────────────── */
-function BenefitCard({ title, body, img, reverse }: {
-  title: string; body: string; img: string; reverse: boolean
-}) {
-  const ref = useRef(null)
-  const inView = useInView(ref, { once: true })
-
+function ListingPreview() {
   return (
     <motion.div
-      ref={ref}
-      transition={{ duration: 1, ease: 'easeOut' }}
-      initial={{ x: reverse ? '-100%' : '100%' }}
-      animate={inView ? { x: '0%' } : {}}
-      className={`relative mx-auto lg:p-[40px] lg:max-w-[90%] bg-zinc-900 border border-zinc-800 rounded-2xl
-        sm:w-[296px] w-[240px] p-4 lg:flex lg:items-center lg:justify-between
-        md:w-[694px] md:px-6 md:py-8 ${reverse ? 'lg:flex-row-reverse' : ''}`}
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.7, delay: 0.2 }}
+      className="relative mx-auto w-full max-w-[460px] rounded-2xl border border-zinc-800 bg-zinc-900 p-3 shadow-2xl shadow-black/40"
     >
-      <div className="lg:w-[544px] font-main mb-6 lg:mb-0">
-        <h2 className="text-white font-normal lg:text-[32px] lg:leading-[48px] text-[24px] leading-[36px] mb-3">
-          {title}
-        </h2>
-        <p className="text-zinc-400 font-normal lg:text-2xl lg:leading-9 text-[16px] leading-[24px]">
-          {body}
-        </p>
+      <div className="mb-3 flex items-center justify-between px-2 py-1">
+        <div>
+          <p className="text-xs uppercase tracking-[0.18em] text-zinc-500">Featured near campus</p>
+          <p className="text-sm font-medium text-white">Verified homes</p>
+        </div>
+        <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs text-indigo-300">
+          Live search
+        </span>
       </div>
-      <div>
-        <img
-          src={img}
-          alt={title}
-          className="lg:w-[480px] lg:h-[480px] w-[240px] h-[280px] rounded-xl object-cover bg-zinc-800"
-        />
+
+      <div className="space-y-3">
+        {featuredListings.map((listing) => (
+          <Link
+            key={listing.title}
+            href="/listings"
+            className="grid grid-cols-[108px_1fr] gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 transition-colors hover:border-indigo-500/50"
+          >
+            <img src={listing.image} alt="" className="h-28 w-full rounded-lg bg-zinc-800 object-cover" />
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {listing.tags.map((tag) => (
+                  <span key={tag} className="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              <p className="truncate text-sm font-semibold text-white">{listing.title}</p>
+              <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
+                <MapPin className="h-3 w-3" />
+                {listing.area}
+              </p>
+              <div className="mt-3 flex items-center justify-between text-xs">
+                <span className="font-semibold text-indigo-300">{listing.price}</span>
+                <span className="text-zinc-500">{listing.distance}</span>
+              </div>
+            </div>
+          </Link>
+        ))}
       </div>
     </motion.div>
   )
 }
 
-/* ─── Benefits Section ──────────────────────────────────────────── */
-const BENEFITS = [
-  {
-    title: 'Any location, anywhere.',
-    body: 'Chat with homeowners and set up a viewing appointment at your own convenience — from anywhere in Nigeria.',
-    img: '/images/benefit1.svg',
-    reverse: false,
-  },
-  {
-    title: 'What you see is what you get.',
-    body: 'Photos of apartments and amenities are real — landlords are verified before they can list.',
-    img: '/images/benefit2.svg',
-    reverse: true,
-  },
-  {
-    title: 'You have options.',
-    body: 'Self-contained, shared rooms, mini-flats and full apartments — all available based on your budget and preference.',
-    img: '/images/benefit3.svg',
-    reverse: false,
-  },
-]
-
-function Benefits() {
+function Hero() {
   return (
-    <section className="bg-zinc-950 w-full overflow-hidden py-8 lg:py-[72px] space-y-8 lg:space-y-[72px]">
-      {BENEFITS.map((b) => (
-        <BenefitCard key={b.title} {...b} />
-      ))}
-    </section>
-  )
-}
-
-/* ─── Features Section ──────────────────────────────────────────── */
-const FEATURES = [
-  { icon: '📍', title: 'Location', body: 'Filter by university or area to see only relevant listings near your school.' },
-  { icon: '🖼️', title: 'Real Images', body: 'View real-time photos of apartments and amenities — no stock photos.' },
-  { icon: '💰', title: 'Transparent Pricing', body: 'Rent price, payment terms, and negotiation openness shown upfront.' },
-  { icon: '💬', title: 'Direct Contact', body: 'Reach landlords and agents directly for questions, viewings, and deals.' },
-]
-
-function Features() {
-  return (
-    <section className="w-full bg-zinc-900 border-y border-zinc-800 py-12 lg:py-20 px-8 lg:px-[60px]">
-      <h1 className="text-white font-normal lg:text-[40px] lg:leading-[60px] text-[32px] leading-[48px] mb-2">
-        How it works
-      </h1>
-      <p className="text-zinc-400 font-normal lg:text-[20px] lg:leading-[30px] text-[16px] leading-[24px] mb-12">
-        Features that ensure a convenient rental process for Nigerian students.
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-        {FEATURES.map(({ icon, title, body }) => (
-          <div key={title} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
-            <div className="text-3xl mb-3">{icon}</div>
-            <h3 className="font-normal text-2xl leading-9 text-white mb-2">{title}</h3>
-            <p className="text-zinc-400 font-normal lg:text-xl lg:leading-[30px] text-[16px] leading-[24px]">{body}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-/* ─── Reviews Section ───────────────────────────────────────────── */
-function Reviews() {
-  return (
-    <>
-      <div className="w-full lg:h-[72px] h-6 bg-zinc-950" />
-      <section className="w-full bg-zinc-900 border-y border-zinc-800 lg:py-[60px] py-10 px-8 lg:px-[60px]">
-        <h1 className="text-white font-normal lg:text-[40px] lg:leading-[60px] text-[32px] leading-[48px] mb-2">
-          Our Clients, Our Trust
-        </h1>
-        <p className="text-zinc-400 font-normal lg:text-xl lg:leading-[30px] text-[16px] leading-[24px] mb-10">
-          Testimonials from students across Nigerian universities.
-        </p>
-        <div className="flex flex-col-reverse md:flex-row gap-8 items-start">
-          <img
-            src="/images/omar.svg"
-            alt="student"
-            className="rounded-2xl lg:w-[400px] sm:w-[296px] w-[230px] object-cover bg-zinc-800"
-          />
-          <div>
-            <h3 className="font-normal text-[24px] leading-[36px] text-white">Amara</h3>
-            <p className="text-indigo-300 lg:text-[20px] font-normal text-[16px] mb-4">
-              University of Lagos, Akoka
-            </p>
-            <p className="text-zinc-400 lg:text-[20px] lg:leading-[30px] font-normal text-[16px] leading-[24px] lg:max-w-[577px]">
-              &ldquo;Close to matriculation, I was unsettled because I had no accommodation. Finding Spacia, I located exactly what I wanted — the right area, within my budget. I matriculated with a real sense of stability.&rdquo;
-            </p>
-          </div>
-        </div>
-      </section>
-    </>
-  )
-}
-
-/* ─── CTA Section ───────────────────────────────────────────────── */
-function CTASection() {
-  return (
-    <>
-      <div className="w-full lg:h-[72px] h-8 bg-zinc-950" />
-      <section
-        className="w-full lg:h-[547px] h-[468px] bg-no-repeat bg-cover bg-center overflow-hidden relative z-20"
-        style={{ backgroundImage: "url('/images/cta.svg')" }}
-      >
-        <div className="absolute inset-0 bg-zinc-950/75" />
-        <div className="relative z-10 text-center px-8">
-          <h1 className="text-white font-bold mx-auto lg:text-[48px] lg:leading-[72px]
-            text-[40px] leading-[60px] lg:w-[701px] pt-[72px] lg:pt-[170px] mb-10 lg:mb-0">
-            Find your perfect space now.
-          </h1>
-          <div className="relative lg:top-[50px] flex justify-center mx-auto lg:max-w-[900px]">
-            <LandingSearch />
-          </div>
-        </div>
-      </section>
-    </>
-  )
-}
-
-/* ─── Footer ────────────────────────────────────────────────────── */
-function Footer() {
-  return (
-    <>
-      <footer className="w-full lg:pt-[72px] pt-12 pb-9 lg:px-[60px] px-8 bg-zinc-950 lg:flex block justify-between gap-8">
-        <div className="lg:mb-0 mb-10">
-          <span className="text-2xl font-bold text-white">Spacia</span>
-          <p className="text-zinc-500 text-sm mt-2 max-w-[200px]">Student housing made simple.</p>
-        </div>
-
-        <div className="flex gap-12 flex-wrap">
-          {[
-            {
-              heading: 'About',
-              links: [
-                { label: 'About Spacia', href: '/' },
-                { label: 'How it works', href: '/' },
-                { label: 'Careers', href: '/' },
-                { label: 'Blog', href: '/' },
-              ],
-            },
-            {
-              heading: 'Quick Links',
-              links: [
-                { label: 'Browse listings', href: '/listings' },
-                { label: 'Sign up as student', href: '/signup' },
-                { label: 'List your property', href: '/signup' },
-                { label: 'FAQ', href: '/' },
-              ],
-            },
-            {
-              heading: 'Support',
-              links: [
-                { label: 'Help Center', href: '/' },
-                { label: 'Contact us', href: '/' },
-                { label: 'Privacy Policy', href: '/' },
-                { label: 'Terms of service', href: '/' },
-              ],
-            },
-          ].map(({ heading, links }) => (
-            <ul key={heading} className="flex flex-col gap-3">
-              <li className="text-zinc-300 font-normal text-[20px] leading-[30px]">{heading}</li>
-              {links.map(({ label, href }) => (
-                <li key={label}>
-                  <Link href={href} className="text-zinc-500 text-base hover:text-indigo-300 transition-colors">
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </div>
-      </footer>
-
-      <div className="w-full h-[1px] bg-zinc-800" />
-
-      <div className="w-full h-[72px] py-4 lg:px-[60px] px-8 bg-zinc-950 flex justify-between items-center">
-        <div className="flex items-center gap-5">
-          <img src="/images/twitter.svg" alt="Twitter" className="w-6 h-6 opacity-70 invert" />
-          <img src="/images/instagram.svg" alt="Instagram" className="w-6 h-6 opacity-70 invert" />
-          <img src="/images/facebook.svg" alt="Facebook" className="w-6 h-6 opacity-70 invert" />
-        </div>
-        <p className="text-zinc-500 text-sm">© 2025 Spacia. All rights reserved.</p>
-      </div>
-    </>
-  )
-}
-
-/* ─── Page ──────────────────────────────────────────────────────── */
-export default function HomePage() {
-  return (
-    <main className="w-full overflow-hidden bg-zinc-950">
-      <LandingNav />
-
-      {/* Hero */}
-      <section
-        className="lg:h-[654px] h-[468px] w-full bg-no-repeat bg-cover bg-center relative z-10 top-[66px] mb-16"
+    <section className="relative overflow-hidden px-6 pb-20 pt-32 lg:px-[60px] lg:pb-24 lg:pt-40">
+      <div
+        className="absolute inset-0 bg-cover bg-center opacity-20"
         style={{ backgroundImage: "url('/images/Hero.svg')" }}
-      >
-        <div className="absolute inset-0 bg-zinc-950/70" />
-        <div className="absolute lg:w-[54%] w-full h-full bg-zinc-950/70" />
-        <div className="relative z-10 text-white">
-          <motion.h1
-            animate={{ x: '0rem' }}
-            initial={{ x: '100rem' }}
+      />
+      <div className="absolute inset-0 bg-zinc-950/85" />
+      <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
+        <div>
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="font-bold absolute
-              lg:text-5xl lg:leading-[72px] lg:w-[565px] lg:top-[150px] lg:left-[60px]
-              sm:text-[40px] sm:leading-[60px] sm:top-[60px] sm:w-[296px]
-              text-[35px] leading-[44px] top-[120px] left-[32px] w-[250px]"
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-sm text-indigo-200"
           >
-            Find your space before you resume
+            <Sparkles className="h-4 w-4" />
+            Student housing that starts before resumption week
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.08 }}
+            className="max-w-3xl text-[44px] font-bold leading-[1.05] text-white sm:text-[56px] lg:text-[72px]"
+          >
+            Find a room you can trust before you leave home.
           </motion.h1>
 
           <motion.p
-            animate={{ x: '0rem' }}
-            initial={{ x: '100rem' }}
-            transition={{ duration: 1 }}
-            className="absolute text-zinc-300 font-normal
-              lg:text-xl lg:w-[490px] lg:top-[310px] lg:left-[60px]
-              sm:w-[296px] sm:top-[228px]
-              text-base left-[32px] top-[248px] w-[240px]"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.16 }}
+            className="mt-6 max-w-2xl text-base leading-7 text-zinc-400 lg:text-xl lg:leading-8"
           >
-            Verified student housing near Nigerian universities. Browse 360° virtual tours and connect with vetted landlords.
+            Spacia helps Nigerian students search verified off-campus housing, inspect spaces with photos and 360 previews, and book viewings with landlords in-app.
           </motion.p>
 
           <motion.div
-            animate={{ x: '0rem' }}
-            initial={{ x: '100rem' }}
-            transition={{ duration: 1.5 }}
-            className="absolute
-              lg:top-[420px] lg:left-[60px] lg:w-[600px]
-              left-[32px] top-[368px] w-[280px] sm:w-[296px]"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.24 }}
+            className="mt-8 max-w-2xl"
           >
             <LandingSearch />
           </motion.div>
-        </div>
-      </section>
 
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.32 }}
+            className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center"
+          >
+            <Link
+              href="/listings"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+            >
+              Browse listings
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/signup?role=landlord"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-900"
+            >
+              List a property
+              <Building2 className="h-4 w-4" />
+            </Link>
+          </motion.div>
+
+          <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
+            {stats.map((item) => (
+              <div key={item.label} className="rounded-xl border border-zinc-800 bg-zinc-900/80 p-4">
+                <p className="text-2xl font-bold text-white">{item.value}</p>
+                <p className="mt-1 text-xs leading-5 text-zinc-500">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <ListingPreview />
+      </div>
+    </section>
+  )
+}
+
+function Features() {
+  return (
+    <section className="bg-zinc-950 px-6 py-16 lg:px-[60px] lg:py-24">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-10 max-w-2xl">
+          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Why it works</p>
+          <h2 className="text-3xl font-semibold text-white lg:text-5xl">Less guesswork, fewer wasted inspections.</h2>
+          <p className="mt-4 text-base leading-7 text-zinc-400">
+            The platform is built around what students actually need when school is about to resume: proof, price clarity, and a way to reach the right person fast.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {features.map(({ icon: Icon, title, body }) => (
+            <div key={title} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-300">
+                <Icon className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-semibold text-white">{title}</h3>
+              <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function HowItWorks() {
+  return (
+    <section className="border-y border-zinc-800 bg-zinc-900 px-6 py-16 lg:px-[60px] lg:py-20">
+      <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
+        <div>
+          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Student flow</p>
+          <h2 className="text-3xl font-semibold text-white lg:text-5xl">From search to viewing in three steps.</h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {steps.map(({ icon: Icon, title, body }, index) => (
+            <div key={title} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+              <div className="mb-5 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800 text-indigo-300">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <span className="text-sm text-zinc-600">0{index + 1}</span>
+              </div>
+              <h3 className="text-lg font-semibold text-white">{title}</h3>
+              <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function LandlordCTA() {
+  return (
+    <section className="bg-zinc-950 px-6 py-16 lg:px-[60px] lg:py-24">
+      <div className="mx-auto grid max-w-7xl gap-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:grid-cols-[1fr_0.8fr] lg:p-10">
+        <div>
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-700 px-3 py-1 text-sm text-zinc-300">
+            <Home className="h-4 w-4 text-indigo-300" />
+            For landlords and agents
+          </div>
+          <h2 className="text-3xl font-semibold text-white lg:text-5xl">Get your rooms in front of students before demand peaks.</h2>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-400">
+            Upload property details, add photos or 360 tour links, receive inquiries, and manage viewing requests from one dashboard.
+          </p>
+        </div>
+        <div className="flex flex-col justify-end gap-3 sm:flex-row lg:flex-col">
+          <Link
+            href="/signup?role=landlord"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+          >
+            Create landlord account
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/listings"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors hover:bg-zinc-800"
+          >
+            See student listings view
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Testimonial() {
+  return (
+    <section className="border-y border-zinc-800 bg-zinc-900 px-6 py-16 lg:px-[60px]">
+      <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[320px_1fr] lg:items-center">
+        <img src="/images/omar.svg" alt="Student profile" className="w-full max-w-[320px] rounded-2xl bg-zinc-800 object-cover" />
+        <div>
+          <div className="mb-4 flex gap-1 text-amber-400">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <Star key={index} className="h-4 w-4 fill-current" />
+            ))}
+          </div>
+          <p className="max-w-3xl text-xl leading-9 text-zinc-300 lg:text-2xl lg:leading-10">
+            &ldquo;Close to matriculation, I was unsettled because I had no accommodation. Spacia made it easier to compare areas, budget, and contact the right person.&rdquo;
+          </p>
+          <p className="mt-6 text-sm font-medium text-white">Amara</p>
+          <p className="text-sm text-zinc-500">University of Lagos, Akoka</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="bg-zinc-950 px-6 py-10 lg:px-[60px]">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 border-t border-zinc-800 pt-8 md:flex-row md:items-center md:justify-between">
+        <div>
+          <Link href="/" className="text-2xl font-bold text-white">Spacia</Link>
+          <p className="mt-2 text-sm text-zinc-500">Student housing made simple.</p>
+        </div>
+        <div className="flex flex-wrap gap-5 text-sm text-zinc-500">
+          <Link href="/listings" className="hover:text-indigo-300">Browse listings</Link>
+          <Link href="/signup" className="hover:text-indigo-300">Sign up</Link>
+          <Link href="/login" className="hover:text-indigo-300">Log in</Link>
+          <Link href="/" className="hover:text-indigo-300">Privacy</Link>
+        </div>
+        <p className="text-sm text-zinc-600">2026 Spacia. All rights reserved.</p>
+      </div>
+    </footer>
+  )
+}
+
+export default function HomePage() {
+  return (
+    <main className="min-h-screen overflow-hidden bg-zinc-950">
+      <LandingNav />
+      <Hero />
       <SocialProof />
-      <Benefits />
       <Features />
-      <Reviews />
-      <CTASection />
+      <HowItWorks />
+      <LandlordCTA />
+      <Testimonial />
       <Footer />
     </main>
   )
