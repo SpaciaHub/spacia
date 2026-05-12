@@ -96,9 +96,9 @@ function DashboardContent() {
             ? (savedData as { ids: string[] }).ids.length
             : (listingsData as ListingItem[]).length,
           conversations: (convData as unknown[]).length,
+          viewings: (viewingsData as unknown[]).length,
         })
         setMyListings((listingsData as ListingItem[]).slice(0, 5))
-        setStats((prev) => ({ ...prev, viewings: (viewingsData as unknown[]).length }))
         if (verData) setVerificationStatus((verData as { verification_status: VerificationStatus }).verification_status)
       } catch {}
       finally { setLoading(false) }
