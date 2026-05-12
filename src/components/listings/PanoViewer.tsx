@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import type { Viewer } from '@photo-sphere-viewer/core'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
 
 export default function PanoViewer({ photos, title, onClose }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const viewerRef = useRef<any>(null)
+  const viewerRef = useRef<Viewer | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -61,7 +62,7 @@ export default function PanoViewer({ photos, title, onClose }: Props) {
           if (!destroyed) setLoading(false)
         }, 4000)
 
-      } catch (e: any) {
+      } catch {
         if (!destroyed) {
           setError('Failed to load viewer')
           setLoading(false)

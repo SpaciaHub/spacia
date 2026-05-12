@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
@@ -18,7 +17,6 @@ const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
 const AMENITY_OPTIONS = ['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking']
 
 function NewListingForm() {
-  const router = useRouter()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [amenities, setAmenities] = useState<string[]>([])
@@ -283,7 +281,7 @@ function NewListingForm() {
               disabled={loading}
               className="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creating listing…' : 'Publish listing — ₦500'}
+              {loading ? 'Creating listing…' : 'Publish listing — ₦10,000'}
             </button>
           </div>
         </form>

@@ -12,7 +12,7 @@ export default function CheckEmailPage() {
         <p className="text-zinc-400 text-sm mb-6">
           We sent a verification link to your email address. Click it to activate your account.
         </p>
-        <p className="text-xs text-zinc-600 mb-6">Didn't receive it? Check your spam folder.</p>
+        <p className="text-xs text-zinc-600 mb-6">Didn&apos;t receive it? Check your spam folder.</p>
         <Link href="/dashboard" className="block w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors">
           Continue to dashboard
         </Link>

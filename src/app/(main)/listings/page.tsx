@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Search, SlidersHorizontal } from 'lucide-react'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
@@ -29,7 +29,7 @@ function CardSkeleton() {
   )
 }
 
-export default function ListingsPage() {
+function ListingsContent() {
   const { user } = useAuth()
   const searchParams = useSearchParams()
   const initialSearch = searchParams.get('search') ?? ''
@@ -235,5 +235,13 @@ export default function ListingsPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function ListingsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-zinc-950" />}>
+      <ListingsContent />
+    </Suspense>
   )
 }

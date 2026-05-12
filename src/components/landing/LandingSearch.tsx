@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-export default function LandingSearch({ variant = 'hero' }: { variant?: 'hero' | 'cta' }) {
+export default function LandingSearch() {
   const [query, setQuery] = useState('')
   const router = useRouter()
 

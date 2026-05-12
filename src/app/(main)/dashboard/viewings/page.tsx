@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CalendarDays, CheckCircle, XCircle, Clock, X } from 'lucide-react'
+import { CalendarDays, CheckCircle, XCircle, X } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'

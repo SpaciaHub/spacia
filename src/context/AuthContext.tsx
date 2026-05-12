@@ -1,8 +1,6 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
-import { api } from '@/lib/api'
 
 interface AuthUser {
   id: string

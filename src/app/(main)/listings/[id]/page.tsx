@@ -52,6 +52,11 @@ interface Review {
   student_id: { _id: string; full_name: string }
 }
 
+interface ReviewsResponse {
+  reviews: Review[]
+  avg: number | null
+}
+
 const TYPE_LABELS: Record<string, string> = {
   single_room: 'Single room',
   self_contain: 'Self-contain',
@@ -141,9 +146,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     api.listings.getOne(id).then((data) => setListing(data as Listing)).catch(() => {}).finally(() => setLoading(false))
-    api.reviews.getForListing(id).then((data: any) => {
-      setReviews(data.reviews)
-      setAvgRating(data.avg)
+    api.reviews.getForListing(id).then((data) => {
+      const result = data as ReviewsResponse
+      setReviews(result.reviews)
+      setAvgRating(result.avg)
     }).catch(() => {})
   }, [id])
 
@@ -176,8 +182,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       setAvgRating((prev) => prev === null ? rating : (prev * reviews.length + rating) / (reviews.length + 1))
       setShowReviewForm(false)
       setNewReview({ rating: 0, accuracy_rating: 0, responsiveness_rating: 0, value_rating: 0, safety_rating: 0, comment: '' })
-    } catch (err: any) {
-      setReviewError(err.message || 'Failed to submit review')
+    } catch (err: unknown) {
+      setReviewError(err instanceof Error ? err.message : 'Failed to submit review')
     } finally {
       setSubmittingReview(false)
     }
@@ -192,8 +198,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       await api.viewings.request({ listing_id: listing._id, requested_date: viewingDate, message: viewingMsg })
       setViewingSuccess(true)
       setShowViewingForm(false)
-    } catch (err: any) {
-      alert(err.message || 'Failed to request viewing')
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to request viewing')
     } finally {
       setSubmittingViewing(false)
     }

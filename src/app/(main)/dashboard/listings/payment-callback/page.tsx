@@ -1,13 +1,12 @@
 'use client'
 
 import { useEffect, useState, Suspense } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 
 function PaymentCallbackContent() {
   const searchParams = useSearchParams()
-  const router = useRouter()
   const reference = searchParams.get('reference') || searchParams.get('trxref')
   const [status, setStatus] = useState<'loading' | 'success' | 'failed'>('loading')
   const [listingId, setListingId] = useState<string | null>(null)

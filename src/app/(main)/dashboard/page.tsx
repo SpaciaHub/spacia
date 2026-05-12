@@ -96,9 +96,9 @@ function DashboardContent() {
             ? (savedData as { ids: string[] }).ids.length
             : (listingsData as ListingItem[]).length,
           conversations: (convData as unknown[]).length,
+          viewings: (viewingsData as unknown[]).length,
         })
         setMyListings((listingsData as ListingItem[]).slice(0, 5))
-        setStats((prev) => ({ ...prev, viewings: (viewingsData as unknown[]).length }))
         if (verData) setVerificationStatus((verData as { verification_status: VerificationStatus }).verification_status)
       } catch {}
       finally { setLoading(false) }
@@ -143,7 +143,7 @@ function DashboardContent() {
               {verificationStatus === 'pending' ? (
                 <>
                   <p className="text-sm font-medium text-indigo-300">Verification under review</p>
-                  <p className="text-xs text-indigo-400/70 mt-0.5">We're reviewing your documents. This usually takes 1–2 business days.</p>
+                  <p className="text-xs text-indigo-400/70 mt-0.5">We&apos;re reviewing your documents. This usually takes 1–2 business days.</p>
                 </>
               ) : verificationStatus === 'suspended' ? (
                 <>

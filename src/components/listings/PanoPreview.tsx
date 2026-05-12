@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import type { Viewer } from '@photo-sphere-viewer/core'
 import { ChevronLeft, ChevronRight, CheckCircle, AlertTriangle } from 'lucide-react'
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
 
 export default function PanoPreview({ photos }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const viewerRef = useRef<any>(null)
+  const viewerRef = useRef<Viewer | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading')
 
@@ -57,7 +58,7 @@ export default function PanoPreview({ photos }: Props) {
 
         // Fallback
         setTimeout(() => {
-          if (!destroyed && status === 'loading') setStatus('ok')
+          if (!destroyed) setStatus('ok')
         }, 5000)
 
       } catch {
