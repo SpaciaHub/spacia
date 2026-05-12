@@ -6,6 +6,7 @@ import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, 
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import ThemeToggle from '@/components/theme/ThemeToggle'
+import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
@@ -19,7 +20,7 @@ export default function Navbar() {
 
   return (
     <nav className="bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
-      <Link href="/" className="text-xl font-bold text-indigo-400">Spacia</Link>
+      <SpaciaLogo size="sm" />
 
       <div className="hidden md:flex items-center gap-6">
         <Link href="/listings" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">

@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import LandingSearch from '@/components/landing/LandingSearch'
 import LandingNav from '@/components/landing/LandingNav'
+import HeroWebGL from '@/components/landing/HeroWebGL'
+import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 const featuredListings = [
   {
@@ -93,34 +95,104 @@ const steps = [
   },
 ]
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 22 },
+  show: { opacity: 1, y: 0 },
+}
+
+const stagger = {
+  hidden: {},
+  show: {
+    transition: {
+      staggerChildren: 0.09,
+      delayChildren: 0.08,
+    },
+  },
+}
+
+function AnimatedBackdrop() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      <motion.div
+        className="absolute inset-0 opacity-[0.16]"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(99, 102, 241, 0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.35) 1px, transparent 1px)',
+          backgroundSize: '48px 48px',
+        }}
+        animate={{ backgroundPosition: ['0px 0px', '48px 48px'] }}
+        transition={{ duration: 18, ease: 'linear', repeat: Infinity }}
+      />
+      <motion.div
+        className="absolute left-0 top-24 h-px w-full bg-gradient-to-r from-transparent via-indigo-400/60 to-transparent"
+        animate={{ x: ['-100%', '100%'], opacity: [0, 1, 0] }}
+        transition={{ duration: 7, ease: 'easeInOut', repeat: Infinity, repeatDelay: 1.2 }}
+      />
+      <motion.div
+        className="absolute bottom-16 left-0 h-px w-full bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
+        animate={{ x: ['100%', '-100%'], opacity: [0, 1, 0] }}
+        transition={{ duration: 8, ease: 'easeInOut', repeat: Infinity, repeatDelay: 1.6 }}
+      />
+    </div>
+  )
+}
+
 function SocialProof() {
   return (
-    <section className="border-y border-zinc-800 bg-zinc-900/70 px-6 py-6 lg:px-[60px]">
+    <motion.section
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.35 }}
+      variants={fadeUp}
+      transition={{ duration: 0.55 }}
+      className="border-y border-zinc-800 bg-zinc-900/70 px-6 py-6 lg:px-[60px] overflow-hidden"
+    >
       <div className="mx-auto flex max-w-7xl flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        <p className="text-sm text-zinc-500">Built for student communities around Nigerian universities</p>
-        <div className="flex flex-wrap items-center gap-8">
-          {universities.map((school) => (
-            <img
-              key={school.alt}
-              src={school.src}
-              alt={school.alt}
-              className={`${school.className} opacity-75 grayscale invert`}
-            />
-          ))}
+        <p className="shrink-0 text-sm text-zinc-500 lg:mr-10">
+          Built for student communities around Nigerian universities
+        </p>
+        <div className="relative min-w-0 flex-1 overflow-hidden">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-zinc-900 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-zinc-900 to-transparent" />
+          <motion.div
+            className="flex w-max items-center gap-12"
+            animate={{ x: ['0%', '-50%'] }}
+            transition={{ duration: 18, ease: 'linear', repeat: Infinity }}
+          >
+            {[...universities, ...universities, ...universities].map((school, index) => (
+              <motion.img
+                key={`${school.alt}-${index}`}
+                src={school.src}
+                alt={school.alt}
+                className={`${school.className} shrink-0 opacity-75 grayscale invert`}
+                whileHover={{ y: -3, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+              />
+            ))}
+          </motion.div>
         </div>
       </div>
-    </section>
+    </motion.section>
   )
 }
 
 function ListingPreview() {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay: 0.2 }}
+      initial={{ opacity: 0, y: 24, rotateX: 8 }}
+      animate={{ opacity: 1, y: [0, -10, 0], rotateX: 0 }}
+      transition={{
+        opacity: { duration: 0.7, delay: 0.2 },
+        rotateX: { duration: 0.7, delay: 0.2 },
+        y: { duration: 6, repeat: Infinity, ease: 'easeInOut' },
+      }}
       className="relative mx-auto w-full max-w-[460px] rounded-2xl border border-zinc-800 bg-zinc-900 p-3 shadow-2xl shadow-black/40"
     >
+      <motion.div
+        className="absolute -inset-px rounded-2xl border border-indigo-400/0"
+        animate={{ borderColor: ['rgba(99,102,241,0)', 'rgba(99,102,241,0.45)', 'rgba(16,185,129,0.25)', 'rgba(99,102,241,0)'] }}
+        transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+      />
       <div className="mb-3 flex items-center justify-between px-2 py-1">
         <div>
           <p className="text-xs uppercase tracking-[0.18em] text-zinc-500">Featured near campus</p>
@@ -132,39 +204,46 @@ function ListingPreview() {
       </div>
 
       <div className="space-y-3">
-        {featuredListings.map((listing) => (
-          <Link
+        {featuredListings.map((listing, index) => (
+          <motion.div
             key={listing.title}
-            href="/listings"
-            className="grid grid-cols-[108px_1fr] gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 transition-colors hover:border-indigo-500/50"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.45, delay: 0.45 + index * 0.12 }}
+            whileHover={{ y: -4, scale: 1.01 }}
           >
-            <img src={listing.image} alt="" className="h-28 w-full rounded-lg bg-zinc-800 object-cover" />
-            <div className="min-w-0">
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {listing.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className={`rounded-full px-2 py-0.5 text-[11px] ${
-                      tag === 'No agency fee' || tag === 'Direct landlord'
-                        ? 'bg-emerald-500/10 text-emerald-300'
-                        : 'bg-zinc-800 text-zinc-300'
-                    }`}
-                  >
-                    {tag}
-                  </span>
-                ))}
+            <Link
+              href="/listings"
+              className="grid grid-cols-[108px_1fr] gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 transition-colors hover:border-indigo-500/50"
+            >
+              <img src={listing.image} alt="" className="h-28 w-full rounded-lg bg-zinc-800 object-cover" />
+              <div className="min-w-0">
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {listing.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className={`rounded-full px-2 py-0.5 text-[11px] ${
+                        tag === 'No agency fee' || tag === 'Direct landlord'
+                          ? 'bg-emerald-500/10 text-emerald-300'
+                          : 'bg-zinc-800 text-zinc-300'
+                      }`}
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+                <p className="truncate text-sm font-semibold text-white">{listing.title}</p>
+                <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
+                  <MapPin className="h-3 w-3" />
+                  {listing.area}
+                </p>
+                <div className="mt-3 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-indigo-300">{listing.price}</span>
+                  <span className="text-zinc-500">{listing.distance}</span>
+                </div>
               </div>
-              <p className="truncate text-sm font-semibold text-white">{listing.title}</p>
-              <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
-                <MapPin className="h-3 w-3" />
-                {listing.area}
-              </p>
-              <div className="mt-3 flex items-center justify-between text-xs">
-                <span className="font-semibold text-indigo-300">{listing.price}</span>
-                <span className="text-zinc-500">{listing.distance}</span>
-              </div>
-            </div>
-          </Link>
+            </Link>
+          </motion.div>
         ))}
       </div>
     </motion.div>
@@ -179,6 +258,8 @@ function Hero() {
         style={{ backgroundImage: "url('/images/Hero.svg')" }}
       />
       <div className="absolute inset-0 bg-zinc-950/85" />
+      <HeroWebGL />
+      <AnimatedBackdrop />
       <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
         <div>
           <motion.div
@@ -240,14 +321,25 @@ function Hero() {
             </Link>
           </motion.div>
 
-          <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
+          <motion.div
+            initial="hidden"
+            animate="show"
+            variants={stagger}
+            className="mt-10 grid max-w-xl grid-cols-3 gap-3"
+          >
             {stats.map((item) => (
-              <div key={item.label} className="rounded-xl border border-zinc-800 bg-zinc-900/80 p-4">
+              <motion.div
+                key={item.label}
+                variants={fadeUp}
+                transition={{ duration: 0.45 }}
+                whileHover={{ y: -4 }}
+                className="rounded-xl border border-zinc-800 bg-zinc-900/80 p-4"
+              >
                 <p className="text-2xl font-bold text-white">{item.value}</p>
                 <p className="mt-1 text-xs leading-5 text-zinc-500">{item.label}</p>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </div>
 
         <ListingPreview />
@@ -260,25 +352,44 @@ function Features() {
   return (
     <section className="bg-zinc-950 px-6 py-16 lg:px-[60px] lg:py-24">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-10 max-w-2xl">
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.35 }}
+          variants={fadeUp}
+          transition={{ duration: 0.55 }}
+          className="mb-10 max-w-2xl"
+        >
           <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Why it works</p>
           <h2 className="text-3xl font-semibold text-white lg:text-5xl">Less guesswork, fewer wasted inspections.</h2>
           <p className="mt-4 text-base leading-7 text-zinc-400">
             The platform is built around what students actually need when school is about to resume: proof, price clarity, and a way to reach the right person fast.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.2 }}
+          variants={stagger}
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
           {features.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+            <motion.div
+              key={title}
+              variants={fadeUp}
+              transition={{ duration: 0.5 }}
+              whileHover={{ y: -6, borderColor: 'rgba(99,102,241,0.55)' }}
+              className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5"
+            >
               <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-300">
                 <Icon className="h-5 w-5" />
               </div>
               <h3 className="text-lg font-semibold text-white">{title}</h3>
               <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   )
@@ -288,13 +399,31 @@ function HowItWorks() {
   return (
     <section className="border-y border-zinc-800 bg-zinc-900 px-6 py-16 lg:px-[60px] lg:py-20">
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
-        <div>
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.35 }}
+          variants={fadeUp}
+          transition={{ duration: 0.55 }}
+        >
           <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Student flow</p>
           <h2 className="text-3xl font-semibold text-white lg:text-5xl">From search to viewing in three steps.</h2>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        </motion.div>
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, amount: 0.25 }}
+          variants={stagger}
+          className="grid gap-4 md:grid-cols-3"
+        >
           {steps.map(({ icon: Icon, title, body }, index) => (
-            <div key={title} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+            <motion.div
+              key={title}
+              variants={fadeUp}
+              transition={{ duration: 0.5 }}
+              whileHover={{ y: -6, borderColor: 'rgba(16,185,129,0.45)' }}
+              className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5"
+            >
               <div className="mb-5 flex items-center justify-between">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800 text-indigo-300">
                   <Icon className="h-5 w-5" />
@@ -303,9 +432,9 @@ function HowItWorks() {
               </div>
               <h3 className="text-lg font-semibold text-white">{title}</h3>
               <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   )
@@ -314,7 +443,13 @@ function HowItWorks() {
 function LandlordCTA() {
   return (
     <section className="bg-zinc-950 px-6 py-16 lg:px-[60px] lg:py-24">
-      <div className="mx-auto grid max-w-7xl gap-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:grid-cols-[1fr_0.8fr] lg:p-10">
+      <motion.div
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.3 }}
+        transition={{ duration: 0.65 }}
+        className="mx-auto grid max-w-7xl gap-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:grid-cols-[1fr_0.8fr] lg:p-10"
+      >
         <div>
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-700 px-3 py-1 text-sm text-zinc-300">
             <Home className="h-4 w-4 text-indigo-300" />
@@ -340,7 +475,7 @@ function LandlordCTA() {
             See student listings view
           </Link>
         </div>
-      </div>
+      </motion.div>
     </section>
   )
 }
@@ -349,8 +484,21 @@ function Testimonial() {
   return (
     <section className="border-y border-zinc-800 bg-zinc-900 px-6 py-16 lg:px-[60px]">
       <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[320px_1fr] lg:items-center">
-        <img src="/images/omar.svg" alt="Student profile" className="w-full max-w-[320px] rounded-2xl bg-zinc-800 object-cover" />
-        <div>
+        <motion.img
+          initial={{ opacity: 0, x: -28 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.6 }}
+          src="/images/omar.svg"
+          alt="Student profile"
+          className="w-full max-w-[320px] rounded-2xl bg-zinc-800 object-cover"
+        />
+        <motion.div
+          initial={{ opacity: 0, x: 28 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.6, delay: 0.08 }}
+        >
           <div className="mb-4 flex gap-1 text-amber-400">
             {Array.from({ length: 5 }).map((_, index) => (
               <Star key={index} className="h-4 w-4 fill-current" />
@@ -361,7 +509,7 @@ function Testimonial() {
           </p>
           <p className="mt-6 text-sm font-medium text-white">Amara</p>
           <p className="text-sm text-zinc-500">University of Lagos, Akoka</p>
-        </div>
+        </motion.div>
       </div>
     </section>
   )
@@ -372,7 +520,7 @@ function Footer() {
     <footer className="bg-zinc-950 px-6 py-10 lg:px-[60px]">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 border-t border-zinc-800 pt-8 md:flex-row md:items-center md:justify-between">
         <div>
-          <Link href="/" className="text-2xl font-bold text-white">Spacia</Link>
+          <SpaciaLogo size="md" />
           <p className="mt-2 text-sm text-zinc-500">Student housing made simple.</p>
         </div>
         <div className="flex flex-wrap gap-5 text-sm text-zinc-500">

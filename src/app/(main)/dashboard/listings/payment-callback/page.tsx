@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { api } from '@/lib/api'
+import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 function PaymentCallbackContent() {
   const searchParams = useSearchParams()
@@ -91,7 +92,7 @@ export default function PaymentCallbackPage() {
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-10 w-full max-w-md">
         <div className="mb-6 text-center">
-          <Link href="/" className="text-2xl font-bold text-indigo-400">Spacia</Link>
+          <SpaciaLogo size="md" />
         </div>
         <Suspense fallback={
           <div className="flex flex-col items-center gap-4">

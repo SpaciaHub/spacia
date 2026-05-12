@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
 import ThemeToggle from '@/components/theme/ThemeToggle'
+import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 export default function LandingNav() {
   const { user, loading } = useAuth()
@@ -25,9 +26,7 @@ export default function LandingNav() {
         </ul>
 
         {/* Logo — center */}
-        <Link href="/" className="text-2xl font-bold text-white">
-          Spacia
-        </Link>
+        <SpaciaLogo size="md" />
 
         {/* Right links — desktop */}
         <ul className="hidden lg:flex items-center gap-4">

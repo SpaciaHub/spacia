@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
+import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 function ResetPasswordForm() {
   const router = useRouter()
@@ -104,7 +105,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 w-full max-w-md">
         <div className="mb-8">
-          <Link href="/" className="text-2xl font-bold text-indigo-400">Spacia</Link>
+          <SpaciaLogo size="md" />
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Choose a new password</h1>
           <p className="text-zinc-400 text-sm">Make it strong and memorable.</p>
         </div>

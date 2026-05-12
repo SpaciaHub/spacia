@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import SpaciaLogo from '@/components/brand/SpaciaLogo'
 import { UserRole } from '@/types'
 
 export default function SignupPage() {
@@ -41,7 +42,7 @@ export default function SignupPage() {
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4 py-12">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 w-full max-w-md">
         <div className="mb-8">
-          <Link href="/" className="text-2xl font-bold text-indigo-400">Spacia</Link>
+          <SpaciaLogo size="md" />
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Create your account</h1>
           <p className="text-zinc-400 text-sm">Join thousands of students and landlords</p>
         </div>
