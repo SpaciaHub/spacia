@@ -14,17 +14,17 @@ export default function LandingSearch() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-center w-full">
+    <form onSubmit={handleSubmit} className="flex items-center w-full rounded-2xl border border-zinc-700 bg-zinc-900/95 shadow-2xl shadow-black/30 overflow-hidden">
       <input
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Enter a university, area or state…"
-        className="flex-1 lg:h-[88px] h-[60px] rounded-l bg-[#FDFEFF] lg:px-6 px-4 lg:text-[20px] text-[16px] font-main text-[#160917] placeholder-[#B3B7BA] outline-none"
+        className="min-w-0 flex-1 lg:h-[76px] h-[58px] bg-transparent lg:px-6 px-4 lg:text-[18px] text-[15px] font-main text-white placeholder-zinc-500 outline-none"
       />
       <button
         type="submit"
-        className="lg:h-[88px] h-[60px] px-6 lg:px-8 bg-[#498262] hover:bg-[#152E20] transition-colors text-[#FDFEFF] font-bold lg:text-[18px] text-[16px] rounded-r whitespace-nowrap"
+        className="lg:h-[76px] h-[58px] px-5 lg:px-8 bg-indigo-600 hover:bg-indigo-500 transition-colors text-white font-bold lg:text-[17px] text-[15px] whitespace-nowrap"
       >
         Search
       </button>

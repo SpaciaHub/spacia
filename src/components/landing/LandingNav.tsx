@@ -10,21 +10,21 @@ export default function LandingNav() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <nav className="w-full lg:h-[66px] h-[64px] fixed left-0 top-0 z-50 bg-[#FDFEFF] font-main text-[#4D575E] text-base shadow-sm">
+    <nav className="w-full lg:h-[66px] h-[64px] fixed left-0 top-0 z-50 bg-zinc-950/90 font-main text-zinc-300 text-base border-b border-zinc-800 backdrop-blur">
       <div className="flex justify-between items-center h-full px-8 lg:px-[60px]">
 
         {/* Left links — desktop */}
         <ul className="hidden lg:flex items-center gap-12">
           <li>
-            <Link href="/listings" className="hover:text-[#498262] transition-colors cursor-pointer">Browse</Link>
+            <Link href="/listings" className="hover:text-indigo-300 transition-colors cursor-pointer">Browse</Link>
           </li>
           <li>
-            <Link href="/signup" className="hover:text-[#498262] transition-colors cursor-pointer">Landlords</Link>
+            <Link href="/signup" className="hover:text-indigo-300 transition-colors cursor-pointer">Landlords</Link>
           </li>
         </ul>
 
         {/* Logo — center */}
-        <Link href="/" className="text-2xl font-bold text-[#498262]">
+        <Link href="/" className="text-2xl font-bold text-white">
           Spacia
         </Link>
 
@@ -34,10 +34,10 @@ export default function LandingNav() {
             user ? (
               <>
                 <li>
-                  <Link href="/dashboard" className="hover:text-[#498262] transition-colors">Dashboard</Link>
+                  <Link href="/dashboard" className="hover:text-indigo-300 transition-colors">Dashboard</Link>
                 </li>
                 <li>
-                  <Link href="/listings" className="bg-[#498262] hover:bg-[#152E20] transition-colors text-[#FDFEFF] px-6 py-2.5 rounded font-semibold">
+                  <Link href="/listings" className="bg-indigo-600 hover:bg-indigo-500 transition-colors text-white px-6 py-2.5 rounded-xl font-semibold">
                     Browse
                   </Link>
                 </li>
@@ -45,10 +45,10 @@ export default function LandingNav() {
             ) : (
               <>
                 <li>
-                  <Link href="/login" className="hover:text-[#498262] transition-colors">Log in</Link>
+                  <Link href="/login" className="hover:text-indigo-300 transition-colors">Log in</Link>
                 </li>
                 <li>
-                  <Link href="/signup" className="bg-[#498262] hover:bg-[#152E20] transition-colors text-[#FDFEFF] px-6 py-2.5 rounded font-semibold">
+                  <Link href="/signup" className="bg-indigo-600 hover:bg-indigo-500 transition-colors text-white px-6 py-2.5 rounded-xl font-semibold">
                     Get started
                   </Link>
                 </li>
@@ -76,16 +76,16 @@ export default function LandingNav() {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="lg:hidden bg-[#FDFEFF] border-t border-[#E6E7E8] px-8 py-6 flex flex-col gap-5 text-[#4D575E]"
+          className="lg:hidden bg-zinc-950 border-t border-zinc-800 px-8 py-6 flex flex-col gap-5 text-zinc-300"
         >
-          <Link href="/listings" onClick={() => setMenuOpen(false)} className="hover:text-[#498262]">Browse listings</Link>
-          <Link href="/signup" onClick={() => setMenuOpen(false)} className="hover:text-[#498262]">Landlords</Link>
+          <Link href="/listings" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Browse listings</Link>
+          <Link href="/signup" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Landlords</Link>
           {user ? (
-            <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="hover:text-[#498262]">Dashboard</Link>
+            <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Dashboard</Link>
           ) : (
             <>
-              <Link href="/login" onClick={() => setMenuOpen(false)} className="hover:text-[#498262]">Log in</Link>
-              <Link href="/signup" onClick={() => setMenuOpen(false)} className="bg-[#498262] text-[#FDFEFF] px-5 py-2.5 rounded font-semibold text-center">
+              <Link href="/login" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Log in</Link>
+              <Link href="/signup" onClick={() => setMenuOpen(false)} className="bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-semibold text-center">
                 Get started
               </Link>
             </>
