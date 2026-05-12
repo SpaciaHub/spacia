@@ -27,7 +27,7 @@ const featuredListings = [
     price: 'N350k/year',
     distance: '6 min walk',
     image: '/images/benefit1.svg',
-    tags: ['Verified', '360 tour'],
+    tags: ['No agency fee', '360 tour'],
   },
   {
     title: 'Shared apartment for students',
@@ -35,7 +35,7 @@ const featuredListings = [
     price: 'N180k/year',
     distance: '10 min walk',
     image: '/images/benefit2.svg',
-    tags: ['Water', 'Security'],
+    tags: ['Direct landlord', 'Security'],
   },
 ]
 
@@ -142,7 +142,14 @@ function ListingPreview() {
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {listing.tags.map((tag) => (
-                  <span key={tag} className="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">
+                  <span
+                    key={tag}
+                    className={`rounded-full px-2 py-0.5 text-[11px] ${
+                      tag === 'No agency fee' || tag === 'Direct landlord'
+                        ? 'bg-emerald-500/10 text-emerald-300'
+                        : 'bg-zinc-800 text-zinc-300'
+                    }`}
+                  >
                     {tag}
                   </span>
                 ))}
@@ -178,10 +185,10 @@ function Hero() {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-sm text-indigo-200"
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm text-emerald-300"
           >
             <Sparkles className="h-4 w-4" />
-            Student housing that starts before resumption week
+            Transparent student housing, no mystery move-in fees
           </motion.div>
 
           <motion.h1
@@ -190,7 +197,7 @@ function Hero() {
             transition={{ duration: 0.55, delay: 0.08 }}
             className="max-w-3xl text-[44px] font-bold leading-[1.05] text-white sm:text-[56px] lg:text-[72px]"
           >
-            Find a room you can trust before you leave home.
+            Know the real cost before you move.
           </motion.h1>
 
           <motion.p
@@ -199,7 +206,7 @@ function Hero() {
             transition={{ duration: 0.55, delay: 0.16 }}
             className="mt-6 max-w-2xl text-base leading-7 text-zinc-400 lg:text-xl lg:leading-8"
           >
-            Spacia helps Nigerian students search verified off-campus housing, inspect spaces with photos and 360 previews, and book viewings with landlords in-app.
+            Spacia helps Nigerian students find verified off-campus housing with transparent move-in costs, fewer surprise fees, 360 previews, and in-app viewing requests.
           </motion.p>
 
           <motion.div

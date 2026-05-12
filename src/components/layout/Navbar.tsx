@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
+import ThemeToggle from '@/components/theme/ThemeToggle'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
@@ -50,6 +51,7 @@ export default function Navbar() {
       </div>
 
       <div className="flex items-center gap-3">
+        <ThemeToggle compact />
         {user ? (
           <div className="relative">
             <button
