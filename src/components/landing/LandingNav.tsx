@@ -18,15 +18,15 @@ export default function LandingNav() {
         {/* Left links — desktop */}
         <ul className="hidden lg:flex items-center gap-12">
           <li>
-            <Link href="/listings" className="hover:text-indigo-300 transition-colors cursor-pointer">Browse</Link>
+            <Link href="/listings" className="hover:text-indigo-300 transition-colors cursor-pointer">Find rooms</Link>
           </li>
           <li>
-            <Link href="/signup" className="hover:text-indigo-300 transition-colors cursor-pointer">Landlords</Link>
+            <Link href="/signup?role=landlord" className="hover:text-indigo-300 transition-colors cursor-pointer">List property</Link>
           </li>
         </ul>
 
         {/* Logo — center */}
-        <SpaciaLogo size="md" />
+        <SpaciaLogo size="md" animate />
 
         {/* Right links — desktop */}
         <ul className="hidden lg:flex items-center gap-4">
@@ -41,7 +41,7 @@ export default function LandingNav() {
                 </li>
                 <li>
                   <Link href="/listings" className="bg-indigo-600 hover:bg-indigo-500 transition-colors text-white px-6 py-2.5 rounded-xl font-semibold">
-                    Browse
+                    Find rooms
                   </Link>
                 </li>
               </>
@@ -84,8 +84,8 @@ export default function LandingNav() {
           animate={{ opacity: 1, y: 0 }}
           className="lg:hidden bg-zinc-950 border-t border-zinc-800 px-8 py-6 flex flex-col gap-5 text-zinc-300"
         >
-          <Link href="/listings" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Browse listings</Link>
-          <Link href="/signup" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Landlords</Link>
+          <Link href="/listings" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Find rooms</Link>
+          <Link href="/signup?role=landlord" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">List property</Link>
           {user ? (
             <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Dashboard</Link>
           ) : (

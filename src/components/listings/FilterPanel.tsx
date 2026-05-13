@@ -4,22 +4,26 @@ export interface Filters {
   university: string
   min_price: string
   max_price: string
+  max_total_cost: string
   property_types: string[]
   max_distance: string
   gender_policy: string
   amenities: string[]
   verified_only: boolean
+  direct_owner_only: boolean
 }
 
 export const DEFAULT_FILTERS: Filters = {
   university: '',
   min_price: '',
   max_price: '',
+  max_total_cost: '',
   property_types: [],
   max_distance: '',
   gender_policy: '',
   amenities: [],
   verified_only: false,
+  direct_owner_only: false,
 }
 
 interface Props {
@@ -58,8 +62,8 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
   }
 
   const hasActive = !!(
-    filters.university || filters.min_price || filters.max_price ||
-    filters.max_distance || filters.gender_policy || filters.verified_only ||
+    filters.university || filters.min_price || filters.max_price || filters.max_total_cost ||
+    filters.max_distance || filters.gender_policy || filters.verified_only || filters.direct_owner_only ||
     filters.property_types.length || filters.amenities.length
   )
 
@@ -110,6 +114,17 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
             className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
+      </div>
+
+      <div>
+        <p className="text-xs font-medium text-zinc-400 mb-2">Max total move-in cost</p>
+        <input
+          type="number"
+          placeholder="Rent + fees"
+          value={filters.max_total_cost}
+          onChange={(e) => onPriceChange({ ...filters, max_total_cost: e.target.value })}
+          className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500"
+        />
       </div>
 
       {/* Property type */}
@@ -194,6 +209,15 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
             className="rounded border-zinc-600 bg-zinc-800 text-indigo-600 focus:ring-indigo-500"
           />
           Verified landlords only
+        </label>
+        <label className="mt-3 flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={filters.direct_owner_only}
+            onChange={(e) => onChange({ ...filters, direct_owner_only: e.target.checked })}
+            className="rounded border-zinc-600 bg-zinc-800 text-indigo-600 focus:ring-indigo-500"
+          />
+          Direct owner / landlord only
         </label>
       </div>
     </div>

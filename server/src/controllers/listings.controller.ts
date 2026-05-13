@@ -3,11 +3,31 @@ import Listing from '../models/Listing'
 import User from '../models/User'
 import { AuthRequest } from '../middleware/auth'
 
+function withComputedMoveInCost(body: any) {
+  const price = Number(body.price_per_year || 0)
+  const agency = Number(body.agency_fee || 0)
+  const agreement = Number(body.agreement_fee || 0)
+  const caution = Number(body.caution_fee || 0)
+  const service = Number(body.service_charge || 0)
+  const other = Number(body.other_fees || 0)
+
+  return {
+    ...body,
+    price_per_year: price,
+    agency_fee: agency,
+    agreement_fee: agreement,
+    caution_fee: caution,
+    service_charge: service,
+    other_fees: other,
+    total_move_in_cost: price + agency + agreement + caution + service + other,
+  }
+}
+
 export async function getListings(req: Request, res: Response) {
   try {
     const {
       search, university, min_price, max_price, property_type,
-      max_distance, gender_policy, amenities, verified_only,
+      max_total_cost, max_distance, gender_policy, amenities, verified_only, direct_owner_only,
       sort = 'verified', page = 1, limit = 12,
     } = req.query
 
@@ -31,8 +51,10 @@ export async function getListings(req: Request, res: Response) {
       if (min_price) filter.price_per_year.$gte = Number(min_price)
       if (max_price) filter.price_per_year.$lte = Number(max_price)
     }
+    if (max_total_cost) filter.total_move_in_cost = { $lte: Number(max_total_cost) }
     if (max_distance) filter.distance_minutes = { $lte: Number(max_distance) }
     if (amenities) filter.amenities = { $all: (amenities as string).split(',') }
+    if (direct_owner_only === 'true') filter.lister_type = { $in: ['direct_owner', 'landlord'] }
 
     if (verified_only === 'true') {
       const verifiedLandlords = await User.find({ verification_status: 'verified' }).select('_id')
@@ -44,6 +66,7 @@ export async function getListings(req: Request, res: Response) {
       newest: { createdAt: -1 },
       price_asc: { price_per_year: 1 },
       price_desc: { price_per_year: -1 },
+      total_cost_asc: { total_move_in_cost: 1 },
       closest: { distance_minutes: 1 },
     }
 
@@ -80,7 +103,7 @@ export async function getListing(req: Request, res: Response) {
 
 export async function createListing(req: AuthRequest, res: Response) {
   try {
-    const listing = await Listing.create({ ...req.body, landlord_id: req.user!.id })
+    const listing = await Listing.create(withComputedMoveInCost({ ...req.body, landlord_id: req.user!.id }))
     res.status(201).json(listing)
   } catch {
     res.status(500).json({ message: 'Server error' })
@@ -91,7 +114,7 @@ export async function updateListing(req: AuthRequest, res: Response) {
   try {
     const listing = await Listing.findOneAndUpdate(
       { _id: req.params.id, landlord_id: req.user!.id },
-      req.body,
+      withComputedMoveInCost(req.body),
       { new: true }
     )
     if (!listing) return res.status(404).json({ message: 'Listing not found' })

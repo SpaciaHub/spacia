@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Image from 'next/image'
 import { Search, Send, MessageSquare } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { useAuth } from '@/context/AuthContext'
@@ -101,7 +102,13 @@ function MessagesContent() {
 
   function Avatar({ name, url, size = 'md' }: { name: string; url?: string; size?: 'sm' | 'md' }) {
     const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-10 h-10 text-sm'
-    if (url) return <img src={url} alt={name} className={`${sz} rounded-full object-cover shrink-0`} />
+    if (url) {
+      return (
+        <span className={`${sz} relative block overflow-hidden rounded-full shrink-0`}>
+          <Image src={url} alt={name} fill sizes={size === 'sm' ? '32px' : '40px'} className="object-cover" />
+        </span>
+      )
+    }
     return (
       <div className={`${sz} rounded-full bg-indigo-600/30 border border-indigo-500/30 flex items-center justify-center font-semibold text-indigo-300 shrink-0`}>
         {name[0]?.toUpperCase()}

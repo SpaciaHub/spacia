@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import Image from 'next/image'
 import { Upload, X, ImageIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 
@@ -44,7 +45,7 @@ export default function PhotoUploader({ value, onChange }: Props) {
         <div className="grid grid-cols-3 gap-2">
           {value.map((url) => (
             <div key={url} className="relative group h-28 rounded-xl overflow-hidden bg-zinc-800">
-              <img src={url} alt="" className="w-full h-full object-cover" />
+              <Image src={url} alt="" fill sizes="180px" className="object-cover" />
               <button
                 type="button"
                 onClick={() => removePhoto(url)}

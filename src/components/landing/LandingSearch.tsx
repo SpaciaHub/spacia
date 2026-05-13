@@ -19,7 +19,7 @@ export default function LandingSearch() {
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Enter a university, area or state…"
+        placeholder="Search UNILAG, Akoka, Yaba, OAU..."
         className="min-w-0 flex-1 lg:h-[76px] h-[58px] bg-transparent lg:px-6 px-4 lg:text-[18px] text-[15px] font-main text-white placeholder-zinc-500 outline-none"
       />
       <button

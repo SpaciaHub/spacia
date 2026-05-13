@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from 'react'
 import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag } from 'lucide-react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -25,6 +26,13 @@ interface Listing {
   nearest_university: string
   distance_minutes: number
   price_per_year: number
+  agency_fee?: number
+  agreement_fee?: number
+  caution_fee?: number
+  service_charge?: number
+  other_fees?: number
+  total_move_in_cost?: number
+  lister_type?: 'direct_owner' | 'landlord' | 'agent'
   availability_date: string
   min_stay_months: number
   rooms_available: number
@@ -38,6 +46,7 @@ interface Listing {
   tour_photos?: string[]
   tour_url?: string
   landlord_id: Landlord
+  updatedAt?: string
 }
 
 interface Review {
@@ -71,6 +80,12 @@ const GENDER_LABELS: Record<string, string> = {
   male_only: 'Male only',
 }
 
+const LISTER_LABELS: Record<string, string> = {
+  direct_owner: 'Direct property owner',
+  landlord: 'Landlord',
+  agent: 'Agent',
+}
+
 const AMENITY_ICONS: Record<string, React.ElementType> = {
   WiFi: Wifi,
   Generator: Zap,
@@ -86,6 +101,14 @@ const SUB_RATINGS = [
   { key: 'value_rating', label: 'Value' },
   { key: 'safety_rating', label: 'Safety' },
 ] as const
+
+function formatUpdatedAt(value?: string) {
+  if (!value) return 'Recently updated'
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+  if (days <= 0) return 'Updated today'
+  if (days === 1) return 'Updated yesterday'
+  return `Updated ${days} days ago`
+}
 
 function StarRow({ value, onChange, size = 5 }: { value: number; onChange?: (v: number) => void; size?: number }) {
   return (
@@ -220,8 +243,40 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-zinc-950">
+        <div className="border-b border-zinc-800 px-6 py-4 bg-zinc-900">
+          <div className="h-5 w-32 animate-pulse rounded bg-zinc-800" />
+        </div>
+        <div className="max-w-5xl mx-auto px-6 py-8 animate-pulse">
+          <div className="mb-8 h-80 rounded-2xl bg-zinc-800" />
+          <div className="flex gap-8">
+            <div className="min-w-0 flex-1">
+              <div className="mb-4 flex items-start justify-between gap-4">
+                <div className="w-full max-w-xl">
+                  <div className="mb-3 h-5 w-28 rounded-full bg-zinc-800" />
+                  <div className="mb-3 h-8 w-3/4 rounded bg-zinc-800" />
+                  <div className="h-4 w-full rounded bg-zinc-800" />
+                </div>
+                <div className="h-10 w-28 shrink-0 rounded bg-zinc-800" />
+              </div>
+              <div className="grid grid-cols-2 gap-3 border-t border-zinc-800 py-4 sm:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-20 rounded-xl border border-zinc-800 bg-zinc-900" />
+                ))}
+              </div>
+              <div className="space-y-3 border-t border-zinc-800 py-6">
+                <div className="h-5 w-32 rounded bg-zinc-800" />
+                <div className="h-4 w-5/6 rounded bg-zinc-800" />
+                <div className="h-4 w-2/3 rounded bg-zinc-800" />
+              </div>
+            </div>
+            <div className="hidden w-80 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:block">
+              <div className="mb-4 h-5 w-40 rounded bg-zinc-800" />
+              <div className="mb-3 h-28 rounded-lg bg-zinc-800" />
+              <div className="h-11 rounded-xl bg-zinc-800" />
+            </div>
+          </div>
+        </div>
       </div>
     )
   }
@@ -241,6 +296,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
   const hasTour = tourPhotos.length > 0 || !!listing.tour_url
+  const totalMoveInCost = listing.total_move_in_cost ?? (
+    listing.price_per_year +
+    (listing.agency_fee ?? 0) +
+    (listing.agreement_fee ?? 0) +
+    (listing.caution_fee ?? 0) +
+    (listing.service_charge ?? 0) +
+    (listing.other_fees ?? 0)
+  )
+  const feeRows = [
+    { label: 'Annual rent', value: listing.price_per_year },
+    { label: 'Agency fee', value: listing.agency_fee ?? 0 },
+    { label: 'Agreement fee', value: listing.agreement_fee ?? 0 },
+    { label: 'Caution fee', value: listing.caution_fee ?? 0 },
+    { label: 'Service charge', value: listing.service_charge ?? 0 },
+    { label: 'Other fees', value: listing.other_fees ?? 0 },
+  ]
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -273,7 +344,14 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         {listing.photos.length > 0 ? (
           <div className="mb-8">
             <div className="relative rounded-2xl overflow-hidden h-80 bg-zinc-800 mb-2">
-              <img src={listing.photos[activePhoto]} alt={listing.title} className="w-full h-full object-cover" />
+              <Image
+                src={listing.photos[activePhoto]}
+                alt={listing.title}
+                fill
+                priority
+                sizes="(min-width: 1024px) 960px, 100vw"
+                className="object-cover"
+              />
               {hasTour && (
                 <button
                   onClick={() => setShowTour(true)}
@@ -287,8 +365,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             {listing.photos.length > 1 && (
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {listing.photos.map((url, i) => (
-                  <button key={url} onClick={() => setActivePhoto(i)} className={`shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors ${i === activePhoto ? 'border-indigo-500' : 'border-transparent'}`}>
-                    <img src={url} alt="" className="w-full h-full object-cover" />
+                  <button key={url} onClick={() => setActivePhoto(i)} className={`relative shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors ${i === activePhoto ? 'border-indigo-500' : 'border-transparent'}`}>
+                    <Image src={url} alt="" fill sizes="80px" className="object-cover" />
                   </button>
                 ))}
               </div>
@@ -324,11 +402,17 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   <span className="bg-indigo-500/20 text-indigo-400 text-xs font-medium px-2 py-0.5 rounded-full border border-indigo-500/30">
                     {TYPE_LABELS[listing.property_type] ?? listing.property_type}
                   </span>
+                  {listing.lister_type && (
+                    <span className="bg-emerald-500/10 text-emerald-300 text-xs font-medium px-2 py-0.5 rounded-full border border-emerald-500/30">
+                      {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}
+                    </span>
+                  )}
                 </div>
                 <h1 className="text-2xl font-bold text-white mb-1">{listing.title}</h1>
                 <div className="flex items-center gap-4 text-sm text-zinc-400 flex-wrap">
                   <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{listing.address}</span>
                   <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{listing.distance_minutes} min walk to {listing.nearest_university}</span>
+                  <span>{formatUpdatedAt(listing.updatedAt)}</span>
                 </div>
                 {avgRating !== null && (
                   <div className="flex items-center gap-2 mt-2">
@@ -340,6 +424,25 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               <div className="text-right shrink-0">
                 <p className="text-2xl font-bold text-white">₦{listing.price_per_year.toLocaleString('en-NG')}</p>
                 <p className="text-sm text-zinc-400">per year</p>
+                <p className="mt-2 text-sm font-semibold text-emerald-400">₦{totalMoveInCost.toLocaleString('en-NG')} move-in</p>
+              </div>
+            </div>
+
+            <div className="border-t border-zinc-800 py-6">
+              <h2 className="font-semibold text-white mb-4">Move-in cost breakdown</h2>
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {feeRows.map((row) => (
+                    <div key={row.label} className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm">
+                      <span className="text-zinc-400">{row.label}</span>
+                      <span className="font-medium text-white">₦{row.value.toLocaleString('en-NG')}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-emerald-500/20 pt-4">
+                  <span className="text-sm font-semibold text-emerald-300">Total before move-in</span>
+                  <span className="text-xl font-bold text-white">₦{totalMoveInCost.toLocaleString('en-NG')}</span>
+                </div>
               </div>
             </div>
 

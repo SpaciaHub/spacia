@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { Shield, Clock, CheckCircle, XCircle, ChevronLeft, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
@@ -131,7 +132,7 @@ function QueueContent() {
                     <div className="grid grid-cols-2 gap-2">
                       {selected.verification_docs.map((url) => (
                         <a key={url} href={url} target="_blank" rel="noreferrer" className="relative group h-24 rounded-xl overflow-hidden bg-zinc-800 block">
-                          <img src={url} alt="" className="w-full h-full object-cover" />
+                          <Image src={url} alt="" fill sizes="192px" className="object-cover" />
                           <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <ExternalLink className="w-4 h-4 text-white" />
                           </div>

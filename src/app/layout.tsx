@@ -3,7 +3,6 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
-import PurpleDust from "@/components/effects/PurpleDust";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -11,8 +10,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Spacia — Student Housing in Nigeria",
-  description: "Find verified student accommodation near Nigerian universities. Browse 360° virtual tours and connect with vetted landlords.",
+  title: "Spacia - Student Housing in Nigeria",
+  description: "Find verified off-campus student housing near Nigerian universities, compare real move-in costs, view rooms remotely, and book viewings safely.",
 };
 
 export default function RootLayout({
@@ -30,7 +29,6 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             {children}
-            <PurpleDust />
           </AuthProvider>
         </ThemeProvider>
       </body>

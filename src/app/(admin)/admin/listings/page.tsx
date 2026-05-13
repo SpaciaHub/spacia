@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, Home, ExternalLink, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 
@@ -54,9 +54,7 @@ function AdminListingsContent() {
   const [statusFilter, setStatusFilter] = useState('')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
-  useEffect(() => { fetchListings() }, [statusFilter])
-
-  async function fetchListings() {
+  const fetchListings = useCallback(async () => {
     setLoading(true)
     try {
       const qs = new URLSearchParams()
@@ -66,7 +64,9 @@ function AdminListingsContent() {
       setListings(data.listings ?? data)
       setTotal(data.total ?? (data.listings ?? data).length)
     } catch {} finally { setLoading(false) }
-  }
+  }, [statusFilter])
+
+  useEffect(() => { fetchListings() }, [fetchListings])
 
   async function setListingStatus(id: string, status: string) {
     setUpdatingId(id)

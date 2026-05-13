@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { useState } from 'react'
 import { MapPin, Clock, Shield, Camera, Bookmark } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -11,6 +12,13 @@ export interface ListingData {
   title: string
   property_type: string
   price_per_year: number
+  agency_fee?: number
+  agreement_fee?: number
+  caution_fee?: number
+  service_charge?: number
+  other_fees?: number
+  total_move_in_cost?: number
+  lister_type?: 'direct_owner' | 'landlord' | 'agent'
   distance_minutes: number
   address: string
   nearest_university: string
@@ -18,6 +26,7 @@ export interface ListingData {
   tour_photos?: string[]
   photos: string[]
   landlord_id?: { verification_status?: string }
+  updatedAt?: string
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -28,12 +37,26 @@ const TYPE_LABELS: Record<string, string> = {
   shared_room: 'Shared room',
 }
 
+const LISTER_LABELS: Record<string, string> = {
+  direct_owner: 'Direct owner',
+  landlord: 'Landlord',
+  agent: 'Agent',
+}
+
 function formatPrice(n: number) {
   return n.toLocaleString('en-NG')
 }
 
 function areaFromAddress(address: string) {
   return address.split(',')[0] ?? address
+}
+
+function formatUpdatedAt(value?: string) {
+  if (!value) return 'Recently updated'
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+  if (days <= 0) return 'Updated today'
+  if (days === 1) return 'Updated yesterday'
+  return `Updated ${days} days ago`
 }
 
 export default function ListingCard({
@@ -45,6 +68,7 @@ export default function ListingCard({
 }) {
   const { user } = useAuth()
   const verified = listing.landlord_id?.verification_status === 'verified'
+  const totalMoveInCost = listing.total_move_in_cost ?? listing.price_per_year
   const [saved, setSaved] = useState(initialSaved)
   const [saving, setSaving] = useState(false)
 
@@ -65,7 +89,13 @@ export default function ListingCard({
       {/* Photo */}
       <div className="relative h-44 bg-gradient-to-br from-zinc-700 to-zinc-800">
         {listing.photos?.[0] && (
-          <img src={listing.photos[0]} alt={listing.title} className="w-full h-full object-cover" />
+          <Image
+            src={listing.photos[0]}
+            alt={listing.title}
+            fill
+            sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className="object-cover"
+          />
         )}
         {listing.tour_photos && listing.tour_photos.length > 0 && (
           <div className="absolute bottom-2 left-2 bg-zinc-900/90 backdrop-blur-sm border border-zinc-700 rounded-full px-2.5 py-1 text-xs font-medium text-white flex items-center gap-1.5">
@@ -91,16 +121,24 @@ export default function ListingCard({
       <div className="p-4">
         <div className="flex items-center justify-between mb-1">
           <span className="text-xs text-zinc-500 font-medium">{TYPE_LABELS[listing.property_type] ?? listing.property_type}</span>
-          {verified && (
-            <span className="flex items-center gap-1 text-xs text-green-400 font-medium">
-              <Shield className="w-3 h-3" />
-              Verified
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {listing.lister_type && (
+              <span className="text-xs font-medium text-emerald-400">{LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</span>
+            )}
+            {verified && (
+              <span className="flex items-center gap-1 text-xs text-green-400 font-medium">
+                <Shield className="w-3 h-3" />
+                Verified
+              </span>
+            )}
+          </div>
         </div>
         <p className="font-semibold text-white text-sm mb-0.5 truncate">{listing.title}</p>
-        <p className="font-semibold text-white text-sm mb-2">
+        <p className="font-semibold text-white text-sm">
           ₦{formatPrice(listing.price_per_year)} <span className="text-zinc-500 font-normal text-xs">/ year</span>
+        </p>
+        <p className="mb-2 text-xs text-emerald-400">
+          ₦{formatPrice(totalMoveInCost)} total move-in
         </p>
         <div className="flex items-center gap-3 text-xs text-zinc-500">
           <span className="flex items-center gap-1">
@@ -112,6 +150,7 @@ export default function ListingCard({
             {listing.distance_minutes} min walk
           </span>
         </div>
+        <p className="mt-2 text-[11px] text-zinc-600">{formatUpdatedAt(listing.updatedAt)}</p>
       </div>
     </Link>
   )

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { ChevronLeft, Shield, Clock, CheckCircle, XCircle, Upload, X, Camera, RefreshCw } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
@@ -103,7 +104,7 @@ function SelfieCapture({ onCapture }: { onCapture: (base64: string) => void }) {
 
       {captured ? (
         <div className="relative w-full max-w-xs">
-          <img src={captured} alt="Selfie" className="w-full rounded-2xl border-2 border-green-500/50" />
+          <Image src={captured} alt="Selfie" width={320} height={320} unoptimized className="w-full rounded-2xl border-2 border-green-500/50" />
           <div className="absolute top-2 right-2 w-7 h-7 bg-green-500 rounded-full flex items-center justify-center">
             <CheckCircle className="w-4 h-4 text-white" />
           </div>
@@ -308,7 +309,7 @@ function VerifyContent() {
                 <div className="grid grid-cols-3 gap-2 mb-3">
                   {docs.map((url) => (
                     <div key={url} className="relative group h-24 rounded-xl overflow-hidden bg-zinc-800">
-                      <img src={url} alt="" className="w-full h-full object-cover" />
+                      <Image src={url} alt="" fill sizes="160px" className="object-cover" />
                       <button
                         type="button"
                         onClick={() => setDocs(docs.filter((u) => u !== url))}

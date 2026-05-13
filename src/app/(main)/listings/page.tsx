@@ -13,6 +13,7 @@ const SORT_OPTIONS = [
   { label: 'Newest', value: 'newest' },
   { label: 'Price: Low to High', value: 'price_asc' },
   { label: 'Price: High to Low', value: 'price_desc' },
+  { label: 'Lowest move-in cost', value: 'total_cost_asc' },
   { label: 'Closest to campus', value: 'closest' },
 ]
 
@@ -83,11 +84,13 @@ function ListingsContent() {
       if (debouncedFilters.university) params.university = debouncedFilters.university
       if (debouncedFilters.min_price) params.min_price = debouncedFilters.min_price
       if (debouncedFilters.max_price) params.max_price = debouncedFilters.max_price
+      if (debouncedFilters.max_total_cost) params.max_total_cost = debouncedFilters.max_total_cost
       if (debouncedFilters.property_types.length) params.property_type = debouncedFilters.property_types.join(',')
       if (debouncedFilters.max_distance) params.max_distance = debouncedFilters.max_distance
       if (debouncedFilters.gender_policy) params.gender_policy = debouncedFilters.gender_policy
       if (debouncedFilters.amenities.length) params.amenities = debouncedFilters.amenities.join(',')
       if (debouncedFilters.verified_only) params.verified_only = 'true'
+      if (debouncedFilters.direct_owner_only) params.direct_owner_only = 'true'
 
       const data = await api.listings.getAll(params) as { listings: ListingData[]; total: number; pages: number }
       setListings(data.listings)
@@ -118,9 +121,11 @@ function ListingsContent() {
     debouncedFilters.university,
     debouncedFilters.min_price,
     debouncedFilters.max_price,
+    debouncedFilters.max_total_cost,
     debouncedFilters.max_distance,
     debouncedFilters.gender_policy,
     debouncedFilters.verified_only ? 'v' : '',
+    debouncedFilters.direct_owner_only ? 'd' : '',
     ...debouncedFilters.property_types,
     ...debouncedFilters.amenities,
   ].filter(Boolean).length
@@ -177,7 +182,7 @@ function ListingsContent() {
             <select
               value={sort}
               onChange={(e) => { setSort(e.target.value); setPage(1) }}
-              className="text-sm bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 outline-none text-zinc-300"
+              className="h-10 min-w-[190px] rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm leading-10 text-zinc-300 outline-none transition-colors hover:border-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30"
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>

@@ -11,13 +11,33 @@ const vertexShaderSource = `
 `
 
 const fragmentShaderSource = `
-  precision mediump float;
+  precision highp float;
 
   uniform vec2 u_resolution;
   uniform float u_time;
 
-  float line(float value, float width) {
-    return smoothstep(width, 0.0, abs(value));
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float beam(vec2 p, float slope, float offset, float width) {
+    float d = p.y - p.x * slope - offset;
+    return smoothstep(width, 0.0, abs(d));
+  }
+
+  float orb(vec2 p, vec2 c, float radius, float softness) {
+    return smoothstep(radius, radius - softness, distance(p, c));
   }
 
   void main() {
@@ -25,29 +45,39 @@ const fragmentShaderSource = `
     vec2 p = uv * 2.0 - 1.0;
     p.x *= u_resolution.x / u_resolution.y;
 
-    float t = u_time * 0.22;
-    float waveA = sin((p.x * 3.4 + p.y * 2.0) + t * 2.1);
-    float waveB = sin((p.x * -2.5 + p.y * 4.4) - t * 1.7);
-    float contours = line(waveA + waveB, 0.045);
+    float t = u_time * 0.26;
+    float field = noise(p * 2.1 + vec2(t, -t * 0.7));
+    field += 0.5 * noise(p * 4.4 + vec2(-t * 1.6, t));
+    field += 0.22 * noise(p * 9.0 + vec2(t * 2.3, t * 0.8));
 
-    vec2 gridUv = uv * vec2(18.0, 11.0);
-    vec2 grid = abs(fract(gridUv - 0.5) - 0.5) / fwidth(gridUv);
-    float gridLine = 1.0 - min(min(grid.x, grid.y), 1.0);
+    float ribbonA = beam(p, 0.34 + sin(t) * 0.08, -0.26 + sin(t * 0.9) * 0.12, 0.055);
+    float ribbonB = beam(p, -0.28 + cos(t * 0.8) * 0.06, 0.18 + cos(t * 0.7) * 0.10, 0.045);
+    float ribbonC = beam(p, 0.08, 0.02 + sin(t * 1.5) * 0.08, 0.035);
 
-    vec2 nodeA = vec2(0.28 + sin(t) * 0.04, 0.34 + cos(t * 0.8) * 0.03);
-    vec2 nodeB = vec2(0.72 + cos(t * 0.9) * 0.04, 0.62 + sin(t * 1.1) * 0.03);
-    float pulseA = 0.02 / distance(uv, nodeA);
-    float pulseB = 0.018 / distance(uv, nodeB);
+    vec2 homeA = vec2(-0.62 + sin(t * 1.1) * 0.10, -0.12 + cos(t) * 0.08);
+    vec2 homeB = vec2(0.58 + cos(t * 0.9) * 0.10, 0.18 + sin(t * 1.2) * 0.08);
+    vec2 homeC = vec2(0.12 + sin(t * 1.4) * 0.08, -0.52 + cos(t * 0.9) * 0.05);
 
-    float route = line(distance(uv, mix(nodeA, nodeB, clamp((uv.x - nodeA.x) / (nodeB.x - nodeA.x), 0.0, 1.0))) - 0.02, 0.01);
-    float glow = contours * 0.26 + gridLine * 0.055 + pulseA * 0.11 + pulseB * 0.1 + route * 0.14;
+    float glowA = orb(p, homeA, 0.16, 0.32);
+    float glowB = orb(p, homeB, 0.18, 0.36);
+    float glowC = orb(p, homeC, 0.12, 0.28);
+    float nodeA = 0.012 / max(distance(p, homeA), 0.012);
+    float nodeB = 0.012 / max(distance(p, homeB), 0.012);
+    float nodeC = 0.009 / max(distance(p, homeC), 0.012);
 
-    vec3 indigo = vec3(0.39, 0.40, 0.95);
-    vec3 emerald = vec3(0.06, 0.72, 0.51);
-    vec3 color = mix(indigo, emerald, smoothstep(-0.35, 0.65, p.x + p.y * 0.3));
-    float vignette = smoothstep(1.45, 0.18, length(p));
+    float energy = (ribbonA + ribbonB * 0.82 + ribbonC * 0.55) * (0.55 + field * 0.5);
+    energy += glowA * 0.3 + glowB * 0.34 + glowC * 0.25 + nodeA * 0.22 + nodeB * 0.2 + nodeC * 0.14;
 
-    gl_FragColor = vec4(color * glow * vignette, glow * 0.72 * vignette);
+    vec3 violet = vec3(0.58, 0.36, 1.0);
+    vec3 blue = vec3(0.22, 0.54, 1.0);
+    vec3 mint = vec3(0.08, 0.86, 0.64);
+    vec3 color = mix(violet, blue, smoothstep(-0.65, 0.55, p.x + field * 0.35));
+    color = mix(color, mint, smoothstep(0.15, 0.95, p.y + p.x * 0.25 + field * 0.25));
+
+    float vignette = smoothstep(1.65, 0.18, length(p));
+    float alpha = clamp(energy * 0.74 * vignette, 0.0, 0.88);
+
+    gl_FragColor = vec4(color * energy * vignette, alpha);
   }
 `
 

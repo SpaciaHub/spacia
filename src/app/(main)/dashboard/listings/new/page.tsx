@@ -45,6 +45,12 @@ function NewListingForm() {
       address: get('address'),
       distance_minutes: Number(get('distance_minutes')),
       price_per_year: Number(get('price_per_year')),
+      agency_fee: Number(get('agency_fee') || 0),
+      agreement_fee: Number(get('agreement_fee') || 0),
+      caution_fee: Number(get('caution_fee') || 0),
+      service_charge: Number(get('service_charge') || 0),
+      other_fees: Number(get('other_fees') || 0),
+      lister_type: get('lister_type'),
       rooms_available: Number(get('rooms_available')),
       availability_date: get('availability_date'),
       bathroom_type: get('bathroom_type'),
@@ -131,6 +137,40 @@ function NewListingForm() {
                 <div>
                   <label className={labelClass}>Rent per year (₦)</label>
                   <input name="price_per_year" type="number" min="1" placeholder="e.g. 350000" required className={inputClass} />
+                </div>
+              </div>
+              <div>
+                <label className={labelClass}>Who is listing this property?</label>
+                <select name="lister_type" required className={selectClass}>
+                  <option value="agent">Agent</option>
+                  <option value="landlord">Landlord</option>
+                  <option value="direct_owner">Direct property owner</option>
+                </select>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <h3 className="mb-1 text-sm font-semibold text-white">Move-in cost breakdown</h3>
+                <p className="mb-4 text-xs text-zinc-500">Enter all extra fees students must pay before moving in. Use 0 if a fee does not apply.</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>Agency fee (₦)</label>
+                    <input name="agency_fee" type="number" min="0" defaultValue="0" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Agreement fee (₦)</label>
+                    <input name="agreement_fee" type="number" min="0" defaultValue="0" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Caution fee (₦)</label>
+                    <input name="caution_fee" type="number" min="0" defaultValue="0" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Service charge (₦)</label>
+                    <input name="service_charge" type="number" min="0" defaultValue="0" className={inputClass} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className={labelClass}>Other required fees (₦)</label>
+                    <input name="other_fees" type="number" min="0" defaultValue="0" className={inputClass} />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">

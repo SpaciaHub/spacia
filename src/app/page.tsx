@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   BadgeCheck,
@@ -21,30 +23,31 @@ import LandingSearch from '@/components/landing/LandingSearch'
 import LandingNav from '@/components/landing/LandingNav'
 import HeroWebGL from '@/components/landing/HeroWebGL'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
+import PurpleDust from '@/components/effects/PurpleDust'
 
 const featuredListings = [
   {
-    title: 'Self-contain near UNILAG Gate',
+    title: 'Self-contain near UNILAG gate',
     area: 'Akoka, Lagos',
     price: 'N350k/year',
     distance: '6 min walk',
     image: '/images/benefit1.svg',
-    tags: ['No agency fee', '360 tour'],
+    tags: ['Total cost shown', '360 tour'],
   },
   {
-    title: 'Shared apartment for students',
+    title: 'Direct landlord room in Yaba',
     area: 'Yaba, Lagos',
     price: 'N180k/year',
     distance: '10 min walk',
     image: '/images/benefit2.svg',
-    tags: ['Direct landlord', 'Security'],
+    tags: ['No surprise fees', 'Verified'],
   },
 ]
 
 const stats = [
-  { value: '1', label: 'launch university focus' },
-  { value: '360', label: 'virtual tour ready' },
-  { value: '24h', label: 'viewing reminders' },
+  { value: '3', label: 'spaces compared at once' },
+  { value: '360', label: 'room previews before travel' },
+  { value: '0', label: 'mystery fees tolerated' },
 ]
 
 const universities = [
@@ -57,41 +60,41 @@ const universities = [
 const features = [
   {
     icon: ShieldCheck,
-    title: 'Verified landlords',
-    body: 'Listings are tied to landlord or agent profiles, verification status, and report history.',
+    title: 'Verified listers',
+    body: 'Every serious listing is tied to a landlord or agent profile with verification status and report history.',
   },
   {
     icon: Camera,
-    title: '360 previews',
-    body: 'Students can inspect rooms, bathrooms, and shared areas before spending transport money.',
+    title: 'Inspect before you travel',
+    body: 'Photos, walkthroughs, and 360 previews help students avoid wasting transport money on bad rooms.',
   },
   {
     icon: CalendarDays,
-    title: 'Viewing requests',
-    body: 'Students request dates in-app. Landlords confirm, decline, or suggest next steps.',
+    title: 'Book viewings safely',
+    body: 'Students request a date in-app, while landlords confirm, decline, or suggest a better time.',
   },
   {
     icon: MessageSquare,
-    title: 'In-app messaging',
-    body: 'Conversations stay on-platform so students have a record if a listing becomes suspicious.',
+    title: 'Proof in one place',
+    body: 'Messages, viewing requests, and listing details stay on-platform for accountability if anything feels off.',
   },
 ]
 
 const steps = [
   {
     icon: Search,
-    title: 'Search near campus',
-    body: 'Filter by university, price, distance, property type, and amenities.',
+    title: 'Search by school area',
+    body: 'Filter by university, rent, distance from campus, property type, gender policy, and amenities.',
   },
   {
     icon: BadgeCheck,
-    title: 'Check the proof',
-    body: 'Review photos, verification status, landlord profile, and virtual tour availability.',
+    title: 'Check cost and proof',
+    body: 'Review photos, lister verification, rent details, tour availability, and what extra fees may apply.',
   },
   {
     icon: Clock,
-    title: 'Book a viewing',
-    body: 'Send a viewing request and keep the conversation in one place.',
+    title: 'Compare, then view',
+    body: 'Save up to three options, compare them side by side, then book a viewing with the best fit.',
   },
 ]
 
@@ -110,28 +113,69 @@ const stagger = {
   },
 }
 
-function AnimatedBackdrop() {
+function TypewriterHeadline() {
+  const text = 'Know the real cost before you move.'
+  const [visibleText, setVisibleText] = useState('')
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setVisibleText(text)
+      return
+    }
+
+    let index = 0
+    let deleting = false
+    let timeout = 0
+
+    function tick() {
+      index += deleting ? -1 : 1
+      setVisibleText(text.slice(0, index))
+
+      if (!deleting && index === text.length) {
+        deleting = true
+        timeout = window.setTimeout(tick, 1700)
+        return
+      }
+
+      if (deleting && index === 0) {
+        deleting = false
+        timeout = window.setTimeout(tick, 650)
+        return
+      }
+
+      timeout = window.setTimeout(tick, deleting ? 24 : 42)
+    }
+
+    timeout = window.setTimeout(tick, 350)
+
+    return () => window.clearTimeout(timeout)
+  }, [])
+
+  return (
+    <span className="relative inline-block">
+      <span aria-hidden="true" className="invisible">
+        {text}
+      </span>
+      <span className="absolute inset-0">
+        {visibleText}
+        <motion.span
+          aria-hidden="true"
+          className="ml-1 inline-block h-[0.82em] w-[3px] translate-y-[0.08em] bg-indigo-300"
+          animate={{ opacity: [1, 0.2, 1] }}
+          transition={{ duration: 0.8, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      </span>
+    </span>
+  )
+}
+
+function HeroLightBeam() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       <motion.div
-        className="absolute inset-0 opacity-[0.16]"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(99, 102, 241, 0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.35) 1px, transparent 1px)',
-          backgroundSize: '48px 48px',
-        }}
-        animate={{ backgroundPosition: ['0px 0px', '48px 48px'] }}
-        transition={{ duration: 18, ease: 'linear', repeat: Infinity }}
-      />
-      <motion.div
-        className="absolute left-0 top-24 h-px w-full bg-gradient-to-r from-transparent via-indigo-400/60 to-transparent"
+        className="absolute left-0 top-24 h-px w-full bg-gradient-to-r from-transparent via-indigo-400/70 to-transparent"
         animate={{ x: ['-100%', '100%'], opacity: [0, 1, 0] }}
         transition={{ duration: 7, ease: 'easeInOut', repeat: Infinity, repeatDelay: 1.2 }}
-      />
-      <motion.div
-        className="absolute bottom-16 left-0 h-px w-full bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent"
-        animate={{ x: ['100%', '-100%'], opacity: [0, 1, 0] }}
-        transition={{ duration: 8, ease: 'easeInOut', repeat: Infinity, repeatDelay: 1.6 }}
       />
     </div>
   )
@@ -216,14 +260,16 @@ function ListingPreview() {
               href="/listings"
               className="grid grid-cols-[108px_1fr] gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3 transition-colors hover:border-indigo-500/50"
             >
-              <img src={listing.image} alt="" className="h-28 w-full rounded-lg bg-zinc-800 object-cover" />
+              <span className="relative block h-28 w-full overflow-hidden rounded-lg bg-zinc-800">
+                <Image src={listing.image} alt="" fill sizes="108px" className="object-cover" />
+              </span>
               <div className="min-w-0">
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {listing.tags.map((tag) => (
                     <span
                       key={tag}
                       className={`rounded-full px-2 py-0.5 text-[11px] ${
-                        tag === 'No agency fee' || tag === 'Direct landlord'
+                        tag === 'Total cost shown' || tag === 'No surprise fees'
                           ? 'bg-emerald-500/10 text-emerald-300'
                           : 'bg-zinc-800 text-zinc-300'
                       }`}
@@ -259,7 +305,7 @@ function Hero() {
       />
       <div className="absolute inset-0 bg-zinc-950/85" />
       <HeroWebGL />
-      <AnimatedBackdrop />
+      <HeroLightBeam />
       <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
         <div>
           <motion.div
@@ -269,7 +315,7 @@ function Hero() {
             className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm text-emerald-300"
           >
             <Sparkles className="h-4 w-4" />
-            Transparent student housing, no mystery move-in fees
+            Student housing with rent, fees, proof, and viewings in one place
           </motion.div>
 
           <motion.h1
@@ -278,7 +324,7 @@ function Hero() {
             transition={{ duration: 0.55, delay: 0.08 }}
             className="max-w-3xl text-[44px] font-bold leading-[1.05] text-white sm:text-[56px] lg:text-[72px]"
           >
-            Know the real cost before you move.
+            <TypewriterHeadline />
           </motion.h1>
 
           <motion.p
@@ -287,7 +333,7 @@ function Hero() {
             transition={{ duration: 0.55, delay: 0.16 }}
             className="mt-6 max-w-2xl text-base leading-7 text-zinc-400 lg:text-xl lg:leading-8"
           >
-            Spacia helps Nigerian students find verified off-campus housing with transparent move-in costs, fewer surprise fees, 360 previews, and in-app viewing requests.
+            Spacia helps Nigerian students find off-campus rooms near school, understand the real move-in cost, compare saved options, inspect spaces remotely, and book viewings without messy WhatsApp back-and-forth.
           </motion.p>
 
           <motion.div
@@ -309,14 +355,14 @@ function Hero() {
               href="/listings"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
             >
-              Browse listings
+              Find rooms near school
               <ChevronRight className="h-4 w-4" />
             </Link>
             <Link
               href="/signup?role=landlord"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-900"
             >
-              List a property
+              List student housing
               <Building2 className="h-4 w-4" />
             </Link>
           </motion.div>
@@ -360,10 +406,10 @@ function Features() {
           transition={{ duration: 0.55 }}
           className="mb-10 max-w-2xl"
         >
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Why it works</p>
-          <h2 className="text-3xl font-semibold text-white lg:text-5xl">Less guesswork, fewer wasted inspections.</h2>
+          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Built for resumption season</p>
+          <h2 className="text-3xl font-semibold text-white lg:text-5xl">No more choosing rooms from blurry WhatsApp photos.</h2>
           <p className="mt-4 text-base leading-7 text-zinc-400">
-            The platform is built around what students actually need when school is about to resume: proof, price clarity, and a way to reach the right person fast.
+            Students need clarity before they spend money: rent, agency or agreement fees, distance from campus, landlord credibility, and enough media to know whether a space is worth seeing.
           </p>
         </motion.div>
 
@@ -407,7 +453,7 @@ function HowItWorks() {
           transition={{ duration: 0.55 }}
         >
           <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Student flow</p>
-          <h2 className="text-3xl font-semibold text-white lg:text-5xl">From search to viewing in three steps.</h2>
+          <h2 className="text-3xl font-semibold text-white lg:text-5xl">From campus search to confident viewing.</h2>
         </motion.div>
         <motion.div
           initial="hidden"
@@ -453,11 +499,11 @@ function LandlordCTA() {
         <div>
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-700 px-3 py-1 text-sm text-zinc-300">
             <Home className="h-4 w-4 text-indigo-300" />
-            For landlords and agents
+            For landlords, agents, and direct property owners
           </div>
-          <h2 className="text-3xl font-semibold text-white lg:text-5xl">Get your rooms in front of students before demand peaks.</h2>
+          <h2 className="text-3xl font-semibold text-white lg:text-5xl">Reach students before resumption pressure pushes them elsewhere.</h2>
           <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-400">
-            Upload property details, add photos or 360 tour links, receive inquiries, and manage viewing requests from one dashboard.
+            Publish clear rent and move-in information, add photos or 360 tour links, receive serious inquiries, and manage viewing requests from one dashboard.
           </p>
         </div>
         <div className="flex flex-col justify-end gap-3 sm:flex-row lg:flex-col">
@@ -465,7 +511,7 @@ function LandlordCTA() {
             href="/signup?role=landlord"
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
           >
-            Create landlord account
+            Create lister account
             <ChevronRight className="h-4 w-4" />
           </Link>
           <Link
@@ -505,7 +551,7 @@ function Testimonial() {
             ))}
           </div>
           <p className="max-w-3xl text-xl leading-9 text-zinc-300 lg:text-2xl lg:leading-10">
-            &ldquo;Close to matriculation, I was unsettled because I had no accommodation. Spacia made it easier to compare areas, budget, and contact the right person.&rdquo;
+            &ldquo;Before resumption, I did not just need a room. I needed to know the real amount, whether the person was legit, and if the place was worth visiting. Spacia made that comparison easier.&rdquo;
           </p>
           <p className="mt-6 text-sm font-medium text-white">Amara</p>
           <p className="text-sm text-zinc-500">University of Lagos, Akoka</p>
@@ -521,10 +567,10 @@ function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-8 border-t border-zinc-800 pt-8 md:flex-row md:items-center md:justify-between">
         <div>
           <SpaciaLogo size="md" />
-          <p className="mt-2 text-sm text-zinc-500">Student housing made simple.</p>
+          <p className="mt-2 text-sm text-zinc-500">Student housing with fewer surprises.</p>
         </div>
         <div className="flex flex-wrap gap-5 text-sm text-zinc-500">
-          <Link href="/listings" className="hover:text-indigo-300">Browse listings</Link>
+          <Link href="/listings" className="hover:text-indigo-300">Find rooms</Link>
           <Link href="/signup" className="hover:text-indigo-300">Sign up</Link>
           <Link href="/login" className="hover:text-indigo-300">Log in</Link>
           <Link href="/" className="hover:text-indigo-300">Privacy</Link>
@@ -537,7 +583,8 @@ function Footer() {
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen overflow-hidden bg-zinc-950">
+    <main className="relative min-h-screen overflow-hidden bg-zinc-950">
+      <PurpleDust />
       <LandingNav />
       <Hero />
       <SocialProof />

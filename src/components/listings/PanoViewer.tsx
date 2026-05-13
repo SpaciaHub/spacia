@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import type { Viewer } from '@photo-sphere-viewer/core'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -148,7 +149,7 @@ export default function PanoViewer({ photos, title, onClose }: Props) {
                   i === activeIndex ? 'border-white scale-105' : 'border-transparent opacity-60 hover:opacity-90'
                 }`}
               >
-                <img src={url} alt="" className="w-full h-full object-cover" />
+                <Image src={url} alt="" fill sizes="64px" className="object-cover" />
               </button>
             ))}
           </div>

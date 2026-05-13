@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, Users, Shield, ShieldOff, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 
@@ -49,9 +49,7 @@ function UsersContent() {
   const [roleFilter, setRoleFilter] = useState('')
   const [toggling, setToggling] = useState<string | null>(null)
 
-  useEffect(() => { fetchUsers() }, [roleFilter])
-
-  async function fetchUsers() {
+  const fetchUsers = useCallback(async () => {
     setLoading(true)
     try {
       const qs = new URLSearchParams()
@@ -60,7 +58,9 @@ function UsersContent() {
       setUsers(data.users)
       setTotal(data.total)
     } catch {} finally { setLoading(false) }
-  }
+  }, [roleFilter])
+
+  useEffect(() => { fetchUsers() }, [fetchUsers])
 
   async function toggleStatus(id: string) {
     setToggling(id)

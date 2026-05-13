@@ -22,6 +22,13 @@ interface ListingFull {
   address: string
   distance_minutes: number
   price_per_year: number
+  agency_fee?: number
+  agreement_fee?: number
+  caution_fee?: number
+  service_charge?: number
+  other_fees?: number
+  total_move_in_cost?: number
+  lister_type?: 'direct_owner' | 'landlord' | 'agent'
   rooms_available: number
   availability_date: string
   bathroom_type: string
@@ -80,6 +87,12 @@ function EditListingForm() {
       address: get('address'),
       distance_minutes: Number(get('distance_minutes')),
       price_per_year: Number(get('price_per_year')),
+      agency_fee: Number(get('agency_fee') || 0),
+      agreement_fee: Number(get('agreement_fee') || 0),
+      caution_fee: Number(get('caution_fee') || 0),
+      service_charge: Number(get('service_charge') || 0),
+      other_fees: Number(get('other_fees') || 0),
+      lister_type: get('lister_type'),
       rooms_available: Number(get('rooms_available')),
       availability_date: get('availability_date'),
       bathroom_type: get('bathroom_type'),
@@ -212,6 +225,40 @@ function EditListingForm() {
                 <div>
                   <label className={labelClass}>Price per year (₦)</label>
                   <input name="price_per_year" type="number" min="1" required defaultValue={listing.price_per_year} className={inputClass} />
+                </div>
+              </div>
+              <div>
+                <label className={labelClass}>Who is listing this property?</label>
+                <select name="lister_type" required defaultValue={listing.lister_type ?? 'agent'} className={selectClass}>
+                  <option value="agent">Agent</option>
+                  <option value="landlord">Landlord</option>
+                  <option value="direct_owner">Direct property owner</option>
+                </select>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <h3 className="mb-1 text-sm font-semibold text-white">Move-in cost breakdown</h3>
+                <p className="mb-4 text-xs text-zinc-500">Enter all extra fees students must pay before moving in. Use 0 if a fee does not apply.</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>Agency fee (₦)</label>
+                    <input name="agency_fee" type="number" min="0" defaultValue={listing.agency_fee ?? 0} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Agreement fee (₦)</label>
+                    <input name="agreement_fee" type="number" min="0" defaultValue={listing.agreement_fee ?? 0} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Caution fee (₦)</label>
+                    <input name="caution_fee" type="number" min="0" defaultValue={listing.caution_fee ?? 0} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Service charge (₦)</label>
+                    <input name="service_charge" type="number" min="0" defaultValue={listing.service_charge ?? 0} className={inputClass} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className={labelClass}>Other required fees (₦)</label>
+                    <input name="other_fees" type="number" min="0" defaultValue={listing.other_fees ?? 0} className={inputClass} />
+                  </div>
                 </div>
               </div>
             </div>

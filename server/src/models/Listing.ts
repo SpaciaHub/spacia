@@ -8,6 +8,13 @@ export interface IListing extends Document {
   nearest_university: string
   distance_minutes: number
   price_per_year: number
+  agency_fee: number
+  agreement_fee: number
+  caution_fee: number
+  service_charge: number
+  other_fees: number
+  total_move_in_cost: number
+  lister_type: 'direct_owner' | 'landlord' | 'agent'
   availability_date: Date
   min_stay_months: number
   rooms_available: number
@@ -39,6 +46,17 @@ const ListingSchema = new Schema<IListing>({
   nearest_university: { type: String, required: true },
   distance_minutes: { type: Number, required: true },
   price_per_year: { type: Number, required: true },
+  agency_fee: { type: Number, default: 0 },
+  agreement_fee: { type: Number, default: 0 },
+  caution_fee: { type: Number, default: 0 },
+  service_charge: { type: Number, default: 0 },
+  other_fees: { type: Number, default: 0 },
+  total_move_in_cost: { type: Number, default: 0 },
+  lister_type: {
+    type: String,
+    enum: ['direct_owner', 'landlord', 'agent'],
+    default: 'agent',
+  },
   availability_date: { type: Date, required: true },
   min_stay_months: { type: Number, default: 6 },
   rooms_available: { type: Number, required: true },
@@ -64,6 +82,19 @@ const ListingSchema = new Schema<IListing>({
 
 ListingSchema.index({ nearest_university: 1, status: 1 })
 ListingSchema.index({ price_per_year: 1 })
+ListingSchema.index({ total_move_in_cost: 1 })
 ListingSchema.index({ distance_minutes: 1 })
+ListingSchema.index({ lister_type: 1 })
+
+ListingSchema.pre('save', function (next) {
+  this.total_move_in_cost =
+    (this.price_per_year || 0) +
+    (this.agency_fee || 0) +
+    (this.agreement_fee || 0) +
+    (this.caution_fee || 0) +
+    (this.service_charge || 0) +
+    (this.other_fees || 0)
+  next()
+})
 
 export default mongoose.model<IListing>('Listing', ListingSchema)
