@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
-import { MapPin, Clock, Shield, Camera, Bookmark } from 'lucide-react'
+import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 
@@ -22,6 +22,10 @@ export interface ListingData {
   distance_minutes: number
   address: string
   nearest_university: string
+  nearest_gate?: string
+  transport_cost?: number
+  route_note?: string
+  room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   has_360_tour: boolean
   tour_photos?: string[]
   photos: string[]
@@ -59,6 +63,22 @@ function formatUpdatedAt(value?: string) {
   return `Updated ${days} days ago`
 }
 
+function inspectionScore(listing: ListingData, verified: boolean) {
+  const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
+  const updatedDays = listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 0
+
+  return Math.min(100,
+    (verified ? 20 : 0) +
+    (listing.total_move_in_cost ? 15 : 0) +
+    (listing.photos?.length >= 5 ? 15 : 0) +
+    ((listing.tour_photos?.length || listing.has_360_tour) ? 15 : 0) +
+    (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
+    (listing.nearest_gate ? 10 : 0) +
+    Math.min(15, proofCount * 3) +
+    (updatedDays <= 14 ? 10 : 0)
+  )
+}
+
 export default function ListingCard({
   listing,
   initialSaved = false,
@@ -69,6 +89,7 @@ export default function ListingCard({
   const { user } = useAuth()
   const verified = listing.landlord_id?.verification_status === 'verified'
   const totalMoveInCost = listing.total_move_in_cost ?? listing.price_per_year
+  const score = inspectionScore(listing, verified)
   const [saved, setSaved] = useState(initialSaved)
   const [saving, setSaving] = useState(false)
 
@@ -103,6 +124,10 @@ export default function ListingCard({
             3D Tour
           </div>
         )}
+        <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-sm">
+          <BadgeCheck className="h-3 w-3" />
+          {score}% worth seeing
+        </div>
         {user && (
           <button
             onClick={toggleSave}
@@ -150,6 +175,12 @@ export default function ListingCard({
             {listing.distance_minutes} min walk
           </span>
         </div>
+        {(listing.nearest_gate || listing.transport_cost) && (
+          <p className="mt-2 text-xs text-indigo-300">
+            {listing.nearest_gate ? `${listing.nearest_gate}` : 'Campus route'}
+            {listing.transport_cost ? ` · ₦${formatPrice(listing.transport_cost)} transport` : ''}
+          </p>
+        )}
         <p className="mt-2 text-[11px] text-zinc-600">{formatUpdatedAt(listing.updatedAt)}</p>
       </div>
     </Link>

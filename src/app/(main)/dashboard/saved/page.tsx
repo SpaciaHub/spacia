@@ -61,6 +61,9 @@ function SavedContent() {
     { label: 'Rent', values: selectedListings.map((item) => `${formatPrice(item.price_per_year)}/year`) },
     { label: 'Total move-in', values: selectedListings.map((item) => formatPrice(item.total_move_in_cost ?? item.price_per_year)) },
     { label: 'Lister', values: selectedListings.map((item) => item.lister_type ? LISTER_LABELS[item.lister_type] : 'Not stated') },
+    { label: 'Nearest gate', values: selectedListings.map((item) => item.nearest_gate ?? item.nearest_university) },
+    { label: 'Transport', values: selectedListings.map((item) => item.transport_cost ? formatPrice(item.transport_cost) : 'Not stated') },
+    { label: 'Proof shown', values: selectedListings.map((item) => `${Object.values(item.room_proof ?? {}).filter(Boolean).length}/6`) },
     { label: 'Distance', values: selectedListings.map((item) => `${item.distance_minutes} min walk`) },
     { label: 'Type', values: selectedListings.map((item) => TYPE_LABELS[item.property_type] ?? item.property_type) },
     { label: 'University', values: selectedListings.map((item) => item.nearest_university) },
@@ -73,7 +76,7 @@ function SavedContent() {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="max-w-6xl mx-auto px-6 py-8">
+      <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center">
@@ -137,7 +140,7 @@ function SavedContent() {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <div className="min-w-[720px]">
+                  <div className="min-w-[640px]">
                     <div className="grid gap-3" style={{ gridTemplateColumns: `150px repeat(${selectedListings.length}, minmax(170px, 1fr))` }}>
                       <div />
                       {selectedListings.map((listing) => (

@@ -14,6 +14,7 @@ function withComputedMoveInCost(body: any) {
   return {
     ...body,
     price_per_year: price,
+    transport_cost: Number(body.transport_cost || 0),
     agency_fee: agency,
     agreement_fee: agreement,
     caution_fee: caution,

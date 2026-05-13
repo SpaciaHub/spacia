@@ -68,7 +68,7 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
   )
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-5 sticky top-4">
+    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-5 lg:sticky lg:top-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-white">Filters</h3>
         {hasActive && (

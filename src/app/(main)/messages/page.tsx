@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import { Search, Send, MessageSquare } from 'lucide-react'
+import { ArrowLeft, Search, Send, MessageSquare } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
@@ -93,6 +93,11 @@ function MessagesContent() {
     setText('')
   }
 
+  function closeMobileConversation() {
+    setActive(null)
+    setText('')
+  }
+
   const filtered = conversations.filter((c) => {
     const other = otherParticipant(c).full_name.toLowerCase()
     const title = c.listing_id?.title.toLowerCase() ?? ''
@@ -117,9 +122,9 @@ function MessagesContent() {
   }
 
   return (
-    <div className="h-screen bg-zinc-950 flex overflow-hidden">
+    <div className="h-[100dvh] bg-zinc-950 flex overflow-hidden">
       {/* Sidebar */}
-      <div className="w-80 shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900">
+      <div className={`${active ? 'hidden md:flex' : 'flex'} w-full shrink-0 border-r border-zinc-800 flex-col bg-zinc-900 md:w-80`}>
         <div className="p-4 border-b border-zinc-800">
           <h1 className="font-semibold text-white mb-3">Messages</h1>
           <div className="flex items-center gap-2 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2">
@@ -183,7 +188,15 @@ function MessagesContent() {
       {active ? (
         <div className="flex-1 flex flex-col min-w-0">
           {/* Header */}
-          <div className="px-6 py-4 border-b border-zinc-800 bg-zinc-900 flex items-center gap-3">
+          <div className="px-4 py-4 border-b border-zinc-800 bg-zinc-900 flex items-center gap-3 sm:px-6">
+            <button
+              type="button"
+              onClick={closeMobileConversation}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 text-zinc-300 md:hidden"
+              aria-label="Back to conversations"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
             <Avatar name={otherParticipant(active).full_name} url={otherParticipant(active).avatar_url} />
             <div>
               <p className="font-semibold text-white">{otherParticipant(active).full_name}</p>
@@ -194,7 +207,7 @@ function MessagesContent() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 sm:px-6">
             {active.messages.length === 0 && (
               <p className="text-center text-sm text-zinc-600 pt-8">No messages yet — say hello!</p>
             )}
@@ -207,7 +220,7 @@ function MessagesContent() {
                     <p className="text-center text-xs text-zinc-600 my-2">{formatTime(msg.created_at)}</p>
                   )}
                   <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-sm px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                    <div className={`max-w-[82vw] px-4 py-2.5 rounded-2xl text-sm leading-relaxed sm:max-w-sm ${
                       mine
                         ? 'bg-indigo-600 text-white rounded-br-sm'
                         : 'bg-zinc-800 text-zinc-100 rounded-bl-sm'
@@ -222,7 +235,7 @@ function MessagesContent() {
           </div>
 
           {/* Input */}
-          <form onSubmit={handleSend} className="px-6 py-4 border-t border-zinc-800 flex gap-3 bg-zinc-900">
+          <form onSubmit={handleSend} className="px-4 py-4 border-t border-zinc-800 flex gap-3 bg-zinc-900 sm:px-6">
             <input
               ref={inputRef}
               value={text}
@@ -240,7 +253,7 @@ function MessagesContent() {
           </form>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+        <div className="hidden flex-1 flex-col items-center justify-center text-center px-6 md:flex">
           <div className="w-16 h-16 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center justify-center mb-4">
             <MessageSquare className="w-7 h-7 text-zinc-600" />
           </div>

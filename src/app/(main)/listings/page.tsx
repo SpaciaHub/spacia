@@ -132,8 +132,8 @@ function ListingsContent() {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="bg-zinc-900 border-b border-zinc-800 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center gap-4">
+      <div className="bg-zinc-900 border-b border-zinc-800 px-4 py-4 sm:px-6">
+        <div className="max-w-7xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex-1 flex items-center gap-3 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5">
             <Search className="w-4 h-4 text-zinc-500 shrink-0" />
             <input
@@ -159,8 +159,8 @@ function ListingsContent() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-6 flex gap-6">
-        <aside className={`w-64 shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block`}>
+      <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col gap-6 sm:px-6 lg:flex-row lg:py-6">
+        <aside className={`w-full shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block lg:w-64`}>
           <FilterPanel
             filters={filters}
             onChange={handleFilterChange}
@@ -170,7 +170,7 @@ function ListingsContent() {
         </aside>
 
         <div className="flex-1">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-zinc-500">
               {loading ? 'Loading…' : `${total} listing${total !== 1 ? 's' : ''} found`}
               {activeFilterCount > 0 && !loading && (

@@ -37,12 +37,16 @@ function NewListingForm() {
 
     const form = e.currentTarget
     const get = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value
+    const checked = (name: string) => (form.elements.namedItem(name) as HTMLInputElement)?.checked
 
     const body = {
       title: get('title'),
       property_type: get('property_type'),
       nearest_university: get('nearest_university'),
       address: get('address'),
+      nearest_gate: get('nearest_gate'),
+      transport_cost: Number(get('transport_cost') || 0),
+      route_note: get('route_note'),
       distance_minutes: Number(get('distance_minutes')),
       price_per_year: Number(get('price_per_year')),
       agency_fee: Number(get('agency_fee') || 0),
@@ -57,6 +61,14 @@ function NewListingForm() {
       furnishing: get('furnishing'),
       gender_policy: get('gender_policy'),
       house_rules: get('house_rules'),
+      room_proof: {
+        bedroom: checked('proof_bedroom'),
+        bathroom: checked('proof_bathroom'),
+        kitchen: checked('proof_kitchen'),
+        entrance: checked('proof_entrance'),
+        water_source: checked('proof_water_source'),
+        meter: checked('proof_meter'),
+      },
       amenities,
       has_360_tour: has360 && (tourPhotos.length > 0 || tourUrl.trim() !== ''),
       tour_photos: has360 && tourMode === 'upload' ? tourPhotos : [],
@@ -77,7 +89,7 @@ function NewListingForm() {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="max-w-3xl mx-auto px-6 py-8">
+      <div className="max-w-3xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
         <Link href="/dashboard" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white mb-6 w-fit transition-colors">
           <ChevronLeft className="w-4 h-4" />
           Back to dashboard
@@ -101,7 +113,7 @@ function NewListingForm() {
                 <label className={labelClass}>Property title</label>
                 <input name="title" type="text" placeholder="e.g. Modern self-contain near UNILAG Gate 1" required className={inputClass} />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Property type</label>
                   <select name="property_type" required className={selectClass}>
@@ -129,7 +141,25 @@ function NewListingForm() {
                 <label className={labelClass}>Address</label>
                 <input name="address" type="text" placeholder="Full property address" required className={inputClass} />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <h3 className="mb-1 text-sm font-semibold text-white">Campus route</h3>
+                <p className="mb-4 text-xs text-zinc-500">Make the listing feel student-native by saying the exact gate and likely transport cost.</p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Nearest campus gate</label>
+                    <input name="nearest_gate" type="text" placeholder="e.g. UNILAG Main Gate" className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Bike/keke cost to campus (₦)</label>
+                    <input name="transport_cost" type="number" min="0" placeholder="e.g. 300" className={inputClass} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Route note</label>
+                    <input name="route_note" type="text" placeholder="e.g. Walkable in the morning, bike is safer at night" className={inputClass} />
+                  </div>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Distance from campus (mins walk)</label>
                   <input name="distance_minutes" type="number" min="1" placeholder="e.g. 5" required className={inputClass} />
@@ -150,7 +180,7 @@ function NewListingForm() {
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Move-in cost breakdown</h3>
                 <p className="mb-4 text-xs text-zinc-500">Enter all extra fees students must pay before moving in. Use 0 if a fee does not apply.</p>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>Agency fee (₦)</label>
                     <input name="agency_fee" type="number" min="0" defaultValue="0" className={inputClass} />
@@ -167,13 +197,13 @@ function NewListingForm() {
                     <label className={labelClass}>Service charge (₦)</label>
                     <input name="service_charge" type="number" min="0" defaultValue="0" className={inputClass} />
                   </div>
-                  <div className="col-span-2">
+                  <div className="sm:col-span-2">
                     <label className={labelClass}>Other required fees (₦)</label>
                     <input name="other_fees" type="number" min="0" defaultValue="0" className={inputClass} />
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Rooms available</label>
                   <input name="rooms_available" type="number" min="1" placeholder="e.g. 2" required className={inputClass} />
@@ -190,7 +220,7 @@ function NewListingForm() {
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
             <h2 className="font-semibold text-white mb-4">Property details</h2>
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Bathroom</label>
                   <select name="bathroom_type" className={selectClass}>
@@ -217,7 +247,7 @@ function NewListingForm() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-zinc-300 mb-2">Amenities</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {AMENITY_OPTIONS.map((a) => (
                     <label key={a} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
                       <input
@@ -227,6 +257,25 @@ function NewListingForm() {
                         className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
                       />
                       {a}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <h3 className="mb-1 text-sm font-semibold text-white">Room proof checklist</h3>
+                <p className="mb-4 text-xs text-zinc-500">Tick what your photos or tour clearly show. Students trust listings that prove the important areas.</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    ['proof_bedroom', 'Bedroom shown'],
+                    ['proof_bathroom', 'Bathroom shown'],
+                    ['proof_kitchen', 'Kitchen shown'],
+                    ['proof_entrance', 'Compound / entrance shown'],
+                    ['proof_water_source', 'Water source shown'],
+                    ['proof_meter', 'Meter / power setup shown'],
+                  ].map(([name, label]) => (
+                    <label key={name} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
+                      <input name={name} type="checkbox" className="rounded border-zinc-600 bg-zinc-800 text-indigo-600" />
+                      {label}
                     </label>
                   ))}
                 </div>
@@ -257,7 +306,7 @@ function NewListingForm() {
               {has360 && (
                 <div className="bg-zinc-800/50 rounded-xl p-4 border border-zinc-700 space-y-4">
                   {/* Mode toggle */}
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <button
                       type="button"
                       onClick={() => setTourMode('upload')}
@@ -312,7 +361,7 @@ function NewListingForm() {
           </div>
 
           {/* Submit */}
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/dashboard" className="flex-1 border border-zinc-700 text-zinc-300 py-3 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center">
               Cancel
             </Link>

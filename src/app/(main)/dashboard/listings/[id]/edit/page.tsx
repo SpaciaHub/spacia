@@ -20,6 +20,9 @@ interface ListingFull {
   property_type: string
   nearest_university: string
   address: string
+  nearest_gate?: string
+  transport_cost?: number
+  route_note?: string
   distance_minutes: number
   price_per_year: number
   agency_fee?: number
@@ -35,6 +38,7 @@ interface ListingFull {
   furnishing: string
   gender_policy: string
   house_rules?: string
+  room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   amenities: string[]
   photos: string[]
   tour_url?: string
@@ -79,12 +83,16 @@ function EditListingForm() {
     setSaving(true)
     const form = e.currentTarget
     const get = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value
+    const checked = (name: string) => (form.elements.namedItem(name) as HTMLInputElement)?.checked
 
     const body = {
       title: get('title'),
       property_type: get('property_type'),
       nearest_university: get('nearest_university'),
       address: get('address'),
+      nearest_gate: get('nearest_gate'),
+      transport_cost: Number(get('transport_cost') || 0),
+      route_note: get('route_note'),
       distance_minutes: Number(get('distance_minutes')),
       price_per_year: Number(get('price_per_year')),
       agency_fee: Number(get('agency_fee') || 0),
@@ -99,6 +107,14 @@ function EditListingForm() {
       furnishing: get('furnishing'),
       gender_policy: get('gender_policy'),
       house_rules: get('house_rules'),
+      room_proof: {
+        bedroom: checked('proof_bedroom'),
+        bathroom: checked('proof_bathroom'),
+        kitchen: checked('proof_kitchen'),
+        entrance: checked('proof_entrance'),
+        water_source: checked('proof_water_source'),
+        meter: checked('proof_meter'),
+      },
       amenities,
       photos,
       status,
@@ -151,13 +167,13 @@ function EditListingForm() {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="max-w-3xl mx-auto px-6 py-8">
+      <div className="max-w-3xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
         <Link href="/dashboard" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white mb-6 w-fit transition-colors">
           <ChevronLeft className="w-4 h-4" />
           Back to dashboard
         </Link>
 
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col gap-4 mb-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">Edit listing</h1>
             <p className="text-zinc-400 text-sm mt-1 truncate max-w-sm">{listing.title}</p>
@@ -186,7 +202,7 @@ function EditListingForm() {
                 <label className={labelClass}>Property title</label>
                 <input name="title" type="text" required defaultValue={listing.title} className={inputClass} />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Property type</label>
                   <select name="property_type" required defaultValue={listing.property_type} className={selectClass}>
@@ -217,7 +233,25 @@ function EditListingForm() {
                 <label className={labelClass}>Full address</label>
                 <input name="address" type="text" required defaultValue={listing.address} className={inputClass} />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                <h3 className="mb-1 text-sm font-semibold text-white">Campus route</h3>
+                <p className="mb-4 text-xs text-zinc-500">Make the listing feel student-native by saying the exact gate and likely transport cost.</p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>Nearest campus gate</label>
+                    <input name="nearest_gate" type="text" defaultValue={listing.nearest_gate ?? ''} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Bike/keke cost to campus (₦)</label>
+                    <input name="transport_cost" type="number" min="0" defaultValue={listing.transport_cost ?? 0} className={inputClass} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>Route note</label>
+                    <input name="route_note" type="text" defaultValue={listing.route_note ?? ''} className={inputClass} />
+                  </div>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Distance to campus (minutes walk)</label>
                   <input name="distance_minutes" type="number" min="1" required defaultValue={listing.distance_minutes} className={inputClass} />
@@ -238,7 +272,7 @@ function EditListingForm() {
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Move-in cost breakdown</h3>
                 <p className="mb-4 text-xs text-zinc-500">Enter all extra fees students must pay before moving in. Use 0 if a fee does not apply.</p>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>Agency fee (₦)</label>
                     <input name="agency_fee" type="number" min="0" defaultValue={listing.agency_fee ?? 0} className={inputClass} />
@@ -255,7 +289,7 @@ function EditListingForm() {
                     <label className={labelClass}>Service charge (₦)</label>
                     <input name="service_charge" type="number" min="0" defaultValue={listing.service_charge ?? 0} className={inputClass} />
                   </div>
-                  <div className="col-span-2">
+                  <div className="sm:col-span-2">
                     <label className={labelClass}>Other required fees (₦)</label>
                     <input name="other_fees" type="number" min="0" defaultValue={listing.other_fees ?? 0} className={inputClass} />
                   </div>
@@ -268,7 +302,7 @@ function EditListingForm() {
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
             <h2 className="font-semibold text-white mb-4">Details</h2>
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelClass}>Rooms available</label>
                   <input name="rooms_available" type="number" min="1" required defaultValue={listing.rooms_available} className={inputClass} />
@@ -278,7 +312,7 @@ function EditListingForm() {
                   <input name="availability_date" type="date" required defaultValue={availabilityDate} className={inputClass} />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className={labelClass}>Bathroom</label>
                   <select name="bathroom_type" defaultValue={listing.bathroom_type} className={selectClass}>
@@ -331,6 +365,31 @@ function EditListingForm() {
             </div>
           </div>
 
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <h2 className="font-semibold text-white mb-1">Room proof checklist</h2>
+            <p className="mb-4 text-xs text-zinc-500">Tick what your photos or tour clearly show.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {[
+                ['proof_bedroom', 'bedroom', 'Bedroom shown'],
+                ['proof_bathroom', 'bathroom', 'Bathroom shown'],
+                ['proof_kitchen', 'kitchen', 'Kitchen shown'],
+                ['proof_entrance', 'entrance', 'Compound / entrance shown'],
+                ['proof_water_source', 'water_source', 'Water source shown'],
+                ['proof_meter', 'meter', 'Meter / power setup shown'],
+              ].map(([name, key, label]) => (
+                <label key={name} className="flex items-center gap-2 text-sm text-zinc-400 cursor-pointer">
+                  <input
+                    name={name}
+                    type="checkbox"
+                    defaultChecked={Boolean(listing.room_proof?.[key as keyof NonNullable<ListingFull['room_proof']>])}
+                    className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+
           {/* Photos */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
             <h2 className="font-semibold text-white mb-1">Photos</h2>
@@ -348,7 +407,7 @@ function EditListingForm() {
             </select>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/dashboard" className="flex-1 border border-zinc-700 text-zinc-300 py-3 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center">
               Cancel
             </Link>

@@ -1,7 +1,7 @@
 'use client'
 
 import { use, useEffect, useState } from 'react'
-import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag } from 'lucide-react'
+import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -24,6 +24,9 @@ interface Listing {
   property_type: string
   address: string
   nearest_university: string
+  nearest_gate?: string
+  transport_cost?: number
+  route_note?: string
   distance_minutes: number
   price_per_year: number
   agency_fee?: number
@@ -41,6 +44,7 @@ interface Listing {
   gender_policy: string
   amenities: string[]
   house_rules?: string
+  room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   photos: string[]
   has_360_tour: boolean
   tour_photos?: string[]
@@ -108,6 +112,22 @@ function formatUpdatedAt(value?: string) {
   if (days <= 0) return 'Updated today'
   if (days === 1) return 'Updated yesterday'
   return `Updated ${days} days ago`
+}
+
+function inspectionScore(listing: Listing, verified: boolean) {
+  const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
+  const updatedDays = listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 0
+
+  return Math.min(100,
+    (verified ? 20 : 0) +
+    (listing.total_move_in_cost ? 15 : 0) +
+    (listing.photos?.length >= 5 ? 15 : 0) +
+    ((listing.tour_photos?.length || listing.has_360_tour) ? 15 : 0) +
+    (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
+    (listing.nearest_gate ? 10 : 0) +
+    Math.min(15, proofCount * 3) +
+    (updatedDays <= 14 ? 10 : 0)
+  )
 }
 
 function StarRow({ value, onChange, size = 5 }: { value: number; onChange?: (v: number) => void; size?: number }) {
@@ -244,12 +264,12 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-950">
-        <div className="border-b border-zinc-800 px-6 py-4 bg-zinc-900">
+        <div className="border-b border-zinc-800 px-4 py-4 bg-zinc-900 sm:px-6">
           <div className="h-5 w-32 animate-pulse rounded bg-zinc-800" />
         </div>
-        <div className="max-w-5xl mx-auto px-6 py-8 animate-pulse">
-          <div className="mb-8 h-80 rounded-2xl bg-zinc-800" />
-          <div className="flex gap-8">
+        <div className="max-w-5xl mx-auto px-4 py-6 animate-pulse sm:px-6 sm:py-8">
+          <div className="mb-8 h-56 rounded-2xl bg-zinc-800 sm:h-80" />
+          <div className="flex flex-col gap-8 lg:flex-row">
             <div className="min-w-0 flex-1">
               <div className="mb-4 flex items-start justify-between gap-4">
                 <div className="w-full max-w-xl">
@@ -312,6 +332,15 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     { label: 'Service charge', value: listing.service_charge ?? 0 },
     { label: 'Other fees', value: listing.other_fees ?? 0 },
   ]
+  const score = inspectionScore(listing, verified)
+  const proofRows = [
+    { key: 'bedroom', label: 'Bedroom shown' },
+    { key: 'bathroom', label: 'Bathroom shown' },
+    { key: 'kitchen', label: 'Kitchen shown' },
+    { key: 'entrance', label: 'Compound / entrance shown' },
+    { key: 'water_source', label: 'Water source shown' },
+    { key: 'meter', label: 'Meter / power setup shown' },
+  ] as const
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -332,18 +361,18 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <div className="border-b border-zinc-800 px-6 py-4 bg-zinc-900">
+      <div className="border-b border-zinc-800 px-4 py-4 bg-zinc-900 sm:px-6">
         <Link href="/listings" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white transition-colors w-fit">
           <ChevronLeft className="w-4 h-4" />
           Back to listings
         </Link>
       </div>
 
-      <div className="max-w-5xl mx-auto px-6 py-8">
+      <div className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
         {/* Photo gallery */}
         {listing.photos.length > 0 ? (
           <div className="mb-8">
-            <div className="relative rounded-2xl overflow-hidden h-80 bg-zinc-800 mb-2">
+            <div className="relative rounded-2xl overflow-hidden h-56 bg-zinc-800 mb-2 sm:h-80">
               <Image
                 src={listing.photos[activePhoto]}
                 alt={listing.title}
@@ -373,7 +402,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             )}
           </div>
         ) : (
-          <div className="relative rounded-2xl h-80 bg-zinc-800 flex items-center justify-center mb-8">
+          <div className="relative rounded-2xl h-56 bg-zinc-800 flex items-center justify-center mb-8 sm:h-80">
             {hasTour && (
               <button
                 onClick={() => setShowTour(true)}
@@ -387,10 +416,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           </div>
         )}
 
-        <div className="flex gap-8">
+        <div className="flex flex-col gap-8 lg:flex-row">
           {/* Main content */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between mb-4 gap-4">
+            <div className="flex flex-col items-start justify-between mb-4 gap-4 sm:flex-row">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                   {verified && (
@@ -421,10 +450,34 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   </div>
                 )}
               </div>
-              <div className="text-right shrink-0">
+              <div className="shrink-0 text-left sm:text-right">
                 <p className="text-2xl font-bold text-white">₦{listing.price_per_year.toLocaleString('en-NG')}</p>
                 <p className="text-sm text-zinc-400">per year</p>
                 <p className="mt-2 text-sm font-semibold text-emerald-400">₦{totalMoveInCost.toLocaleString('en-NG')} move-in</p>
+              </div>
+            </div>
+
+            <div className="mb-6 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+                <div className="mb-2 flex items-center gap-2 text-emerald-300">
+                  <BadgeCheck className="h-4 w-4" />
+                  <span className="text-sm font-semibold">Inspection worthiness</span>
+                </div>
+                <p className="text-3xl font-bold text-white">{score}%</p>
+                <p className="mt-1 text-xs text-zinc-500">Based on proof, freshness, cost clarity, verification, and media.</p>
+              </div>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:col-span-2">
+                <div className="mb-2 flex items-center gap-2 text-indigo-300">
+                  <MapPin className="h-4 w-4" />
+                  <span className="text-sm font-semibold">Campus route</span>
+                </div>
+                <p className="text-sm text-white">
+                  {listing.nearest_gate || `${listing.nearest_university} campus`}
+                  {listing.transport_cost ? <span className="text-zinc-400"> · about ₦{listing.transport_cost.toLocaleString('en-NG')} transport</span> : null}
+                </p>
+                <p className="mt-2 text-xs leading-5 text-zinc-500">
+                  {listing.route_note || `${listing.distance_minutes} min walk from campus area.`}
+                </p>
               </div>
             </div>
 
@@ -478,6 +531,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               </div>
             )}
+
+            <div className="border-t border-zinc-800 py-6">
+              <h2 className="font-semibold text-white mb-4">Room proof checklist</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {proofRows.map((item) => {
+                  const shown = Boolean(listing.room_proof?.[item.key])
+                  const Icon = shown ? CheckCircle2 : Circle
+                  return (
+                    <div key={item.key} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${shown ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300' : 'border-zinc-800 bg-zinc-900 text-zinc-500'}`}>
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
 
             {/* House rules */}
             {listing.house_rules && (
@@ -584,7 +653,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           </div>
 
           {/* Sidebar */}
-          <div className="w-80 shrink-0">
+          <div className="w-full shrink-0 lg:w-80">
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sticky top-6">
               {isOwner ? (
                 <>

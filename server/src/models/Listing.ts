@@ -6,6 +6,9 @@ export interface IListing extends Document {
   property_type: 'single_room' | 'self_contain' | 'mini_flat' | 'flat' | 'shared_room'
   address: string
   nearest_university: string
+  nearest_gate?: string
+  transport_cost?: number
+  route_note?: string
   distance_minutes: number
   price_per_year: number
   agency_fee: number
@@ -24,6 +27,14 @@ export interface IListing extends Document {
   utilities: string[]
   amenities: string[]
   house_rules?: string
+  room_proof?: {
+    bedroom: boolean
+    bathroom: boolean
+    kitchen: boolean
+    entrance: boolean
+    water_source: boolean
+    meter: boolean
+  }
   photos: string[]
   has_360_tour: boolean
   tour_photos?: string[]
@@ -44,6 +55,9 @@ const ListingSchema = new Schema<IListing>({
   },
   address: { type: String, required: true },
   nearest_university: { type: String, required: true },
+  nearest_gate: String,
+  transport_cost: { type: Number, default: 0 },
+  route_note: String,
   distance_minutes: { type: Number, required: true },
   price_per_year: { type: Number, required: true },
   agency_fee: { type: Number, default: 0 },
@@ -66,6 +80,14 @@ const ListingSchema = new Schema<IListing>({
   utilities: [String],
   amenities: [String],
   house_rules: String,
+  room_proof: {
+    bedroom: { type: Boolean, default: false },
+    bathroom: { type: Boolean, default: false },
+    kitchen: { type: Boolean, default: false },
+    entrance: { type: Boolean, default: false },
+    water_source: { type: Boolean, default: false },
+    meter: { type: Boolean, default: false },
+  },
   photos: [String],
   has_360_tour: { type: Boolean, default: false },
   tour_photos: [String],
