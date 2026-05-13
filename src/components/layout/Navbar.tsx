@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays } from 'lucide-react'
+import { usePathname, useRouter } from 'next/navigation'
+import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import ThemeToggle from '@/components/theme/ThemeToggle'
@@ -11,6 +11,7 @@ import SpaciaLogo from '@/components/brand/SpaciaLogo'
 export default function Navbar() {
   const { user, logout } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
 
   function handleLogout() {
@@ -18,8 +19,29 @@ export default function Navbar() {
     router.push('/')
   }
 
+  const mobileItems = user
+    ? [
+        { href: '/listings', label: 'Browse', icon: Search },
+        ...(user.role === 'student'
+          ? [{ href: '/dashboard/saved', label: 'Saved', icon: Bookmark }]
+          : [{ href: '/dashboard/listings', label: 'Listings', icon: Home }]),
+        { href: '/messages', label: 'Messages', icon: MessageSquare },
+        { href: '/dashboard/viewings', label: 'Viewings', icon: CalendarDays },
+        { href: '/dashboard', label: 'Dash', icon: LayoutDashboard },
+      ]
+    : [
+        { href: '/', label: 'Home', icon: Home },
+        { href: '/listings', label: 'Browse', icon: Search },
+      ]
+
+  function isActive(href: string) {
+    if (href === '/') return pathname === '/'
+    return pathname === href || pathname.startsWith(`${href}/`)
+  }
+
   return (
-    <nav className="bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
+    <>
+    <nav className="bg-zinc-900 border-b border-zinc-800 px-4 sm:px-6 py-4 flex items-center justify-between sticky top-0 z-50">
       <SpaciaLogo size="sm" />
 
       <div className="hidden md:flex items-center gap-6">
@@ -82,6 +104,40 @@ export default function Navbar() {
                     <p className="text-xs text-zinc-500 truncate">{user.email}</p>
                   </div>
                   <Link
+                    href="/listings"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex md:hidden items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                  >
+                    <Search className="w-4 h-4" />
+                    Browse listings
+                  </Link>
+                  <Link
+                    href="/messages"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex md:hidden items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    Messages
+                  </Link>
+                  <Link
+                    href="/dashboard/viewings"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex md:hidden items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                  >
+                    <CalendarDays className="w-4 h-4" />
+                    Viewings
+                  </Link>
+                  {(user.role === 'landlord' || user.role === 'agent') && (
+                    <Link
+                      href="/dashboard/listings"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex md:hidden items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                    >
+                      <Home className="w-4 h-4" />
+                      My listings
+                    </Link>
+                  )}
+                  <Link
                     href="/dashboard"
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
@@ -122,12 +178,33 @@ export default function Navbar() {
         ) : (
           <>
             <Link href="/login" className="text-sm text-zinc-400 hover:text-white transition-colors">Log in</Link>
-            <Link href="/signup" className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-500 transition-colors">
+            <Link href="/signup" className="bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-lg text-sm hover:bg-indigo-500 transition-colors">
               Sign up
             </Link>
           </>
         )}
       </div>
     </nav>
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-zinc-800 bg-zinc-950/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden">
+      <div className={`mx-auto grid max-w-md ${mobileItems.length === 5 ? 'grid-cols-5' : 'grid-cols-2'} gap-1`}>
+        {mobileItems.map((item) => {
+          const Icon = item.icon
+          const active = isActive(item.href)
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-medium transition-colors ${
+                active ? 'bg-indigo-600/15 text-indigo-300' : 'text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200'
+              }`}
+            >
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className="w-full truncate text-center">{item.label}</span>
+            </Link>
+          )
+        })}
+      </div>
+    </nav>
+    </>
   )
 }
