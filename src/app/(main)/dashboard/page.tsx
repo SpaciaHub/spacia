@@ -110,15 +110,15 @@ function DashboardContent() {
   return (
     <div className="min-h-screen bg-zinc-950">
       <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Welcome back, {firstName}</h1>
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-bold text-white">Welcome back, {firstName}</h1>
             <p className="text-zinc-400 text-sm mt-1">Here&apos;s what&apos;s happening on your Spacia account.</p>
           </div>
           {user?.role !== 'student' && (
             <Link
               href="/dashboard/listings/new"
-              className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 sm:w-auto sm:shrink-0"
             >
               <Plus className="w-4 h-4" />
               New listing
