@@ -19,7 +19,33 @@ dotenv.config()
 const app = express()
 const PORT = process.env.PORT || 5000
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3001' }))
+const DEFAULT_CLIENT_ORIGINS = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'https://spacia.life',
+  'https://www.spacia.life',
+  'https://spacia-phi.vercel.app',
+]
+
+const allowedOrigins = [
+  ...DEFAULT_CLIENT_ORIGINS,
+  ...(process.env.CLIENT_URL || '').split(',').map((origin) => origin.trim()).filter(Boolean),
+]
+
+app.use(cors({
+  origin(origin, callback) {
+    let hostname = ''
+    try {
+      hostname = origin ? new URL(origin).hostname : ''
+    } catch {}
+
+    if (!origin || allowedOrigins.includes(origin) || /\.vercel\.app$/.test(hostname)) {
+      callback(null, true)
+      return
+    }
+    callback(new Error('Not allowed by CORS'))
+  },
+}))
 app.use(express.json())
 
 app.use('/api/auth', authRoutes)

@@ -59,16 +59,24 @@ function SelfieCapture({ onCapture }: { onCapture: (base64: string) => void }) {
 
   async function startCamera() {
     setCameraError('')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera access is not supported on this browser. Use Chrome, Safari, or Edge on a secure HTTPS connection.')
+      return
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
       streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        videoRef.current.play()
-        setStreaming(true)
+      setStreaming(true)
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : ''
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setCameraError('Camera permission was blocked. Allow camera access in your browser settings and try again.')
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setCameraError('No camera was found on this device.')
+      } else {
+        setCameraError('Could not access camera. Use HTTPS, close other apps using the camera, then try again.')
       }
-    } catch {
-      setCameraError('Could not access camera. Please allow camera access and try again.')
     }
   }
 
@@ -95,6 +103,17 @@ function SelfieCapture({ onCapture }: { onCapture: (base64: string) => void }) {
     onCapture('')
     startCamera()
   }
+
+  useEffect(() => {
+    if (!streaming || !videoRef.current || !streamRef.current) return
+
+    const video = videoRef.current
+    video.srcObject = streamRef.current
+    video.play().catch(() => {
+      setCameraError('Camera opened, but video playback was blocked. Tap Access camera again.')
+      stopCamera()
+    })
+  }, [streaming])
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()) }, [])
 
@@ -140,7 +159,7 @@ function SelfieCapture({ onCapture }: { onCapture: (base64: string) => void }) {
             className="w-full flex flex-col items-center justify-center border-2 border-dashed border-zinc-700 rounded-xl p-8 hover:border-indigo-500 transition-colors"
           >
             <Camera className="w-8 h-8 text-zinc-600 mb-2" />
-            <p className="text-sm text-zinc-400">Click to open camera</p>
+            <p className="text-sm text-zinc-400">Access camera</p>
             <p className="text-xs text-zinc-600 mt-1">Make sure your face is well lit</p>
           </button>
         </div>
