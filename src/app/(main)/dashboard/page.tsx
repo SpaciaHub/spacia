@@ -75,6 +75,7 @@ function PayNowButton({ listingId }: { listingId: string }) {
 
 function DashboardContent() {
   const { user } = useAuth()
+  const firstName = user?.full_name?.trim().split(' ')[0] || 'there'
   const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0, viewings: 0 })
   const [myListings, setMyListings] = useState<ListingItem[]>([])
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified')
@@ -111,8 +112,8 @@ function DashboardContent() {
       <div className="max-w-6xl mx-auto px-6 py-8">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-white">Dashboard</h1>
-            <p className="text-zinc-400 text-sm mt-1">Welcome back, {user?.full_name?.split(' ')[0]}</p>
+            <h1 className="text-2xl font-bold text-white">Welcome back, {firstName}</h1>
+            <p className="text-zinc-400 text-sm mt-1">Here&apos;s what&apos;s happening on your Spacia account.</p>
           </div>
           {user?.role !== 'student' && (
             <Link
