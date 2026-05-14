@@ -1,11 +1,11 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api-production-b586.up.railway.app/api'
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api-production-b586.up.railway.app/api'
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
 
   let res: Response
   try {
-    res = await fetch(`${BASE_URL}${path}`, {
+    res = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -78,7 +78,7 @@ export const api = {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
       const form = new FormData()
       files.forEach((f) => form.append('photos', f))
-      const res = await fetch(`${BASE_URL}/upload/photos`, {
+      const res = await fetch(`${API_BASE_URL}/upload/photos`, {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,

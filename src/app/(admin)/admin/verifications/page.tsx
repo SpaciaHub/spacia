@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Shield, Clock, CheckCircle, XCircle, ChevronLeft, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
+import { API_BASE_URL } from '@/lib/api'
 
 interface Applicant {
   _id: string
@@ -172,8 +173,7 @@ function QueueContent() {
 // inline request helper (admin routes need auth)
 async function request(path: string, options: RequestInit = {}) {
   const token = localStorage.getItem('token')
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
-  const res = await fetch(`${base}${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers },
   })

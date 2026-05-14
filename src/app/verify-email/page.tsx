@@ -4,8 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { CheckCircle, XCircle } from 'lucide-react'
-
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+import { API_BASE_URL } from '@/lib/api'
 
 function VerifyEmailContent() {
   const params = useSearchParams()
@@ -14,7 +13,7 @@ function VerifyEmailContent() {
 
   useEffect(() => {
     if (!token) { setStatus('error'); return }
-    fetch(`${BASE_URL}/auth/verify-email?token=${token}`)
+    fetch(`${API_BASE_URL}/auth/verify-email?token=${token}`)
       .then((r) => r.json())
       .then((data) => setStatus(data.message === 'Email verified' ? 'success' : 'error'))
       .catch(() => setStatus('error'))

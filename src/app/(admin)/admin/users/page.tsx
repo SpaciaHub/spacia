@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, Users, Shield, ShieldOff, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
+import { API_BASE_URL } from '@/lib/api'
 
 interface User {
   _id: string
@@ -18,7 +19,7 @@ interface User {
 
 async function adminRequest(path: string, options: RequestInit = {}) {
   const token = localStorage.getItem('token')
-  const res = await fetch(`http://localhost:5000/api${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers },
   })

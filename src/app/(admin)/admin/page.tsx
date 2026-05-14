@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Users, Home, Flag, Clock, Shield, ArrowRight } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
+import { API_BASE_URL } from '@/lib/api'
 
 interface Stats {
   users: number
@@ -18,8 +19,7 @@ function AdminContent() {
 
   useEffect(() => {
     const token = localStorage.getItem('token')
-    const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
-    fetch(`${base}/admin/stats`, {
+    fetch(`${API_BASE_URL}/admin/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())
