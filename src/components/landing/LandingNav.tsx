@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { Menu, X } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import ThemeToggle from '@/components/theme/ThemeToggle'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
@@ -12,46 +13,50 @@ export default function LandingNav() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <nav className="w-full lg:h-[66px] h-[64px] fixed left-0 top-0 z-50 bg-zinc-950/90 font-main text-zinc-300 text-base border-b border-zinc-800 backdrop-blur">
-      <div className="flex justify-between items-center h-full px-8 lg:px-[60px]">
+    <nav className="fixed left-0 top-0 z-50 h-16 w-full border-b border-white/10 bg-zinc-950/85 font-main text-sm text-zinc-300 shadow-[0_1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" aria-label="Spacia home" className="shrink-0">
+          <SpaciaLogo size="md" animate />
+        </Link>
 
-        {/* Left links — desktop */}
-        <ul className="hidden lg:flex items-center gap-12">
+        <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 lg:flex">
           <li>
-            <Link href="/listings" className="hover:text-indigo-300 transition-colors cursor-pointer">Find rooms</Link>
+            <Link href="/listings" className="rounded-full px-4 py-2 text-zinc-200 transition-colors hover:bg-white/10 hover:text-white">
+              Find rooms
+            </Link>
           </li>
           <li>
-            <Link href="/signup?role=landlord" className="hover:text-indigo-300 transition-colors cursor-pointer">List property</Link>
+            <Link href="/schools" className="rounded-full px-4 py-2 transition-colors hover:bg-white/10 hover:text-white">
+              School guides
+            </Link>
+          </li>
+          <li>
+            <Link href="/signup?role=landlord" className="rounded-full px-4 py-2 transition-colors hover:bg-white/10 hover:text-white">
+              List property
+            </Link>
           </li>
         </ul>
 
-        {/* Logo — center */}
-        <SpaciaLogo size="md" animate />
-
-        {/* Right links — desktop */}
-        <ul className="hidden lg:flex items-center gap-4">
+        <ul className="hidden items-center gap-3 lg:flex">
           <li>
             <ThemeToggle compact />
           </li>
           {!loading && (
             user ? (
-              <>
-                <li>
-                  <Link href="/dashboard" className="hover:text-indigo-300 transition-colors">Dashboard</Link>
-                </li>
-                <li>
-                  <Link href="/listings" className="bg-indigo-600 hover:bg-indigo-500 transition-colors text-white px-6 py-2.5 rounded-xl font-semibold">
-                    Find rooms
-                  </Link>
-                </li>
-              </>
+              <li>
+                <Link href="/dashboard" className="rounded-xl border border-white/10 px-4 py-2 text-zinc-200 transition-colors hover:bg-white/10 hover:text-white">
+                  Dashboard
+                </Link>
+              </li>
             ) : (
               <>
                 <li>
-                  <Link href="/login" className="hover:text-indigo-300 transition-colors">Log in</Link>
+                  <Link href="/login" className="px-3 py-2 transition-colors hover:text-white">
+                    Log in
+                  </Link>
                 </li>
                 <li>
-                  <Link href="/signup" className="bg-indigo-600 hover:bg-indigo-500 transition-colors text-white px-6 py-2.5 rounded-xl font-semibold">
+                  <Link href="/signup" className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white transition-colors hover:bg-indigo-500">
                     Get started
                   </Link>
                 </li>
@@ -60,42 +65,49 @@ export default function LandingNav() {
           )}
         </ul>
 
-        {/* Hamburger — mobile */}
         <div className="flex items-center gap-2 lg:hidden">
           <ThemeToggle compact />
-          <button onClick={() => setMenuOpen(!menuOpen)}>
-            {menuOpen ? (
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
-                <path fillRule="evenodd" d="M3 6.75A.75.75 0 013.75 6h16.5a.75.75 0 010 1.5H3.75A.75.75 0 013 6.75zM3 12a.75.75 0 01.75-.75h16.5a.75.75 0 010 1.5H3.75A.75.75 0 013 12zm0 5.25a.75.75 0 01.75-.75h16.5a.75.75 0 010 1.5H3.75a.75.75 0 01-.75-.75z" clipRule="evenodd" />
-              </svg>
-            )}
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-200"
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile menu */}
       {menuOpen && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="lg:hidden bg-zinc-950 border-t border-zinc-800 px-8 py-6 flex flex-col gap-5 text-zinc-300"
+          className="border-t border-white/10 bg-zinc-950/98 px-4 py-4 text-zinc-300 shadow-2xl backdrop-blur-xl lg:hidden"
         >
-          <Link href="/listings" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Find rooms</Link>
-          <Link href="/signup?role=landlord" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">List property</Link>
-          {user ? (
-            <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Dashboard</Link>
-          ) : (
-            <>
-              <Link href="/login" onClick={() => setMenuOpen(false)} className="hover:text-indigo-300">Log in</Link>
-              <Link href="/signup" onClick={() => setMenuOpen(false)} className="bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-semibold text-center">
-                Get started
+          <div className="flex flex-col gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-2">
+            <Link href="/listings" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+              Find rooms
+            </Link>
+            <Link href="/schools" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+              School guides
+            </Link>
+            <Link href="/signup?role=landlord" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+              List property
+            </Link>
+            {user ? (
+              <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+                Dashboard
               </Link>
-            </>
-          )}
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+                  Log in
+                </Link>
+                <Link href="/signup" onClick={() => setMenuOpen(false)} className="mt-2 rounded-xl bg-indigo-600 px-5 py-3 text-center font-semibold text-white">
+                  Get started
+                </Link>
+              </>
+            )}
+          </div>
         </motion.div>
       )}
     </nav>
