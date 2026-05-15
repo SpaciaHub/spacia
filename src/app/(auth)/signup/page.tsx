@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -10,7 +10,7 @@ import { UserRole } from '@/types'
 
 export default function SignupPage() {
   const router = useRouter()
-  const { setAuth } = useAuth()
+  const { user, loading: authLoading, setAuth } = useAuth()
   const [role, setRole] = useState<UserRole>('student')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -19,6 +19,25 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('role') === 'landlord') {
+      setRole('landlord')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (authLoading || !user) return
+
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('role') === 'landlord') {
+      router.replace(user.role === 'student' ? '/dashboard' : '/dashboard/listings/new')
+      return
+    }
+
+    router.replace(user.role === 'admin' ? '/admin' : '/dashboard')
+  }, [authLoading, router, user])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

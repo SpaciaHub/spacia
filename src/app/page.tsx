@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -24,6 +25,7 @@ import LandingNav from '@/components/landing/LandingNav'
 import HeroWebGL from '@/components/landing/HeroWebGL'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
 import PurpleDust from '@/components/effects/PurpleDust'
+import { useAuth } from '@/context/AuthContext'
 
 const featuredListings = [
   {
@@ -111,6 +113,22 @@ const stagger = {
       delayChildren: 0.08,
     },
   },
+}
+
+function useListPropertyAction() {
+  const router = useRouter()
+  const { user } = useAuth()
+  const href = user ? '/dashboard/listings/new' : '/signup?role=landlord'
+
+  function handleClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'))
+    if (!user && !hasToken) return
+
+    e.preventDefault()
+    router.push('/dashboard/listings/new')
+  }
+
+  return { href, handleClick }
 }
 
 function TypewriterHeadline() {
@@ -297,6 +315,8 @@ function ListingPreview() {
 }
 
 function Hero() {
+  const listProperty = useListPropertyAction()
+
   return (
     <section className="relative overflow-hidden px-6 pb-20 pt-32 lg:px-[60px] lg:pb-24 lg:pt-40">
       <div
@@ -359,7 +379,8 @@ function Hero() {
               <ChevronRight className="h-4 w-4" />
             </Link>
             <Link
-              href="/signup?role=landlord"
+              href={listProperty.href}
+              onClick={listProperty.handleClick}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-900"
             >
               List student housing
@@ -487,6 +508,8 @@ function HowItWorks() {
 }
 
 function LandlordCTA() {
+  const listProperty = useListPropertyAction()
+
   return (
     <section className="bg-zinc-950 px-6 py-16 lg:px-[60px] lg:py-24">
       <motion.div
@@ -508,7 +531,8 @@ function LandlordCTA() {
         </div>
         <div className="flex flex-col justify-end gap-3 sm:flex-row lg:flex-col">
           <Link
-            href="/signup?role=landlord"
+            href={listProperty.href}
+            onClick={listProperty.handleClick}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
           >
             Create lister account
