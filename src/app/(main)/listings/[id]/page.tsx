@@ -51,6 +51,8 @@ interface Listing {
   tour_url?: string
   landlord_id: Landlord
   updatedAt?: string
+  availability_confirmed_at?: string
+  proof_verified?: boolean
 }
 
 interface Review {
@@ -106,17 +108,19 @@ const SUB_RATINGS = [
   { key: 'safety_rating', label: 'Safety' },
 ] as const
 
-function formatUpdatedAt(value?: string) {
-  if (!value) return 'Recently updated'
+function formatConfirmedAt(value?: string) {
+  if (!value) return 'Availability not confirmed'
   const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
-  if (days <= 0) return 'Updated today'
-  if (days === 1) return 'Updated yesterday'
-  return `Updated ${days} days ago`
+  if (days <= 0) return 'Confirmed available today'
+  if (days === 1) return 'Confirmed available yesterday'
+  return `Confirmed available ${days} days ago`
 }
 
 function inspectionScore(listing: Listing, verified: boolean) {
   const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
-  const updatedDays = listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 0
+  const updatedDays = listing.availability_confirmed_at
+    ? Math.floor((Date.now() - new Date(listing.availability_confirmed_at).getTime()) / 86400000)
+    : listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 99
 
   return Math.min(100,
     (verified ? 20 : 0) +
@@ -126,6 +130,7 @@ function inspectionScore(listing: Listing, verified: boolean) {
     (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
     (listing.nearest_gate ? 10 : 0) +
     Math.min(15, proofCount * 3) +
+    (listing.proof_verified ? 10 : 0) +
     (updatedDays <= 14 ? 10 : 0)
   )
 }
@@ -436,12 +441,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}
                     </span>
                   )}
+                  {(listing.agency_fee ?? 0) === 0 && (
+                    <span className="bg-emerald-500/10 text-emerald-300 text-xs font-medium px-2 py-0.5 rounded-full border border-emerald-500/30">
+                      No agency fee
+                    </span>
+                  )}
+                  {listing.proof_verified && (
+                    <span className="bg-blue-500/10 text-blue-300 text-xs font-medium px-2 py-0.5 rounded-full border border-blue-500/30">
+                      Proof verified
+                    </span>
+                  )}
                 </div>
                 <h1 className="text-2xl font-bold text-white mb-1">{listing.title}</h1>
                 <div className="flex items-center gap-4 text-sm text-zinc-400 flex-wrap">
                   <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{listing.address}</span>
                   <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{listing.distance_minutes} min walk to {listing.nearest_university}</span>
-                  <span>{formatUpdatedAt(listing.updatedAt)}</span>
+                  <span>{formatConfirmedAt(listing.availability_confirmed_at)}</span>
                 </div>
                 {avgRating !== null && (
                   <div className="flex items-center gap-2 mt-2">
@@ -790,6 +805,12 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                     >
                       <option value="">Select a reason</option>
                       <option value="scam">Scam / fraud</option>
+                      <option value="hidden_fee">Hidden agency/agreement fee</option>
+                      <option value="wrong_location">Wrong location</option>
+                      <option value="already_rented">Already rented</option>
+                      <option value="unsafe_agent">Unsafe or suspicious agent</option>
+                      <option value="price_changed">Price changed after contact</option>
+                      <option value="photos_dont_match">Photos do not match the room</option>
                       <option value="fake_listing">Fake or duplicate listing</option>
                       <option value="misleading">Misleading information</option>
                       <option value="harassment">Harassment</option>

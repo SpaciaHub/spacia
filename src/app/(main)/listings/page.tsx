@@ -34,6 +34,7 @@ function ListingsContent() {
   const { user } = useAuth()
   const searchParams = useSearchParams()
   const initialSearch = searchParams.get('search') ?? ''
+  const initialUniversity = searchParams.get('university') ?? ''
 
   const [savedIds, setSavedIds] = useState<string[]>([])
   const [listings, setListings] = useState<ListingData[]>([])
@@ -44,11 +45,11 @@ function ListingsContent() {
   const [sort, setSort] = useState('verified')
   const [search, setSearch] = useState(initialSearch)
   const [showFilters, setShowFilters] = useState(false)
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
+  const [filters, setFilters] = useState<Filters>({ ...DEFAULT_FILTERS, university: initialUniversity })
 
   // Debounced values — what actually triggers the fetch
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch)
-  const [debouncedFilters, setDebouncedFilters] = useState<Filters>(DEFAULT_FILTERS)
+  const [debouncedFilters, setDebouncedFilters] = useState<Filters>({ ...DEFAULT_FILTERS, university: initialUniversity })
 
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
   const filterDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)

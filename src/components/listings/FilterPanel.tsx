@@ -217,7 +217,7 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
             onChange={(e) => onChange({ ...filters, direct_owner_only: e.target.checked })}
             className="rounded border-zinc-600 bg-zinc-800 text-indigo-600 focus:ring-indigo-500"
           />
-          Direct owner / landlord only
+          No-agent / direct landlord only
         </label>
       </div>
     </div>

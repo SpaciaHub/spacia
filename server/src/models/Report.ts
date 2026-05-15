@@ -4,7 +4,7 @@ export interface IReport extends Document {
   reporter_id: mongoose.Types.ObjectId
   reported_user_id?: mongoose.Types.ObjectId
   reported_listing_id?: mongoose.Types.ObjectId
-  reason: 'scam' | 'misleading' | 'harassment' | 'fake_listing' | 'other'
+  reason: 'scam' | 'misleading' | 'harassment' | 'fake_listing' | 'hidden_fee' | 'wrong_location' | 'already_rented' | 'unsafe_agent' | 'price_changed' | 'photos_dont_match' | 'other'
   evidence_url?: string
   notes?: string
   status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
@@ -17,7 +17,7 @@ const ReportSchema = new Schema<IReport>({
   reported_listing_id: { type: Schema.Types.ObjectId, ref: 'Listing' },
   reason: {
     type: String,
-    enum: ['scam', 'misleading', 'harassment', 'fake_listing', 'other'],
+    enum: ['scam', 'misleading', 'harassment', 'fake_listing', 'hidden_fee', 'wrong_location', 'already_rented', 'unsafe_agent', 'price_changed', 'photos_dont_match', 'other'],
     required: true,
   },
   evidence_url: String,

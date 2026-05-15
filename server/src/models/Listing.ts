@@ -43,6 +43,8 @@ export interface IListing extends Document {
   status: 'active' | 'pending' | 'rented' | 'expired' | 'flagged'
   views: number
   inquiries: number
+  availability_confirmed_at?: Date
+  proof_verified: boolean
 }
 
 const ListingSchema = new Schema<IListing>({
@@ -100,6 +102,8 @@ const ListingSchema = new Schema<IListing>({
   },
   views: { type: Number, default: 0 },
   inquiries: { type: Number, default: 0 },
+  availability_confirmed_at: { type: Date, default: Date.now },
+  proof_verified: { type: Boolean, default: false },
 }, { timestamps: true })
 
 ListingSchema.index({ nearest_university: 1, status: 1 })
@@ -107,6 +111,7 @@ ListingSchema.index({ price_per_year: 1 })
 ListingSchema.index({ total_move_in_cost: 1 })
 ListingSchema.index({ distance_minutes: 1 })
 ListingSchema.index({ lister_type: 1 })
+ListingSchema.index({ availability_confirmed_at: -1 })
 
 ListingSchema.pre('save', function (next) {
   this.total_move_in_cost =

@@ -39,6 +39,7 @@ export const api = {
     getMine: () => request('/listings/mine'),
     create: (body: object) => request('/listings', { method: 'POST', body: JSON.stringify(body) }),
     update: (id: string, body: object) => request(`/listings/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+    confirmAvailability: (id: string) => request(`/listings/${id}/confirm-availability`, { method: 'PATCH' }),
     delete: (id: string) => request(`/listings/${id}`, { method: 'DELETE' }),
   },
   saved: {

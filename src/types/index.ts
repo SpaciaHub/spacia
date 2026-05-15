@@ -116,7 +116,7 @@ export interface Report {
   reporter_id: string
   reported_user_id?: string
   reported_listing_id?: string
-  reason: 'scam' | 'misleading' | 'harassment' | 'fake_listing' | 'other'
+  reason: 'scam' | 'misleading' | 'harassment' | 'fake_listing' | 'hidden_fee' | 'wrong_location' | 'already_rented' | 'unsafe_agent' | 'price_changed' | 'photos_dont_match' | 'other'
   evidence_url?: string
   status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
   created_at: string

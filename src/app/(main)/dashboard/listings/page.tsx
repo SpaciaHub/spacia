@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Plus, ChevronLeft, Eye, Pencil } from 'lucide-react'
+import { Plus, ChevronLeft, Eye, Pencil, CheckCircle2 } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
 
@@ -15,6 +15,7 @@ interface ListingItem {
   views: number
   inquiries: number
   createdAt: string
+  availability_confirmed_at?: string
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -34,8 +35,10 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 function MyListingsContent() {
+  const [now] = useState(() => Date.now())
   const [listings, setListings] = useState<ListingItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
   useEffect(() => {
     api.listings.getMine()
@@ -43,6 +46,23 @@ function MyListingsContent() {
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
+
+  async function confirmAvailability(id: string) {
+    setConfirmingId(id)
+    try {
+      const updated = await api.listings.confirmAvailability(id) as ListingItem
+      setListings((prev) => prev.map((listing) => listing._id === id ? updated : listing))
+    } catch {}
+    finally { setConfirmingId(null) }
+  }
+
+  function formatConfirmedAt(value?: string) {
+    if (!value) return 'Not confirmed'
+    const days = Math.floor((now - new Date(value).getTime()) / 86400000)
+    if (days <= 0) return 'Confirmed today'
+    if (days === 1) return 'Confirmed yesterday'
+    return `Confirmed ${days} days ago`
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -52,14 +72,14 @@ function MyListingsContent() {
           Dashboard
         </Link>
 
-        <div className="flex items-center justify-between mb-8">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">My listings</h1>
             <p className="text-zinc-400 text-sm mt-1">{listings.length} total</p>
           </div>
           <Link
             href="/dashboard/listings/new"
-            className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 sm:w-auto"
           >
             <Plus className="w-4 h-4" />
             New listing
@@ -99,15 +119,23 @@ function MyListingsContent() {
                     </div>
                     <p className="text-xs text-zinc-500">
                       {TYPE_LABELS[listing.property_type]} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr ·{' '}
-                      {new Date(listing.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {formatConfirmedAt(listing.availability_confirmed_at)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-4 shrink-0 text-xs text-zinc-500">
+                  <div className="flex flex-wrap items-center justify-end gap-3 shrink-0 text-xs text-zinc-500">
                     <span className="flex items-center gap-1">
                       <Eye className="w-3.5 h-3.5" />
                       {listing.views}
                     </span>
                     <span>{listing.inquiries} inquiries</span>
+                    <button
+                      onClick={() => confirmAvailability(listing._id)}
+                      disabled={confirmingId === listing._id}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2 py-1 text-emerald-300 transition-colors hover:bg-emerald-500/10 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {confirmingId === listing._id ? 'Confirming...' : 'Confirm available'}
+                    </button>
                     <Link
                       href={`/listings/${listing._id}`}
                       className="text-zinc-400 hover:text-white transition-colors text-xs"

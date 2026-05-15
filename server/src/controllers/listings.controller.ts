@@ -104,7 +104,11 @@ export async function getListing(req: Request, res: Response) {
 
 export async function createListing(req: AuthRequest, res: Response) {
   try {
-    const listing = await Listing.create(withComputedMoveInCost({ ...req.body, landlord_id: req.user!.id }))
+    const listing = await Listing.create(withComputedMoveInCost({
+      ...req.body,
+      landlord_id: req.user!.id,
+      availability_confirmed_at: new Date(),
+    }))
     res.status(201).json(listing)
   } catch {
     res.status(500).json({ message: 'Server error' })
@@ -138,6 +142,20 @@ export async function getMyListings(req: AuthRequest, res: Response) {
   try {
     const listings = await Listing.find({ landlord_id: req.user!.id }).sort({ createdAt: -1 })
     res.json(listings)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function confirmAvailability(req: AuthRequest, res: Response) {
+  try {
+    const listing = await Listing.findOneAndUpdate(
+      { _id: req.params.id, landlord_id: req.user!.id },
+      { availability_confirmed_at: new Date(), status: 'active' },
+      { new: true }
+    )
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    res.json(listing)
   } catch {
     res.status(500).json({ message: 'Server error' })
   }

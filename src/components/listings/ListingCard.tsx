@@ -31,6 +31,8 @@ export interface ListingData {
   photos: string[]
   landlord_id?: { verification_status?: string }
   updatedAt?: string
+  availability_confirmed_at?: string
+  proof_verified?: boolean
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -63,9 +65,19 @@ function formatUpdatedAt(value?: string) {
   return `Updated ${days} days ago`
 }
 
+function formatConfirmedAt(value?: string) {
+  if (!value) return 'Availability not confirmed'
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+  if (days <= 0) return 'Confirmed today'
+  if (days === 1) return 'Confirmed yesterday'
+  return `Confirmed ${days} days ago`
+}
+
 function inspectionScore(listing: ListingData, verified: boolean) {
   const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
-  const updatedDays = listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 0
+  const updatedDays = listing.availability_confirmed_at
+    ? Math.floor((Date.now() - new Date(listing.availability_confirmed_at).getTime()) / 86400000)
+    : listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 99
 
   return Math.min(100,
     (verified ? 20 : 0) +
@@ -75,6 +87,7 @@ function inspectionScore(listing: ListingData, verified: boolean) {
     (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
     (listing.nearest_gate ? 10 : 0) +
     Math.min(15, proofCount * 3) +
+    (listing.proof_verified ? 10 : 0) +
     (updatedDays <= 14 ? 10 : 0)
   )
 }
@@ -122,6 +135,11 @@ export default function ListingCard({
           <div className="absolute bottom-2 left-2 bg-zinc-900/90 backdrop-blur-sm border border-zinc-700 rounded-full px-2.5 py-1 text-xs font-medium text-white flex items-center gap-1.5">
             <Camera className="w-3 h-3 text-indigo-400" />
             3D Tour
+          </div>
+        )}
+        {(listing.agency_fee ?? 0) === 0 && (
+          <div className="absolute bottom-2 right-2 rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-sm">
+            No agency fee
           </div>
         )}
         <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-sm">
@@ -181,7 +199,7 @@ export default function ListingCard({
             {listing.transport_cost ? ` · ₦${formatPrice(listing.transport_cost)} transport` : ''}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-zinc-600">{formatUpdatedAt(listing.updatedAt)}</p>
+        <p className="mt-2 text-[11px] text-zinc-600">{formatConfirmedAt(listing.availability_confirmed_at)} · {formatUpdatedAt(listing.updatedAt)}</p>
       </div>
     </Link>
   )
