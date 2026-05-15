@@ -44,7 +44,6 @@ function MessagesContent() {
     api.messages.getAll().then((data) => {
       const list = data as Conversation[]
       setConversations(list)
-      if (list.length > 0) setActive(list[0])
     }).catch(() => {}).finally(() => setLoading(false))
   }, [])
 
