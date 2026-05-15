@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
@@ -9,9 +10,19 @@ import ThemeToggle from '@/components/theme/ThemeToggle'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 export default function LandingNav() {
+  const router = useRouter()
   const { user, loading } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const listPropertyHref = user ? '/dashboard/listings/new' : '/signup?role=landlord'
+
+  function handleListPropertyClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'))
+    if (!user && !hasToken) return
+
+    e.preventDefault()
+    setMenuOpen(false)
+    router.push('/dashboard/listings/new')
+  }
 
   return (
     <nav className="fixed left-0 top-0 z-50 h-16 w-full border-b border-white/10 bg-zinc-950/85 font-main text-sm text-zinc-300 shadow-[0_1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
@@ -32,7 +43,7 @@ export default function LandingNav() {
             </Link>
           </li>
           <li>
-            <Link href={listPropertyHref} className="rounded-full px-4 py-2 transition-colors hover:bg-white/10 hover:text-white">
+            <Link href={listPropertyHref} onClick={handleListPropertyClick} className="rounded-full px-4 py-2 transition-colors hover:bg-white/10 hover:text-white">
               List property
             </Link>
           </li>
@@ -91,7 +102,7 @@ export default function LandingNav() {
             <Link href="/schools" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
               School guides
             </Link>
-            <Link href={listPropertyHref} onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+            <Link href={listPropertyHref} onClick={handleListPropertyClick} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
               List property
             </Link>
             {user ? (
