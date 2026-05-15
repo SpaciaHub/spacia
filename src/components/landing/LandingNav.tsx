@@ -11,6 +11,7 @@ import SpaciaLogo from '@/components/brand/SpaciaLogo'
 export default function LandingNav() {
   const { user, loading } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const listPropertyHref = user ? '/dashboard/listings/new' : '/signup?role=landlord'
 
   return (
     <nav className="fixed left-0 top-0 z-50 h-16 w-full border-b border-white/10 bg-zinc-950/85 font-main text-sm text-zinc-300 shadow-[0_1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
@@ -31,7 +32,7 @@ export default function LandingNav() {
             </Link>
           </li>
           <li>
-            <Link href="/signup?role=landlord" className="rounded-full px-4 py-2 transition-colors hover:bg-white/10 hover:text-white">
+            <Link href={listPropertyHref} className="rounded-full px-4 py-2 transition-colors hover:bg-white/10 hover:text-white">
               List property
             </Link>
           </li>
@@ -90,7 +91,7 @@ export default function LandingNav() {
             <Link href="/schools" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
               School guides
             </Link>
-            <Link href="/signup?role=landlord" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
+            <Link href={listPropertyHref} onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
               List property
             </Link>
             {user ? (
