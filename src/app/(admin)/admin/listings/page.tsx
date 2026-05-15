@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, Home, ExternalLink, Search } from 'lucide-react'
+import { BadgeCheck, ChevronLeft, Home, ExternalLink, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { API_BASE_URL } from '@/lib/api'
 
@@ -18,6 +18,7 @@ interface AdminListing {
   inquiries: number
   landlord_id?: { full_name: string; email: string; verification_status: string }
   createdAt: string
+  proof_verified?: boolean
 }
 
 async function adminRequest(path: string, options: RequestInit = {}) {
@@ -77,6 +78,17 @@ function AdminListingsContent() {
         body: JSON.stringify({ status }),
       })
       setListings((prev) => prev.map((l) => l._id === id ? { ...l, status } : l))
+    } catch {} finally { setUpdatingId(null) }
+  }
+
+  async function setProofVerified(id: string, proof_verified: boolean) {
+    setUpdatingId(id)
+    try {
+      const updated = await adminRequest(`/admin/listings/${id}/proof`, {
+        method: 'PATCH',
+        body: JSON.stringify({ proof_verified }),
+      }) as AdminListing
+      setListings((prev) => prev.map((l) => l._id === id ? { ...l, proof_verified: updated.proof_verified } : l))
     } catch {} finally { setUpdatingId(null) }
   }
 
@@ -148,6 +160,12 @@ function AdminListingsContent() {
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${STATUS_STYLES[listing.status] ?? 'bg-zinc-700 text-zinc-400'}`}>
                         {listing.status}
                       </span>
+                      {listing.proof_verified && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-300">
+                          <BadgeCheck className="h-3 w-3" />
+                          proof verified
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-zinc-500">
                       {TYPE_LABELS[listing.property_type]} · {listing.nearest_university} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr
@@ -172,6 +190,17 @@ function AdminListingsContent() {
                       <option value="rented">Rented</option>
                       <option value="expired">Expired</option>
                     </select>
+                    <button
+                      onClick={() => setProofVerified(listing._id, !listing.proof_verified)}
+                      disabled={updatingId === listing._id}
+                      className={`rounded-lg border px-2 py-1 text-xs transition-colors disabled:opacity-50 ${
+                        listing.proof_verified
+                          ? 'border-blue-500/40 text-blue-300 hover:bg-blue-500/10'
+                          : 'border-zinc-700 text-zinc-400 hover:bg-zinc-800'
+                      }`}
+                    >
+                      {listing.proof_verified ? 'Unverify proof' : 'Verify proof'}
+                    </button>
                     <Link
                       href={`/listings/${listing._id}`}
                       target="_blank"

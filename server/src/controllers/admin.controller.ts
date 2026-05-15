@@ -121,6 +121,21 @@ export async function adminUpdateListing(req: AuthRequest, res: Response) {
   }
 }
 
+export async function updateListingProof(req: AuthRequest, res: Response) {
+  try {
+    const { proof_verified } = req.body
+    const listing = await Listing.findByIdAndUpdate(
+      req.params.id,
+      { proof_verified: Boolean(proof_verified) },
+      { new: true }
+    ).populate('landlord_id', 'full_name email verification_status')
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    res.json(listing)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
 export async function toggleUserStatus(req: AuthRequest, res: Response) {
   try {
     const user = await User.findById(req.params.id)

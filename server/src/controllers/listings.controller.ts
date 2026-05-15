@@ -3,6 +3,26 @@ import Listing from '../models/Listing'
 import User from '../models/User'
 import { AuthRequest } from '../middleware/auth'
 
+const AVAILABILITY_STALE_DAYS = 14
+const AVAILABILITY_STALE_MS = AVAILABILITY_STALE_DAYS * 24 * 60 * 60 * 1000
+
+function availabilityCutoff() {
+  return new Date(Date.now() - AVAILABILITY_STALE_MS)
+}
+
+async function expireStaleListings() {
+  await Listing.updateMany(
+    {
+      status: 'active',
+      $or: [
+        { availability_confirmed_at: { $lt: availabilityCutoff() } },
+        { availability_confirmed_at: { $exists: false } },
+      ],
+    },
+    { status: 'expired' }
+  )
+}
+
 function withComputedMoveInCost(body: any) {
   const price = Number(body.price_per_year || 0)
   const agency = Number(body.agency_fee || 0)
@@ -26,6 +46,8 @@ function withComputedMoveInCost(body: any) {
 
 export async function getListings(req: Request, res: Response) {
   try {
+    await expireStaleListings()
+
     const {
       search, university, min_price, max_price, property_type,
       max_total_cost, max_distance, gender_policy, amenities, verified_only, direct_owner_only,
@@ -90,6 +112,8 @@ export async function getListings(req: Request, res: Response) {
 
 export async function getListing(req: Request, res: Response) {
   try {
+    await expireStaleListings()
+
     const listing = await Listing.findById(req.params.id)
       .populate('landlord_id', 'full_name verification_status avatar_url phone')
 
@@ -140,6 +164,8 @@ export async function deleteListing(req: AuthRequest, res: Response) {
 
 export async function getMyListings(req: AuthRequest, res: Response) {
   try {
+    await expireStaleListings()
+
     const listings = await Listing.find({ landlord_id: req.user!.id }).sort({ createdAt: -1 })
     res.json(listings)
   } catch {

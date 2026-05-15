@@ -4,7 +4,7 @@ import { use, useEffect, useState } from 'react'
 import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import dynamic from 'next/dynamic'
@@ -63,6 +63,9 @@ interface Review {
   value_rating: number
   safety_rating: number
   comment: string
+  hidden_fees_reported?: boolean
+  room_matched_photos?: boolean
+  safe_area?: boolean
   createdAt: string
   student_id: { _id: string; full_name: string }
 }
@@ -153,6 +156,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const { id } = use(params)
   const { user } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const [listing, setListing] = useState<Listing | null>(null)
   const [loading, setLoading] = useState(true)
@@ -189,6 +193,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     responsiveness_rating: 0,
     value_rating: 0,
     safety_rating: 0,
+    room_matched_photos: true,
+    safe_area: true,
+    hidden_fees_reported: false,
     comment: '',
   })
 
@@ -200,6 +207,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       setAvgRating(result.avg)
     }).catch(() => {})
   }, [id])
+
+  useEffect(() => {
+    if (searchParams.get('review') === '1') setShowReviewForm(true)
+  }, [searchParams])
 
   async function handleContact(e: React.FormEvent) {
     e.preventDefault()
@@ -230,7 +241,17 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       setReviews((prev) => [review, ...prev])
       setAvgRating((prev) => prev === null ? rating : (prev * reviews.length + rating) / (reviews.length + 1))
       setShowReviewForm(false)
-      setNewReview({ rating: 0, accuracy_rating: 0, responsiveness_rating: 0, value_rating: 0, safety_rating: 0, comment: '' })
+      setNewReview({
+        rating: 0,
+        accuracy_rating: 0,
+        responsiveness_rating: 0,
+        value_rating: 0,
+        safety_rating: 0,
+        room_matched_photos: true,
+        safe_area: true,
+        hidden_fees_reported: false,
+        comment: '',
+      })
     } catch (err: unknown) {
       setReviewError(err instanceof Error ? err.message : 'Failed to submit review')
     } finally {
@@ -615,6 +636,35 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       </div>
                     ))}
                   </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={newReview.room_matched_photos}
+                        onChange={(e) => setNewReview((r) => ({ ...r, room_matched_photos: e.target.checked }))}
+                        className="h-4 w-4 accent-indigo-500"
+                      />
+                      Room matched photos
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={newReview.safe_area}
+                        onChange={(e) => setNewReview((r) => ({ ...r, safe_area: e.target.checked }))}
+                        className="h-4 w-4 accent-indigo-500"
+                      />
+                      Area felt safe
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={newReview.hidden_fees_reported}
+                        onChange={(e) => setNewReview((r) => ({ ...r, hidden_fees_reported: e.target.checked }))}
+                        className="h-4 w-4 accent-indigo-500"
+                      />
+                      Hidden fees requested
+                    </label>
+                  </div>
                   <div>
                     <textarea
                       rows={3}
@@ -653,6 +703,19 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       </div>
                       <StarRow value={r.rating} />
                       <p className="text-sm text-zinc-400 mt-2 leading-relaxed">{r.comment}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] ${r.room_matched_photos === false ? 'bg-amber-500/10 text-amber-300' : 'bg-green-500/10 text-green-300'}`}>
+                          {r.room_matched_photos === false ? 'Photos did not match' : 'Room matched photos'}
+                        </span>
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] ${r.safe_area === false ? 'bg-red-500/10 text-red-300' : 'bg-green-500/10 text-green-300'}`}>
+                          {r.safe_area === false ? 'Safety concern' : 'Safe area'}
+                        </span>
+                        {r.hidden_fees_reported && (
+                          <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300">
+                            Hidden fees reported
+                          </span>
+                        )}
+                      </div>
                       <div className="flex gap-4 mt-3">
                         {SUB_RATINGS.map(({ key, label }) => (
                           <div key={key} className="text-xs text-zinc-500">

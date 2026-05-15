@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import Viewing from '../models/Viewing'
 import Listing from '../models/Listing'
+import Review from '../models/Review'
 import { AuthRequest } from '../middleware/auth'
 
 export async function requestViewing(req: AuthRequest, res: Response) {
@@ -46,7 +47,21 @@ export async function getMyViewings(req: AuthRequest, res: Response) {
       .populate('student_id', 'full_name phone email')
       .sort({ requested_date: 1 })
 
-    res.json(viewings)
+    if (role !== 'student') return res.json(viewings)
+
+    const reviews = await Review.find({ student_id: id }).select('listing_id')
+    const reviewedListingIds = new Set(reviews.map((review) => review.listing_id.toString()))
+    res.json(viewings.map((viewing) => {
+      const plain = viewing.toObject()
+      const listingId = plain.listing_id?._id?.toString?.() ?? plain.listing_id?.toString?.()
+      return {
+        ...plain,
+        can_review: plain.status === 'confirmed' &&
+          new Date(plain.requested_date).getTime() <= Date.now() &&
+          listingId &&
+          !reviewedListingIds.has(listingId),
+      }
+    }))
   } catch {
     res.status(500).json({ message: 'Server error' })
   }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CalendarDays, CheckCircle, XCircle, X } from 'lucide-react'
+import { CalendarDays, CheckCircle, Star, XCircle, X } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
@@ -15,6 +15,7 @@ interface Viewing {
   listing_id: { _id: string; title: string; address: string; photos?: string[] }
   student_id: { full_name: string; phone: string; email: string }
   createdAt: string
+  can_review?: boolean
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -189,6 +190,15 @@ function ViewingCard({ viewing, isLandlord, updating, onUpdate }: {
             </button>
           )}
         </div>
+      )}
+      {!isLandlord && viewing.can_review && (
+        <Link
+          href={`/listings/${viewing.listing_id._id}?review=1`}
+          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 py-2 text-sm font-medium text-amber-300 transition-colors hover:bg-amber-500/10"
+        >
+          <Star className="h-4 w-4" />
+          Review this viewing
+        </Link>
       )}
     </div>
   )

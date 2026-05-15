@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import Review from '../models/Review'
 import Listing from '../models/Listing'
+import Viewing from '../models/Viewing'
 import { AuthRequest } from '../middleware/auth'
 
 export async function getListingReviews(req: AuthRequest, res: Response) {
@@ -30,18 +31,42 @@ export async function createReview(req: AuthRequest, res: Response) {
     const listing = await Listing.findById(listing_id)
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
 
-    const { rating, accuracy_rating, responsiveness_rating, value_rating, safety_rating, comment } = req.body
-
-    const review = await Review.create({
+    const viewing = await Viewing.findOne({
       listing_id,
-      landlord_id: listing.landlord_id,
       student_id,
+      status: 'confirmed',
+      requested_date: { $lte: new Date() },
+    })
+    if (!viewing) {
+      return res.status(403).json({ message: 'You can review after a confirmed viewing date has passed' })
+    }
+
+    const {
       rating,
       accuracy_rating,
       responsiveness_rating,
       value_rating,
       safety_rating,
       comment,
+      hidden_fees_reported = false,
+      room_matched_photos = true,
+      safe_area = true,
+    } = req.body
+
+    const review = await Review.create({
+      listing_id,
+      landlord_id: listing.landlord_id,
+      student_id,
+      viewing_id: viewing._id,
+      rating,
+      accuracy_rating,
+      responsiveness_rating,
+      value_rating,
+      safety_rating,
+      comment,
+      hidden_fees_reported,
+      room_matched_photos,
+      safe_area,
     })
 
     await review.populate('student_id', 'full_name')
