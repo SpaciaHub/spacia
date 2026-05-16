@@ -19,8 +19,8 @@ const SORT_OPTIONS = [
 
 function CardSkeleton() {
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden animate-pulse">
-      <div className="h-44 bg-zinc-800" />
+    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 animate-pulse">
+      <div className="h-48 bg-zinc-800 sm:h-44" />
       <div className="p-4 space-y-2">
         <div className="h-3 bg-zinc-800 rounded w-1/3" />
         <div className="h-4 bg-zinc-800 rounded w-2/3" />
@@ -133,21 +133,26 @@ function ListingsContent() {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="bg-zinc-900 border-b border-zinc-800 px-4 py-4 sm:px-6">
-        <div className="max-w-7xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <div className="flex-1 flex items-center gap-3 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5">
+      <div className="border-b border-zinc-800 bg-zinc-900 px-4 py-4 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-4">
+            <h1 className="text-xl font-semibold text-white sm:text-2xl">Find student rooms</h1>
+            <p className="mt-1 text-sm text-zinc-500">Browse verified spaces, real fees, and campus distance before you call anyone.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3">
             <Search className="w-4 h-4 text-zinc-500 shrink-0" />
             <input
               type="text"
-              placeholder="Search by university, area, or property type..."
+              placeholder="Search university, area, or room type"
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
-              className="flex-1 bg-transparent outline-none text-sm text-white placeholder-zinc-500"
+              className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-zinc-500 outline-none"
             />
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="flex items-center gap-2 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 transition-colors lg:hidden relative"
+            className="relative flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800 sm:w-auto lg:hidden"
           >
             <SlidersHorizontal className="w-4 h-4" />
             Filters
@@ -157,10 +162,11 @@ function ListingsContent() {
               </span>
             )}
           </button>
+          </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col gap-6 sm:px-6 lg:flex-row lg:py-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:gap-6 lg:py-6">
         <aside className={`w-full shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block lg:w-64`}>
           <FilterPanel
             filters={filters}
@@ -170,8 +176,8 @@ function ListingsContent() {
           />
         </aside>
 
-        <div className="flex-1">
-          <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-zinc-500">
               {loading ? 'Loading…' : `${total} listing${total !== 1 ? 's' : ''} found`}
               {activeFilterCount > 0 && !loading && (
@@ -183,7 +189,7 @@ function ListingsContent() {
             <select
               value={sort}
               onChange={(e) => { setSort(e.target.value); setPage(1) }}
-              className="h-10 min-w-[190px] rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm leading-10 text-zinc-300 outline-none transition-colors hover:border-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30"
+              className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm leading-10 text-zinc-300 outline-none transition-colors hover:border-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 sm:w-[210px]"
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -192,7 +198,7 @@ function ListingsContent() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
             </div>
           ) : listings.length === 0 ? (
@@ -201,14 +207,14 @@ function ListingsContent() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {listings.map((listing) => (
                   <ListingCard key={listing._id} listing={listing} initialSaved={savedIds.includes(listing._id)} />
                 ))}
               </div>
 
               {pages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-8">
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
