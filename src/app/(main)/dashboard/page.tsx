@@ -1,11 +1,35 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { motion, useInView } from 'framer-motion'
 import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight, Bookmark } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
+
+function useCountUp(target: number, active: boolean, duration = 850) {
+  const [count, setCount] = useState(0)
+  const rafRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!active) return
+    if (target === 0) { setCount(0); return }
+
+    const start = performance.now()
+    function step(now: number) {
+      const elapsed = now - start
+      const progress = Math.min(elapsed / duration, 1)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setCount(Math.round(eased * target))
+      if (progress < 1) rafRef.current = requestAnimationFrame(step)
+    }
+    rafRef.current = requestAnimationFrame(step)
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+  }, [target, duration, active])
+
+  return count
+}
 
 type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'suspended'
 
@@ -25,19 +49,39 @@ interface ListingItem {
   inquiries: number
 }
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0 },
+}
+
+const stagger = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.08, delayChildren: 0.1 } },
+}
+
 function StatCard({ label, value, icon: Icon, loading }: { label: string; value: number; icon: React.ElementType; loading: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const inView = useInView(ref, { once: true, margin: '-40px' })
+  const displayed = useCountUp(value, inView && !loading)
+
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+    <motion.div
+      ref={ref}
+      variants={fadeUp}
+      transition={{ duration: 0.4 }}
+      whileHover={{ y: -4, transition: { duration: 0.2 } }}
+      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"
+    >
       <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center mb-3">
         <Icon className="w-5 h-5 text-indigo-400" />
       </div>
       {loading ? (
-        <div className="h-8 w-12 bg-zinc-800 rounded animate-pulse mb-1" />
+        <div className="skeleton h-8 w-12 mb-1" />
       ) : (
-        <p className="text-2xl font-bold text-white">{value}</p>
+        <p className="text-2xl font-bold text-white">{displayed}</p>
       )}
       <p className="text-sm text-zinc-400 mt-0.5">{label}</p>
-    </div>
+    </motion.div>
   )
 }
 
@@ -110,21 +154,28 @@ function DashboardContent() {
   return (
     <div className="min-h-screen bg-zinc-950">
       <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+          className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        >
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-bold text-white">Welcome back, {firstName}</h1>
             <p className="text-zinc-400 text-sm mt-1">Here&apos;s what&apos;s happening on your Spacia account.</p>
           </div>
           {user?.role !== 'student' && (
-            <Link
-              href="/dashboard/listings/new"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 sm:w-auto sm:shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              New listing
-            </Link>
+            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+              <Link
+                href="/dashboard/listings/new"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 sm:w-auto sm:shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                New listing
+              </Link>
+            </motion.div>
           )}
-        </div>
+        </motion.div>
 
         {/* Verification banner — landlords/agents only */}
         {user?.role !== 'student' && !loading && verificationStatus !== 'verified' && (
@@ -167,7 +218,12 @@ function DashboardContent() {
         )}
 
         {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <motion.div
+          initial="hidden"
+          animate="show"
+          variants={stagger}
+          className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"
+        >
           <StatCard
             label={user?.role === 'student' ? 'Saved listings' : 'Your listings'}
             value={stats.listings}
@@ -176,7 +232,7 @@ function DashboardContent() {
           />
           <StatCard label="Conversations" value={stats.conversations} icon={MessageSquare} loading={loading} />
           <StatCard label="Viewings" value={stats.viewings} icon={Clock} loading={loading} />
-        </div>
+        </motion.div>
 
         {/* Verification CTA card — landlords who are unverified or rejected */}
         {user?.role !== 'student' && !loading && (verificationStatus === 'unverified' || verificationStatus === 'suspended') && (
@@ -229,7 +285,7 @@ function DashboardContent() {
             {loading ? (
               <div className="p-6 space-y-3">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-12 bg-zinc-800 rounded-xl animate-pulse" />
+                  <div key={i} className="skeleton h-12 rounded-xl" />
                 ))}
               </div>
             ) : myListings.length === 0 ? (
@@ -247,9 +303,19 @@ function DashboardContent() {
                 </Link>
               </div>
             ) : (
-              <div className="divide-y divide-zinc-800">
+              <motion.div
+                initial="hidden"
+                animate="show"
+                variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}
+                className="divide-y divide-zinc-800"
+              >
                 {myListings.map((listing) => (
-                  <div key={listing._id} className="px-6 py-4 flex items-center justify-between gap-4">
+                  <motion.div
+                    key={listing._id}
+                    variants={{ hidden: { opacity: 0, x: -16 }, show: { opacity: 1, x: 0 } }}
+                    transition={{ duration: 0.35 }}
+                    className="px-6 py-4 flex items-center justify-between gap-4"
+                  >
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-white truncate">{listing.title}</p>
                       <p className="text-xs text-zinc-500 mt-0.5">{TYPE_LABELS[listing.property_type]} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr</p>
@@ -271,9 +337,9 @@ function DashboardContent() {
                       )}
                       <Link href={`/dashboard/listings/${listing._id}/edit`} className="text-zinc-400 hover:text-white transition-colors">Edit</Link>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             )}
           </div>
         )}

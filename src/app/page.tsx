@@ -399,10 +399,17 @@ function Hero() {
                 key={item.label}
                 variants={fadeUp}
                 transition={{ duration: 0.45 }}
-                whileHover={{ y: -4 }}
+                whileHover={{ y: -4, borderColor: 'rgba(99,102,241,0.4)' }}
                 className="rounded-xl border border-zinc-800 bg-zinc-900/80 p-4"
               >
-                <p className="text-2xl font-bold text-white">{item.value}</p>
+                <motion.p
+                  className="text-2xl font-bold text-white"
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 20, delay: 0.5 }}
+                >
+                  {item.value}
+                </motion.p>
                 <p className="mt-1 text-xs leading-5 text-zinc-500">{item.label}</p>
               </motion.div>
             ))}
@@ -597,7 +604,7 @@ function Footer() {
           <Link href="/listings" className="hover:text-indigo-300">Find rooms</Link>
           <Link href="/signup" className="hover:text-indigo-300">Sign up</Link>
           <Link href="/login" className="hover:text-indigo-300">Log in</Link>
-          <Link href="/" className="hover:text-indigo-300">Privacy</Link>
+          <Link href="/privacy" className="hover:text-indigo-300">Privacy</Link>
         </div>
         <p className="text-sm text-zinc-600">2026 Spacia. All rights reserved.</p>
       </div>

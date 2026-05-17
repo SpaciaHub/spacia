@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
+import { motion } from 'framer-motion'
 import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -28,6 +29,7 @@ export interface ListingData {
   room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   has_360_tour: boolean
   tour_photos?: string[]
+  tour_url?: string
   photos: string[]
   landlord_id?: { verification_status?: string }
   updatedAt?: string
@@ -103,6 +105,7 @@ export default function ListingCard({
   const verified = listing.landlord_id?.verification_status === 'verified'
   const totalMoveInCost = listing.total_move_in_cost ?? listing.price_per_year
   const score = inspectionScore(listing, verified)
+  const hasTour = Boolean(listing.tour_photos?.length || listing.tour_url || listing.has_360_tour)
   const [saved, setSaved] = useState(initialSaved)
   const [saving, setSaving] = useState(false)
 
@@ -119,7 +122,13 @@ export default function ListingCard({
   }
 
   return (
-    <Link href={`/listings/${listing._id}`} className="group block min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-600">
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: 'easeOut' }}
+      whileHover={{ y: -5, transition: { duration: 0.2 } }}
+    >
+    <Link href={`/listings/${listing._id}`} className="group block min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-600 shadow-sm hover:shadow-lg hover:shadow-black/30">
       <div className="relative h-48 bg-gradient-to-br from-zinc-700 to-zinc-800 sm:h-44">
         {listing.photos?.[0] && (
           <Image
@@ -130,24 +139,53 @@ export default function ListingCard({
             className="object-cover"
           />
         )}
-        <div className="absolute left-2 top-2 flex max-w-[calc(100%-3rem)] items-center gap-1 rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm sm:text-xs">
+        <motion.div
+          initial={{ opacity: 0, x: -8 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className={`absolute left-2 top-2 flex max-w-[calc(100%-3rem)] items-center gap-1 rounded-full border bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm sm:text-xs ${
+            score >= 70
+              ? 'border-emerald-400/40 text-emerald-300 glow-emerald'
+              : score >= 45
+              ? 'border-amber-400/40 text-amber-300'
+              : 'border-zinc-500/40 text-zinc-400'
+          }`}
+        >
           <BadgeCheck className="h-3 w-3 shrink-0" />
           <span className="truncate">{score}% worth seeing</span>
+        </motion.div>
+        {/* Animated score bar */}
+        <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-black/30">
+          <motion.div
+            className={`h-full origin-left ${
+              score >= 70 ? 'bg-emerald-400' : score >= 45 ? 'bg-amber-400' : 'bg-zinc-400'
+            }`}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: score / 100 }}
+            transition={{ duration: 1.1, delay: 0.25, ease: [0.25, 1, 0.5, 1] }}
+          />
         </div>
-        {user && (
-          <button
+        {user?.role === 'student' && (
+          <motion.button
             onClick={toggleSave}
             disabled={saving}
             aria-label={saved ? 'Unsave listing' : 'Save listing'}
+            whileTap={{ scale: 0.85 }}
+            whileHover={{ scale: 1.1 }}
             className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/90 backdrop-blur-sm transition-colors hover:bg-zinc-800"
           >
-            <Bookmark
-              className={`h-3.5 w-3.5 transition-colors ${saved ? 'fill-indigo-400 text-indigo-400' : 'text-zinc-400'}`}
-            />
-          </button>
+            <motion.span
+              animate={{ scale: saved ? [1, 1.35, 1] : 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <Bookmark
+                className={`h-3.5 w-3.5 transition-colors ${saved ? 'fill-indigo-400 text-indigo-400' : 'text-zinc-400'}`}
+              />
+            </motion.span>
+          </motion.button>
         )}
         <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-2">
-          {listing.tour_photos && listing.tour_photos.length > 0 && (
+          {hasTour && (
             <div className="flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm sm:text-xs">
               <Camera className="h-3 w-3 text-indigo-400" />
               3D Tour
@@ -204,5 +242,6 @@ export default function ListingCard({
         </p>
       </div>
     </Link>
+    </motion.div>
   )
 }

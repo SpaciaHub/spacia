@@ -203,7 +203,7 @@ function SavedContent() {
 
 export default function SavedPage() {
   return (
-    <RequireAuth>
+    <RequireAuth role="student">
       <SavedContent />
     </RequireAuth>
   )

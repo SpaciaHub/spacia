@@ -6,7 +6,10 @@ import { useRouter, useParams } from 'next/navigation'
 import { ChevronLeft, Trash2 } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
+import dynamic from 'next/dynamic'
 import { api } from '@/lib/api'
+
+const PanoPreview = dynamic(() => import('@/components/listings/PanoPreview'), { ssr: false })
 
 const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
 const selectClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
@@ -41,6 +44,8 @@ interface ListingFull {
   room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   amenities: string[]
   photos: string[]
+  has_360_tour?: boolean
+  tour_photos?: string[]
   tour_url?: string
   status: string
 }
@@ -58,6 +63,10 @@ function EditListingForm() {
   const [error, setError] = useState('')
   const [amenities, setAmenities] = useState<string[]>([])
   const [photos, setPhotos] = useState<string[]>([])
+  const [has360, setHas360] = useState(false)
+  const [tourMode, setTourMode] = useState<'upload' | 'url'>('upload')
+  const [tourPhotos, setTourPhotos] = useState<string[]>([])
+  const [tourUrl, setTourUrl] = useState('')
   const [status, setStatus] = useState('active')
 
   useEffect(() => {
@@ -67,6 +76,10 @@ function EditListingForm() {
         setListing(l)
         setAmenities(l.amenities || [])
         setPhotos(l.photos || [])
+        setHas360(Boolean(l.has_360_tour || l.tour_photos?.length || l.tour_url))
+        setTourMode(l.tour_url ? 'url' : 'upload')
+        setTourPhotos(l.tour_photos || [])
+        setTourUrl(l.tour_url || '')
         setStatus(l.status)
       })
       .catch(() => setError('Failed to load listing'))
@@ -117,6 +130,9 @@ function EditListingForm() {
       },
       amenities,
       photos,
+      has_360_tour: has360 && (tourPhotos.length > 0 || tourUrl.trim() !== ''),
+      tour_photos: has360 && tourMode === 'upload' ? tourPhotos : [],
+      tour_url: has360 && tourMode === 'url' ? tourUrl.trim() : undefined,
       status,
     }
 
@@ -395,6 +411,72 @@ function EditListingForm() {
             <h2 className="font-semibold text-white mb-1">Photos</h2>
             <p className="text-sm text-zinc-500 mb-4">Upload new photos or remove existing ones.</p>
             <PhotoUploader value={photos} onChange={setPhotos} />
+          </div>
+
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={has360}
+                onChange={(e) => setHas360(e.target.checked)}
+                className="rounded border-zinc-600 bg-zinc-800 text-indigo-600"
+              />
+              <span className="font-semibold text-white">Add a 360° virtual tour</span>
+            </label>
+
+            {has360 && (
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTourMode('upload')}
+                    className={`rounded-lg border py-2 text-sm font-medium transition-colors ${
+                      tourMode === 'upload'
+                        ? 'border-indigo-500 bg-indigo-600/20 text-indigo-400'
+                        : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+                    }`}
+                  >
+                    Upload 360 photos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTourMode('url')}
+                    className={`rounded-lg border py-2 text-sm font-medium transition-colors ${
+                      tourMode === 'url'
+                        ? 'border-indigo-500 bg-indigo-600/20 text-indigo-400'
+                        : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
+                    }`}
+                  >
+                    Paste tour link
+                  </button>
+                </div>
+
+                {tourMode === 'upload' ? (
+                  <div>
+                    <p className="mb-1 text-sm font-medium text-zinc-300">Upload 360° equirectangular photos</p>
+                    <p className="mb-3 text-xs text-zinc-500">
+                      Use a 360° camera/app such as Ricoh Theta or Insta360, then upload one equirectangular photo per room.
+                    </p>
+                    <PhotoUploader value={tourPhotos} onChange={setTourPhotos} />
+                    <PanoPreview photos={tourPhotos} />
+                  </div>
+                ) : (
+                  <div>
+                    <p className="mb-1 text-sm font-medium text-zinc-300">Paste your tour link</p>
+                    <p className="mb-3 text-xs text-zinc-500">
+                      Paste a public Matterport, Kuula, Panoee, or CloudPano share link. Matterport links should look like https://my.matterport.com/show/?m=MODEL_ID.
+                    </p>
+                    <input
+                      type="url"
+                      placeholder="https://my.matterport.com/show/?m=... or https://kuula.co/share/..."
+                      value={tourUrl}
+                      onChange={(e) => setTourUrl(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Status */}

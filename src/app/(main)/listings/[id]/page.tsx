@@ -1,6 +1,7 @@
 'use client'
 
-import { use, useEffect, useState } from 'react'
+import { use, useEffect, useState, Suspense } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -117,6 +118,38 @@ function formatConfirmedAt(value?: string) {
   if (days <= 0) return 'Confirmed available today'
   if (days === 1) return 'Confirmed available yesterday'
   return `Confirmed available ${days} days ago`
+}
+
+function normalizeTourUrl(value?: string) {
+  if (!value) return ''
+
+  try {
+    const url = new URL(value)
+    const host = url.hostname.replace(/^www\./, '')
+
+    if (host === 'my.matterport.com') {
+      const modelId = url.searchParams.get('m')
+      if (modelId) {
+        const embedUrl = new URL('https://my.matterport.com/show/')
+        embedUrl.searchParams.set('m', modelId)
+        embedUrl.searchParams.set('play', '1')
+        embedUrl.searchParams.set('qs', '1')
+        return embedUrl.toString()
+      }
+    }
+
+    if (host === 'kuula.co') {
+      if (url.pathname.startsWith('/share/')) {
+        url.searchParams.set('fs', '1')
+        url.searchParams.set('vr', '0')
+      }
+      return url.toString()
+    }
+
+    return url.toString()
+  } catch {
+    return value
+  }
 }
 
 function inspectionScore(listing: Listing, verified: boolean) {
@@ -341,7 +374,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const canRequestViewing = Boolean(user?.role === 'student' && !isOwner)
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
-  const hasTour = tourPhotos.length > 0 || !!listing.tour_url
+  const externalTourUrl = normalizeTourUrl(listing.tour_url)
+  const hasExternalTour = Boolean(externalTourUrl)
+  const hasTour = tourPhotos.length > 0 || hasExternalTour
   const totalMoveInCost = listing.total_move_in_cost ?? (
     listing.price_per_year +
     (listing.agency_fee ?? 0) +
@@ -369,64 +404,122 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   ] as const
 
   return (
-    <div className="min-h-screen bg-zinc-950">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.35 }}
+      className="min-h-screen bg-zinc-950"
+    >
       {/* Uploaded 360° photos — PSV viewer */}
-      {showTour && hasTour && (
+      <AnimatePresence>
+      {showTour && tourPhotos.length > 0 && (
         <PanoViewer photos={tourPhotos} title={listing.title} onClose={() => setShowTour(false)} />
       )}
       {/* External tour URL — iframe overlay */}
-      {showTour && tourPhotos.length === 0 && listing.tour_url && (
-        <div className="fixed inset-0 z-50 bg-black flex flex-col" style={{ height: '100dvh' }}>
+      {showTour && tourPhotos.length === 0 && hasExternalTour && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-black flex flex-col"
+          style={{ height: '100dvh' }}
+        >
           <div className="flex items-center justify-between px-4 py-3 bg-zinc-900 border-b border-zinc-800">
             <span className="text-sm font-medium text-white">{listing.title} — 3D Tour</span>
-            <button onClick={() => setShowTour(false)} className="p-1.5 rounded-full hover:bg-zinc-800 transition-colors">
-              <X className="w-4 h-4 text-zinc-400" />
-            </button>
+            <div className="flex items-center gap-2">
+              <a
+                href={externalTourUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-full border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+              >
+                Open tour
+              </a>
+              <button onClick={() => setShowTour(false)} className="p-1.5 rounded-full hover:bg-zinc-800 transition-colors">
+                <X className="w-4 h-4 text-zinc-400" />
+              </button>
+            </div>
           </div>
-          <iframe src={listing.tour_url} className="flex-1 w-full" allow="xr-spatial-tracking; fullscreen" allowFullScreen />
-        </div>
+          <iframe
+            src={externalTourUrl}
+            title={`${listing.title} 3D Tour`}
+            className="flex-1 w-full"
+            allow="fullscreen; autoplay; xr-spatial-tracking; gyroscope; accelerometer"
+            allowFullScreen
+          />
+        </motion.div>
       )}
+      </AnimatePresence>
 
-      <div className="border-b border-zinc-800 px-4 py-4 bg-zinc-900 sm:px-6">
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="border-b border-zinc-800 px-4 py-4 bg-zinc-900 sm:px-6"
+      >
         <Link href="/listings" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white transition-colors w-fit">
           <ChevronLeft className="w-4 h-4" />
           Back to listings
         </Link>
-      </div>
+      </motion.div>
 
       <div className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
         {/* Photo gallery */}
         {listing.photos.length > 0 ? (
-          <div className="mb-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.05 }}
+            className="mb-8"
+          >
             <div className="relative rounded-2xl overflow-hidden h-56 bg-zinc-800 mb-2 sm:h-80">
-              <Image
-                src={listing.photos[activePhoto]}
-                alt={listing.title}
-                fill
-                priority
-                sizes="(min-width: 1024px) 960px, 100vw"
-                className="object-cover"
-              />
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activePhoto}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={listing.photos[activePhoto]}
+                    alt={listing.title}
+                    fill
+                    priority
+                    sizes="(min-width: 1024px) 960px, 100vw"
+                    className="object-cover"
+                  />
+                </motion.div>
+              </AnimatePresence>
               {hasTour && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => setShowTour(true)}
                   className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-zinc-900/95 backdrop-blur-sm rounded-full px-4 py-2 text-sm font-medium text-white flex items-center gap-2 border border-zinc-700 hover:bg-zinc-800 transition-colors shadow-lg"
                 >
                   <Camera className="w-4 h-4 text-indigo-400" />
                   3D Tour {tourPhotos.length > 1 ? `(${tourPhotos.length} rooms)` : ''}
-                </button>
+                </motion.button>
               )}
             </div>
             {listing.photos.length > 1 && (
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {listing.photos.map((url, i) => (
-                  <button key={url} onClick={() => setActivePhoto(i)} className={`relative shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors ${i === activePhoto ? 'border-indigo-500' : 'border-transparent'}`}>
+                  <motion.button
+                    key={url}
+                    onClick={() => setActivePhoto(i)}
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.95 }}
+                    className={`relative shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors ${i === activePhoto ? 'border-indigo-500' : 'border-transparent'}`}
+                  >
                     <Image src={url} alt="" fill sizes="80px" className="object-cover" />
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             )}
-          </div>
+          </motion.div>
         ) : (
           <div className="relative rounded-2xl h-56 bg-zinc-800 flex items-center justify-center mb-8 sm:h-80">
             {hasTour && (
@@ -843,9 +936,21 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       </div>
 
       {/* Report modal */}
+      <AnimatePresence>
       {showReportModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 px-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 px-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 16 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm"
+          >
             {reportDone ? (
               <div className="text-center py-4">
                 <p className="text-white font-semibold mb-1">Report submitted</p>
@@ -898,9 +1003,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               </form>
             )}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
-    </div>
+      </AnimatePresence>
+    </motion.div>
   )
 }

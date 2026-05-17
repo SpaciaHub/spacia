@@ -335,7 +335,9 @@ function NewListingForm() {
                     <div>
                       <p className="text-sm font-medium text-zinc-300 mb-1">Upload 360° equirectangular photos</p>
                       <p className="text-xs text-zinc-500 mb-3">
-                        Use a 360° camera (Ricoh Theta, Insta360) or the <span className="text-indigo-400">Google Street View app</span> on your phone — it exports equirectangular images for free. Upload one photo per room.
+                        Use a 360° camera/app such as Ricoh Theta or Insta360, then upload one equirectangular photo per room. Google discontinued the old Street View phone capture flow; use{' '}
+                        <a href="https://streetviewstudio.maps.google.com/" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">Street View Studio</a>
+                        {' '}only if you already have compatible 360 media.
                       </p>
                       <PhotoUploader value={tourPhotos} onChange={setTourPhotos} />
                       <PanoPreview photos={tourPhotos} />
@@ -344,7 +346,11 @@ function NewListingForm() {
                     <div>
                       <p className="text-sm font-medium text-zinc-300 mb-1">Paste your tour link</p>
                       <p className="text-xs text-zinc-500 mb-3">
-                        Create a free tour on <span className="text-indigo-400">kuula.co</span> or <span className="text-indigo-400">matterport.com</span>, then paste the shareable link below. It will be embedded directly on your listing.
+                        Create a free tour on{' '}
+                        <a href="https://kuula.co" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">kuula.co</a>
+                        {' '}or{' '}
+                        <a href="https://matterport.com" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">matterport.com</a>
+                        , then paste the shareable link below. It will be embedded directly on your listing.
                       </p>
                       <input
                         type="url"

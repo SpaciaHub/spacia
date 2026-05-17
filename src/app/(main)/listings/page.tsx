@@ -2,6 +2,7 @@
 
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Search, SlidersHorizontal } from 'lucide-react'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
 import FilterPanel, { Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
@@ -19,12 +20,13 @@ const SORT_OPTIONS = [
 
 function CardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 animate-pulse">
-      <div className="h-48 bg-zinc-800 sm:h-44" />
-      <div className="p-4 space-y-2">
-        <div className="h-3 bg-zinc-800 rounded w-1/3" />
-        <div className="h-4 bg-zinc-800 rounded w-2/3" />
-        <div className="h-3 bg-zinc-800 rounded w-1/2" />
+    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
+      <div className="skeleton h-48 rounded-none sm:h-44" />
+      <div className="p-4 space-y-2.5">
+        <div className="skeleton h-3 w-1/3" />
+        <div className="skeleton h-4 w-2/3" />
+        <div className="skeleton h-3 w-1/2" />
+        <div className="skeleton h-3 w-1/4 mt-3" />
       </div>
     </div>
   )
@@ -135,10 +137,15 @@ function ListingsContent() {
     <div className="min-h-screen bg-zinc-950">
       <div className="border-b border-zinc-800 bg-zinc-900 px-4 py-4 sm:px-6">
         <div className="mx-auto max-w-7xl">
-          <div className="mb-4">
+          <motion.div
+            className="mb-4"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
             <h1 className="text-xl font-semibold text-white sm:text-2xl">Find student rooms</h1>
             <p className="mt-1 text-sm text-zinc-500">Browse verified spaces, real fees, and campus distance before you call anyone.</p>
-          </div>
+          </motion.div>
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
           <div className="flex min-w-0 items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3">
             <Search className="w-4 h-4 text-zinc-500 shrink-0" />
@@ -167,13 +174,36 @@ function ListingsContent() {
       </div>
 
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:gap-6 lg:py-6">
-        <aside className={`w-full shrink-0 ${showFilters ? 'block' : 'hidden'} lg:block lg:w-64`}>
-          <FilterPanel
-            filters={filters}
-            onChange={handleFilterChange}
-            onPriceChange={handlePriceChange}
-            onClear={clearFilters}
-          />
+        <aside className="w-full shrink-0 lg:w-64">
+          {/* Mobile: animated slide */}
+          <AnimatePresence initial={false}>
+            {showFilters && (
+              <motion.div
+                key="filter-mobile"
+                initial={{ opacity: 0, height: 0, y: -8 }}
+                animate={{ opacity: 1, height: 'auto', y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
+                className="overflow-hidden lg:hidden"
+              >
+                <FilterPanel
+                  filters={filters}
+                  onChange={handleFilterChange}
+                  onPriceChange={handlePriceChange}
+                  onClear={clearFilters}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {/* Desktop: always visible */}
+          <div className="hidden lg:block">
+            <FilterPanel
+              filters={filters}
+              onChange={handleFilterChange}
+              onPriceChange={handlePriceChange}
+              onClear={clearFilters}
+            />
+          </div>
         </aside>
 
         <div className="min-w-0 flex-1">
@@ -197,24 +227,51 @@ function ListingsContent() {
             </select>
           </div>
 
+          <AnimatePresence mode="wait">
           {loading ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <motion.div
+              key="skeletons"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            >
               {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
-            </div>
+            </motion.div>
           ) : listings.length === 0 ? (
-            <div className="text-center py-24">
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="text-center py-24"
+            >
               <p className="text-zinc-500 text-sm">No listings found. Try adjusting your filters.</p>
-            </div>
+            </motion.div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <motion.div
+                key="grid"
+                initial="hidden"
+                animate="show"
+                variants={{
+                  hidden: {},
+                  show: { transition: { staggerChildren: 0.06, delayChildren: 0.05 } },
+                }}
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+              >
                 {listings.map((listing) => (
                   <ListingCard key={listing._id} listing={listing} initialSaved={savedIds.includes(listing._id)} />
                 ))}
-              </div>
+              </motion.div>
 
               {pages > 1 && (
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.3 }}
+                  className="mt-8 flex flex-wrap items-center justify-center gap-2"
+                >
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
@@ -240,10 +297,11 @@ function ListingsContent() {
                   >
                     Next
                   </button>
-                </div>
+                </motion.div>
               )}
             </>
           )}
+          </AnimatePresence>
         </div>
       </div>
     </div>

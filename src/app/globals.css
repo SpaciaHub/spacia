@@ -188,3 +188,45 @@ body.light .invert {
     transform: none;
   }
 }
+
+/* ── Shimmer skeleton ────────────────────────────────────────── */
+@keyframes shimmer {
+  from { background-position: -300% 0; }
+  to   { background-position:  300% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    #27272a 25%,
+    #3f3f46 50%,
+    #27272a 75%
+  );
+  background-size: 300% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background: #27272a; }
+}
+
+/* ── Floating pulse for interactive elements ─────────────────── */
+@keyframes float-pulse {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
+}
+
+.float-pulse {
+  animation: float-pulse 3s ease-in-out infinite;
+}
+
+/* ── Glow pulse for verified badges / highlights ─────────────── */
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  50%       { box-shadow: 0 0 12px 3px rgba(16, 185, 129, 0.2); }
+}
+
+.glow-emerald {
+  animation: glow-pulse 2.5s ease-in-out infinite;
+}

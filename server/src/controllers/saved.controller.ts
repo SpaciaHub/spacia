@@ -5,6 +5,10 @@ import { AuthRequest } from '../middleware/auth'
 
 export async function getSaved(req: AuthRequest, res: Response) {
   try {
+    if (req.user!.role !== 'student') {
+      return res.status(403).json({ message: 'Only students can save listings' })
+    }
+
     const user = await User.findById(req.user!.id).select('saved_listings')
     if (!user) return res.status(404).json({ message: 'User not found' })
 
@@ -21,6 +25,10 @@ export async function getSaved(req: AuthRequest, res: Response) {
 
 export async function toggleSaved(req: AuthRequest, res: Response) {
   try {
+    if (req.user!.role !== 'student') {
+      return res.status(403).json({ message: 'Only students can save listings' })
+    }
+
     const userId = req.user!.id
     const listingId = req.params.id
 
@@ -43,6 +51,10 @@ export async function toggleSaved(req: AuthRequest, res: Response) {
 
 export async function getSavedIds(req: AuthRequest, res: Response) {
   try {
+    if (req.user!.role !== 'student') {
+      return res.json({ ids: [] })
+    }
+
     const user = await User.findById(req.user!.id).select('saved_listings')
     res.json({ ids: (user?.saved_listings || []).map((id: any) => id.toString()) })
   } catch {
