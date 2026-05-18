@@ -74,6 +74,10 @@ export const api = {
   reports: {
     create: (body: object) => request('/reports', { method: 'POST', body: JSON.stringify(body) }),
   },
+  copilot: {
+    recommend: (prompt: string) =>
+      request('/copilot/recommend', { method: 'POST', body: JSON.stringify({ prompt }) }),
+  },
   upload: {
     photos: async (files: File[]): Promise<string[]> => {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null

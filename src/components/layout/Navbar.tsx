@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home } from 'lucide-react'
+import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home, Bot } from 'lucide-react'
 import { useState } from 'react'
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
@@ -23,16 +23,17 @@ export default function Navbar() {
   const mobileItems = user
     ? [
         { href: '/listings', label: 'Browse', icon: Search },
+        { href: '/copilot', label: 'Copilot', icon: Bot },
         ...(user.role === 'student'
           ? [{ href: '/dashboard/saved', label: 'Saved', icon: Bookmark }]
           : [{ href: '/dashboard/listings', label: 'Listings', icon: Home }]),
         { href: '/messages', label: 'Messages', icon: MessageSquare },
-        { href: '/dashboard/viewings', label: 'Viewings', icon: CalendarDays },
         { href: '/dashboard', label: 'Dash', icon: LayoutDashboard },
       ]
     : [
         { href: '/', label: 'Home', icon: Home },
         { href: '/listings', label: 'Browse', icon: Search },
+        { href: '/copilot', label: 'Copilot', icon: Bot },
       ]
 
   function isActive(href: string) {
@@ -54,6 +55,10 @@ export default function Navbar() {
         <Link href="/listings" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
           <Search className="w-4 h-4" />
           Browse
+        </Link>
+        <Link href="/copilot" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
+          <Bot className="w-4 h-4" />
+          Copilot
         </Link>
         {user && (
           <>
@@ -133,6 +138,14 @@ export default function Navbar() {
                     Messages
                   </Link>
                   <Link
+                    href="/copilot"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex md:hidden items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                  >
+                    <Bot className="w-4 h-4" />
+                    Housing Copilot
+                  </Link>
+                  <Link
                     href="/dashboard/viewings"
                     onClick={() => setMenuOpen(false)}
                     className="flex md:hidden items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
@@ -201,7 +214,7 @@ export default function Navbar() {
     </motion.nav>
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-zinc-800 bg-zinc-950/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden">
       <LayoutGroup id="bottom-nav">
-        <div className={`mx-auto grid max-w-md ${mobileItems.length === 5 ? 'grid-cols-5' : 'grid-cols-2'} gap-1`}>
+        <div className={`mx-auto grid max-w-md ${mobileItems.length === 5 ? 'grid-cols-5' : mobileItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
           {mobileItems.map((item) => {
             const Icon = item.icon
             const active = isActive(item.href)
