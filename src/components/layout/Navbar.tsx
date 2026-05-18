@@ -28,6 +28,7 @@ export default function Navbar() {
           ? [{ href: '/dashboard/saved', label: 'Saved', icon: Bookmark }]
           : [{ href: '/dashboard/listings', label: 'Listings', icon: Home }]),
         { href: '/messages', label: 'Messages', icon: MessageSquare },
+        { href: '/dashboard/viewings', label: 'Viewings', icon: CalendarDays },
         { href: '/dashboard', label: 'Dash', icon: LayoutDashboard },
       ]
     : [
@@ -38,6 +39,7 @@ export default function Navbar() {
 
   function isActive(href: string) {
     if (href === '/') return pathname === '/'
+    if (href === '/dashboard') return pathname === '/dashboard'
     return pathname === href || pathname.startsWith(`${href}/`)
   }
 
@@ -75,10 +77,6 @@ export default function Navbar() {
             <Link href="/dashboard/viewings" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
               <CalendarDays className="w-4 h-4" />
               Viewings
-            </Link>
-            <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
-              <LayoutDashboard className="w-4 h-4" />
-              Dashboard
             </Link>
           </>
         )}
@@ -166,7 +164,7 @@ export default function Navbar() {
                   <Link
                     href="/dashboard"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                    className="hidden md:flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
                   >
                     <LayoutDashboard className="w-4 h-4" />
                     Dashboard
@@ -214,7 +212,7 @@ export default function Navbar() {
     </motion.nav>
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-zinc-800 bg-zinc-950/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden">
       <LayoutGroup id="bottom-nav">
-        <div className={`mx-auto grid max-w-md ${mobileItems.length === 5 ? 'grid-cols-5' : mobileItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
+        <div className={`mx-auto grid max-w-md ${mobileItems.length === 6 ? 'grid-cols-6' : mobileItems.length === 5 ? 'grid-cols-5' : mobileItems.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
           {mobileItems.map((item) => {
             const Icon = item.icon
             const active = isActive(item.href)
