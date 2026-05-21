@@ -14,6 +14,7 @@ import paymentsRoutes from './routes/payments.routes'
 import viewingsRoutes from './routes/viewings.routes'
 import reportsRoutes from './routes/reports.routes'
 import copilotRoutes from './routes/copilot.routes'
+import listersRoutes from './routes/listers.routes'
 
 dotenv.config()
 
@@ -61,6 +62,7 @@ app.use('/api/payments', paymentsRoutes)
 app.use('/api/viewings', viewingsRoutes)
 app.use('/api/reports', reportsRoutes)
 app.use('/api/copilot', copilotRoutes)
+app.use('/api/listers', listersRoutes)
 
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }))
 

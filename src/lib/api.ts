@@ -74,6 +74,9 @@ export const api = {
   reports: {
     create: (body: object) => request('/reports', { method: 'POST', body: JSON.stringify(body) }),
   },
+  listers: {
+    getOne: (id: string) => request(`/listers/${id}`),
+  },
   copilot: {
     recommend: (prompt: string) =>
       request('/copilot/recommend', { method: 'POST', body: JSON.stringify({ prompt }) }),

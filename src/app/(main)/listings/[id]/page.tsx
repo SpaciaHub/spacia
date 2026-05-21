@@ -734,7 +734,12 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       {listing.landlord_id?.full_name?.[0] ?? 'L'}
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-white">{listing.landlord_id?.full_name}</p>
+                      <Link
+                        href={`/listers/${listing.landlord_id._id}`}
+                        className="text-sm font-medium text-white transition-colors hover:text-indigo-300"
+                      >
+                        {listing.landlord_id?.full_name}
+                      </Link>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         {verified ? (
                           <span className="text-xs text-green-400 flex items-center gap-1"><Shield className="w-3 h-3" />Verified lister</span>

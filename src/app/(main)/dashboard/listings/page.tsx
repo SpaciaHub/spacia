@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Plus, ChevronLeft, Eye, Pencil, CheckCircle2 } from 'lucide-react'
+import { Plus, ChevronLeft, Eye, Pencil, CheckCircle2, AlertTriangle, Clock } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
 
@@ -64,6 +64,24 @@ function MyListingsContent() {
     return `Confirmed ${days} days ago`
   }
 
+  function daysSinceConfirmed(value?: string) {
+    if (!value) return 99
+    return Math.floor((now - new Date(value).getTime()) / 86400000)
+  }
+
+  function freshnessStatus(listing: ListingItem) {
+    const days = daysSinceConfirmed(listing.availability_confirmed_at)
+    if (listing.status === 'expired') return { label: 'Hidden from browse', tone: 'danger' }
+    if (days >= 12) return { label: 'Confirm now', tone: 'danger' }
+    if (days >= 10) return { label: `${14 - days} days left`, tone: 'warn' }
+    return { label: 'Fresh', tone: 'good' }
+  }
+
+  const needsConfirmation = listings.filter((listing) => {
+    const days = daysSinceConfirmed(listing.availability_confirmed_at)
+    return listing.status === 'expired' || days >= 10
+  })
+
   return (
     <div className="min-h-screen bg-zinc-950">
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
@@ -85,6 +103,32 @@ function MyListingsContent() {
             New listing
           </Link>
         </div>
+
+        {!loading && needsConfirmation.length > 0 && (
+          <div className="mb-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-white">Keep your listings visible</p>
+                  <p className="mt-1 text-xs leading-5 text-amber-100/80">
+                    {needsConfirmation.length} listing{needsConfirmation.length === 1 ? '' : 's'} need availability confirmation. Stale listings are hidden from student search after 14 days.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => confirmAvailability(needsConfirmation[0]._id)}
+                disabled={Boolean(confirmingId)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Confirm oldest
+              </button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="space-y-3">
@@ -122,7 +166,24 @@ function MyListingsContent() {
                       <p>
                         {TYPE_LABELS[listing.property_type] ?? listing.property_type} · NGN {listing.price_per_year.toLocaleString('en-NG')}/yr
                       </p>
-                      <p>{formatConfirmedAt(listing.availability_confirmed_at)}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p>{formatConfirmedAt(listing.availability_confirmed_at)}</p>
+                        {(() => {
+                          const freshness = freshnessStatus(listing)
+                          return (
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              freshness.tone === 'good'
+                                ? 'bg-emerald-500/10 text-emerald-300'
+                                : freshness.tone === 'warn'
+                                ? 'bg-amber-500/10 text-amber-300'
+                                : 'bg-red-500/10 text-red-300'
+                            }`}>
+                              <Clock className="h-3 w-3" />
+                              {freshness.label}
+                            </span>
+                          )
+                        })()}
+                      </div>
                       <div className="flex flex-wrap items-center gap-3 pt-1 sm:pt-0">
                         <span className="flex items-center gap-1">
                           <Eye className="h-3.5 w-3.5" />
