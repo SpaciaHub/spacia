@@ -4,7 +4,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck } from 'lucide-react'
+import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck, Star, AlertTriangle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 
@@ -31,10 +31,23 @@ export interface ListingData {
   tour_photos?: string[]
   tour_url?: string
   photos: string[]
-  landlord_id?: { verification_status?: string }
+  landlord_id?: { verification_status?: string; trust_summary?: ListerTrustSummary }
   updatedAt?: string
   availability_confirmed_at?: string
   proof_verified?: boolean
+  trust_summary?: ListerTrustSummary
+}
+
+interface ListerTrustSummary {
+  rating: number | null
+  total_reviews: number
+  hidden_fee_reports: number
+  unresolved_reports: number
+  resolved_reports: number
+  active_listings: number
+  confirmed_viewings: number
+  verification_status: string
+  trust_score: number
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -75,6 +88,15 @@ function formatConfirmedAt(value?: string) {
   return `Confirmed ${days} days ago`
 }
 
+function freshnessLabel(value?: string) {
+  if (!value) return { label: 'Availability unconfirmed', tone: 'warn' }
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+  if (days <= 0) return { label: 'Fresh today', tone: 'good' }
+  if (days <= 3) return { label: `Fresh ${days}d ago`, tone: 'good' }
+  if (days <= 7) return { label: `Checked ${days}d ago`, tone: 'ok' }
+  return { label: `Stale ${days}d ago`, tone: 'warn' }
+}
+
 function inspectionScore(listing: ListingData, verified: boolean) {
   const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
   const updatedDays = listing.availability_confirmed_at
@@ -106,6 +128,8 @@ export default function ListingCard({
   const totalMoveInCost = listing.total_move_in_cost ?? listing.price_per_year
   const score = inspectionScore(listing, verified)
   const hasTour = Boolean(listing.tour_photos?.length || listing.tour_url || listing.has_360_tour)
+  const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
+  const freshness = freshnessLabel(listing.availability_confirmed_at)
   const [saved, setSaved] = useState(initialSaved)
   const [saving, setSaving] = useState(false)
 
@@ -221,6 +245,36 @@ export default function ListingCard({
         <p className="mb-2 text-xs text-emerald-400">
           NGN {formatPrice(totalMoveInCost)} total move-in
         </p>
+        <div className="mb-3 grid grid-cols-2 gap-2 text-[11px]">
+          <span className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 font-medium ${
+            freshness.tone === 'good'
+              ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
+              : freshness.tone === 'ok'
+              ? 'border-indigo-500/25 bg-indigo-500/5 text-indigo-300'
+              : 'border-amber-500/25 bg-amber-500/5 text-amber-300'
+          }`}>
+            <Clock className="h-3 w-3" />
+            {freshness.label}
+          </span>
+          <span className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 font-medium ${
+            (trust?.unresolved_reports ?? 0) === 0
+              ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
+              : 'border-red-500/25 bg-red-500/5 text-red-300'
+          }`}>
+            <AlertTriangle className="h-3 w-3" />
+            {(trust?.unresolved_reports ?? 0) === 0 ? '0 open reports' : `${trust?.unresolved_reports} open reports`}
+          </span>
+        </div>
+        {trust && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+            <span className="inline-flex items-center gap-1">
+              <Star className="h-3 w-3 text-amber-400" />
+              {trust.rating ? `${trust.rating}/5` : 'No ratings yet'}
+            </span>
+            <span>{trust.confirmed_viewings} confirmed viewing{trust.confirmed_viewings === 1 ? '' : 's'}</span>
+            <span>{trust.trust_score}% lister trust</span>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
           <span className="flex min-w-0 items-center gap-1">
             <MapPin className="h-3 w-3 shrink-0" />

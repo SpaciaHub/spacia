@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle } from 'lucide-react'
+import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -17,6 +17,19 @@ interface Landlord {
   full_name: string
   verification_status: string
   phone?: string
+  trust_summary?: ListerTrustSummary
+}
+
+interface ListerTrustSummary {
+  rating: number | null
+  total_reviews: number
+  hidden_fee_reports: number
+  unresolved_reports: number
+  resolved_reports: number
+  active_listings: number
+  confirmed_viewings: number
+  verification_status: string
+  trust_score: number
 }
 
 interface Listing {
@@ -54,6 +67,7 @@ interface Listing {
   updatedAt?: string
   availability_confirmed_at?: string
   proof_verified?: boolean
+  trust_summary?: ListerTrustSummary
 }
 
 interface Review {
@@ -118,6 +132,15 @@ function formatConfirmedAt(value?: string) {
   if (days <= 0) return 'Confirmed available today'
   if (days === 1) return 'Confirmed available yesterday'
   return `Confirmed available ${days} days ago`
+}
+
+function freshnessLabel(value?: string) {
+  if (!value) return { label: 'Availability has not been confirmed', tone: 'warn' }
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+  if (days <= 0) return { label: 'Fresh today', tone: 'good' }
+  if (days <= 3) return { label: `Fresh ${days} days ago`, tone: 'good' }
+  if (days <= 7) return { label: `Checked ${days} days ago`, tone: 'ok' }
+  return { label: `Stale: checked ${days} days ago`, tone: 'warn' }
 }
 
 function normalizeTourUrl(value?: string) {
@@ -394,6 +417,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     { label: 'Other fees', value: listing.other_fees ?? 0 },
   ]
   const score = inspectionScore(listing, verified)
+  const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
+  const freshness = freshnessLabel(listing.availability_confirmed_at)
   const proofRows = [
     { key: 'bedroom', label: 'Bedroom shown' },
     { key: 'bathroom', label: 'Bathroom shown' },
@@ -586,7 +611,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
 
-            <div className="mb-6 grid gap-3 sm:grid-cols-3">
+            <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
                 <div className="mb-2 flex items-center gap-2 text-emerald-300">
                   <BadgeCheck className="h-4 w-4" />
@@ -595,7 +620,21 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <p className="text-3xl font-bold text-white">{score}%</p>
                 <p className="mt-1 text-xs text-zinc-500">Based on proof, freshness, cost clarity, verification, and media.</p>
               </div>
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:col-span-2">
+              <div className={`rounded-2xl border p-4 ${
+                freshness.tone === 'good'
+                  ? 'border-emerald-500/20 bg-emerald-500/5'
+                  : freshness.tone === 'ok'
+                  ? 'border-indigo-500/20 bg-indigo-500/5'
+                  : 'border-amber-500/20 bg-amber-500/5'
+              }`}>
+                <div className="mb-2 flex items-center gap-2 text-emerald-300">
+                  <Clock className="h-4 w-4" />
+                  <span className="text-sm font-semibold">No ghost listing</span>
+                </div>
+                <p className="text-sm font-semibold text-white">{freshness.label}</p>
+                <p className="mt-1 text-xs text-zinc-500">Listings that are not reconfirmed are automatically expired.</p>
+              </div>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 md:col-span-2">
                 <div className="mb-2 flex items-center gap-2 text-indigo-300">
                   <MapPin className="h-4 w-4" />
                   <span className="text-sm font-semibold">Campus route</span>
@@ -687,15 +726,53 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
             {/* Landlord */}
             <div className="border-t border-zinc-800 py-6">
-              <h2 className="font-semibold text-white mb-3">Listed by</h2>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-zinc-800 rounded-full flex items-center justify-center text-sm font-medium text-white">
-                  {listing.landlord_id?.full_name?.[0] ?? 'L'}
+              <h2 className="font-semibold text-white mb-3">Lister accountability</h2>
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 bg-zinc-800 rounded-full flex items-center justify-center text-sm font-medium text-white">
+                      {listing.landlord_id?.full_name?.[0] ?? 'L'}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-white">{listing.landlord_id?.full_name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        {verified ? (
+                          <span className="text-xs text-green-400 flex items-center gap-1"><Shield className="w-3 h-3" />Verified lister</span>
+                        ) : (
+                          <span className="text-xs text-amber-300 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />Not verified yet</span>
+                        )}
+                        {listing.lister_type && <span className="text-xs text-zinc-500">{LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  {trust && (
+                    <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 px-4 py-3 text-left sm:text-right">
+                      <p className="text-xs text-indigo-300">Lister trust score</p>
+                      <p className="text-2xl font-bold text-white">{trust.trust_score}%</p>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-white">{listing.landlord_id?.full_name}</p>
-                  {verified && <p className="text-xs text-green-400 flex items-center gap-1 mt-0.5"><Shield className="w-3 h-3" />Verified</p>}
-                </div>
+
+                {trust && (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+                      <p className="text-xs text-zinc-500">Rating</p>
+                      <p className="mt-1 text-sm font-semibold text-white">{trust.rating ? `${trust.rating}/5` : 'No ratings yet'}</p>
+                    </div>
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+                      <p className="text-xs text-zinc-500">Confirmed viewings</p>
+                      <p className="mt-1 text-sm font-semibold text-white">{trust.confirmed_viewings}</p>
+                    </div>
+                    <div className={`rounded-xl border p-3 ${(trust.unresolved_reports ?? 0) === 0 ? 'border-emerald-500/20 bg-emerald-500/5' : 'border-red-500/20 bg-red-500/5'}`}>
+                      <p className="text-xs text-zinc-500">Open reports</p>
+                      <p className={`mt-1 text-sm font-semibold ${(trust.unresolved_reports ?? 0) === 0 ? 'text-emerald-300' : 'text-red-300'}`}>{trust.unresolved_reports}</p>
+                    </div>
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+                      <p className="text-xs text-zinc-500">Active listings</p>
+                      <p className="mt-1 text-sm font-semibold text-white">{trust.active_listings}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

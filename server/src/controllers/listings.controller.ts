@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import User from '../models/User'
 import { AuthRequest } from '../middleware/auth'
+import { attachListerTrust } from '../utils/listerTrust'
 
 const AVAILABILITY_STALE_DAYS = 14
 const AVAILABILITY_STALE_MS = AVAILABILITY_STALE_DAYS * 24 * 60 * 60 * 1000
@@ -102,8 +103,24 @@ export async function getListings(req: Request, res: Response) {
       .limit(Number(limit))
 
     const total = await Listing.countDocuments(filter)
+    const trustedListings = await attachListerTrust(listings)
 
-    res.json({ listings, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
+    if (sort === 'verified') {
+      trustedListings.sort((a: any, b: any) => {
+        const aVerified = a.landlord_id?.verification_status === 'verified' ? 1 : 0
+        const bVerified = b.landlord_id?.verification_status === 'verified' ? 1 : 0
+        const aFresh = a.availability_confirmed_at ? new Date(a.availability_confirmed_at).getTime() : 0
+        const bFresh = b.availability_confirmed_at ? new Date(b.availability_confirmed_at).getTime() : 0
+
+        return (
+          bVerified - aVerified ||
+          (b.trust_summary?.trust_score ?? 0) - (a.trust_summary?.trust_score ?? 0) ||
+          bFresh - aFresh
+        )
+      })
+    }
+
+    res.json({ listings: trustedListings, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
   } catch (err) {
     console.error(err)
     res.status(500).json({ message: 'Server error' })
@@ -120,7 +137,8 @@ export async function getListing(req: Request, res: Response) {
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
 
     await Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } })
-    res.json(listing)
+    const [trustedListing] = await attachListerTrust([listing])
+    res.json(trustedListing)
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
