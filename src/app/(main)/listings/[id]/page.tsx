@@ -222,6 +222,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   // Contact
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
+  const [safetyAccepted, setSafetyAccepted] = useState(false)
+  const [showSafetyGate, setShowSafetyGate] = useState(false)
+  const [pendingSafetyAction, setPendingSafetyAction] = useState<'message' | 'viewing' | null>(null)
 
   // Viewing request
   const [showViewingForm, setShowViewingForm] = useState(false)
@@ -268,8 +271,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     if (searchParams.get('review') === '1') setShowReviewForm(true)
   }, [searchParams])
 
-  async function handleContact(e: React.FormEvent) {
-    e.preventDefault()
+  async function submitMessage() {
     if (!user) { router.push('/login'); return }
     if (listing?.landlord_id?._id === user.id) return
     if (!message.trim() || !listing) return
@@ -279,6 +281,43 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       router.push('/messages')
     } catch {}
     finally { setSending(false) }
+  }
+
+  async function handleContact(e: React.FormEvent) {
+    e.preventDefault()
+    if (!user) { router.push('/login'); return }
+    if (!safetyAccepted) {
+      setPendingSafetyAction('message')
+      setShowSafetyGate(true)
+      return
+    }
+    await submitMessage()
+  }
+
+  function startViewingRequest() {
+    if (!user) { router.push('/login'); return }
+    if (!safetyAccepted) {
+      setPendingSafetyAction('viewing')
+      setShowSafetyGate(true)
+      return
+    }
+    setShowViewingForm(true)
+  }
+
+  async function continueAfterSafetyGate() {
+    setSafetyAccepted(true)
+    setShowSafetyGate(false)
+    const action = pendingSafetyAction
+    setPendingSafetyAction(null)
+
+    if (action === 'message') {
+      await submitMessage()
+      return
+    }
+
+    if (action === 'viewing') {
+      setShowViewingForm(true)
+    }
   }
 
   async function handleReviewSubmit(e: React.FormEvent) {
@@ -419,6 +458,26 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const score = inspectionScore(listing, verified)
   const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
   const freshness = freshnessLabel(listing.availability_confirmed_at)
+  const riskFlags = [
+    verified
+      ? { label: 'Verified lister', tone: 'good' }
+      : { label: 'Unverified lister', tone: 'warn' },
+    (trust?.unresolved_reports ?? 0) === 0
+      ? { label: '0 open reports', tone: 'good' }
+      : { label: `${trust?.unresolved_reports} open report${trust?.unresolved_reports === 1 ? '' : 's'}`, tone: 'bad' },
+    freshness.tone === 'warn'
+      ? { label: 'Availability needs caution', tone: 'warn' }
+      : { label: freshness.label, tone: 'good' },
+    listing.proof_verified
+      ? { label: 'Room proof verified', tone: 'good' }
+      : { label: 'Room proof not admin-verified', tone: 'warn' },
+    (listing.agency_fee ?? 0) === 0
+      ? { label: 'No agency fee listed', tone: 'good' }
+      : { label: `Agency fee: NGN ${(listing.agency_fee ?? 0).toLocaleString('en-NG')}`, tone: 'warn' },
+  ]
+  const severeRisk = riskFlags.some((flag) => flag.tone === 'bad')
+  const cautionCount = riskFlags.filter((flag) => flag.tone === 'warn').length
+  const riskLevel = severeRisk ? 'Needs caution' : cautionCount >= 2 ? 'Review carefully' : 'Lower risk'
   const proofRows = [
     { key: 'bedroom', label: 'Bedroom shown' },
     { key: 'bathroom', label: 'Bathroom shown' },
@@ -946,7 +1005,12 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       {sending ? 'Sending…' : user ? 'Send message' : 'Log in to contact'}
                     </button>
                   </form>
-                  <p className="text-xs text-zinc-600 text-center mt-3">No payment required</p>
+                  <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+                    <p className="text-xs font-semibold text-amber-200">{riskLevel}</p>
+                    <p className="mt-1 text-[11px] leading-4 text-amber-100/70">
+                      Review the safety check before contacting. Do not pay outside Spacia before inspecting and confirming the room.
+                    </p>
+                  </div>
 
                   {/* Request viewing */}
                   <div className="mt-4 pt-4 border-t border-zinc-800">
@@ -987,7 +1051,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       </form>
                     ) : canRequestViewing || !user ? (
                       <button
-                        onClick={() => user ? setShowViewingForm(true) : router.push('/login')}
+                        onClick={startViewingRequest}
                         className="w-full flex items-center justify-center gap-2 border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
                       >
                         <CalendarDays className="w-4 h-4" />
@@ -1016,6 +1080,98 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+      {showSafetyGate && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 16 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl shadow-black/40"
+          >
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-300">Safety check</p>
+                <h3 className="mt-2 text-xl font-bold text-white">Review before you continue</h3>
+                <p className="mt-2 text-sm leading-6 text-zinc-400">
+                  Spacia uses this check to reduce ghost listings, hidden fees, and unsafe lister interactions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowSafetyGate(false); setPendingSafetyAction(null) }}
+                className="rounded-full border border-zinc-700 p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+                aria-label="Close safety check"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className={`mb-4 rounded-2xl border p-4 ${
+              riskLevel === 'Lower risk'
+                ? 'border-emerald-500/25 bg-emerald-500/5'
+                : riskLevel === 'Review carefully'
+                ? 'border-amber-500/25 bg-amber-500/5'
+                : 'border-red-500/25 bg-red-500/5'
+            }`}>
+              <p className="text-sm font-semibold text-white">{riskLevel}</p>
+              <p className="mt-1 text-xs leading-5 text-zinc-400">
+                Total move-in shown: NGN {totalMoveInCost.toLocaleString('en-NG')}. Confirm this exact amount before paying anything.
+              </p>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              {riskFlags.map((flag) => (
+                <div
+                  key={flag.label}
+                  className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                    flag.tone === 'good'
+                      ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-200'
+                      : flag.tone === 'bad'
+                      ? 'border-red-500/20 bg-red-500/5 text-red-200'
+                      : 'border-amber-500/20 bg-amber-500/5 text-amber-200'
+                  }`}
+                >
+                  {flag.tone === 'good' ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                  <span>{flag.label}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-4">
+              <p className="text-sm font-semibold text-red-200">Payment warning</p>
+              <p className="mt-1 text-xs leading-5 text-red-100/80">
+                Do not pay inspection, agency, agreement, caution, or booking fees outside Spacia before you inspect the exact room and confirm the lister.
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => { setShowSafetyGate(false); setPendingSafetyAction(null) }}
+                className="flex-1 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={continueAfterSafetyGate}
+                className="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
+              >
+                I understand, continue
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+      </AnimatePresence>
 
       {/* Report modal */}
       <AnimatePresence>
