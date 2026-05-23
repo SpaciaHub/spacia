@@ -81,6 +81,7 @@ function MyListingsContent() {
     const days = daysSinceConfirmed(listing.availability_confirmed_at)
     return listing.status === 'expired' || days >= 10
   })
+  const flaggedListings = listings.filter((listing) => listing.status === 'flagged')
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -126,6 +127,22 @@ function MyListingsContent() {
                 <CheckCircle2 className="h-4 w-4" />
                 Confirm oldest
               </button>
+            </div>
+          </div>
+        )}
+
+        {!loading && flaggedListings.length > 0 && (
+          <div className="mb-5 rounded-2xl border border-red-500/25 bg-red-500/10 p-4">
+            <div className="flex gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-300">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-white">Listing under review</p>
+                <p className="mt-1 text-xs leading-5 text-red-100/80">
+                  {flaggedListings.length} listing{flaggedListings.length === 1 ? '' : 's'} are hidden from browse because of serious reports. Update your proof or contact Spacia support.
+                </p>
+              </div>
             </div>
           </div>
         )}

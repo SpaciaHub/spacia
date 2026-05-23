@@ -64,6 +64,7 @@ interface Listing {
   tour_photos?: string[]
   tour_url?: string
   landlord_id: Landlord
+  status?: string
   updatedAt?: string
   availability_confirmed_at?: string
   proof_verified?: boolean
@@ -477,7 +478,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   ]
   const severeRisk = riskFlags.some((flag) => flag.tone === 'bad')
   const cautionCount = riskFlags.filter((flag) => flag.tone === 'warn').length
-  const riskLevel = severeRisk ? 'Needs caution' : cautionCount >= 2 ? 'Review carefully' : 'Lower risk'
+  const riskLevel = listing.status === 'flagged' || severeRisk ? 'Needs caution' : cautionCount >= 2 ? 'Review carefully' : 'Lower risk'
   const proofRows = [
     { key: 'bedroom', label: 'Bedroom shown' },
     { key: 'bathroom', label: 'Bathroom shown' },
@@ -669,6 +670,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <p className="mt-2 text-sm font-semibold text-emerald-400">₦{totalMoveInCost.toLocaleString('en-NG')} move-in</p>
               </div>
             </div>
+
+            {(listing.status === 'flagged' || (trust?.unresolved_reports ?? 0) > 0) && (
+              <div className="mb-6 rounded-2xl border border-red-500/25 bg-red-500/10 p-4">
+                <div className="flex gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
+                  <div>
+                    <p className="text-sm font-semibold text-red-100">
+                      {listing.status === 'flagged' ? 'This listing is flagged for review' : 'This listing has an open report'}
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-red-100/75">
+                      Spacia recommends reviewing the lister profile and avoiding any payment until the issue is cleared.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">

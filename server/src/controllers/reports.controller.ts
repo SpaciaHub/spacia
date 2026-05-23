@@ -2,6 +2,7 @@ import { Response } from 'express'
 import Report from '../models/Report'
 import Listing from '../models/Listing'
 import { AuthRequest } from '../middleware/auth'
+import { applyReportConsequences } from '../utils/reportConsequences'
 
 export async function createReport(req: AuthRequest, res: Response) {
   try {
@@ -20,6 +21,13 @@ export async function createReport(req: AuthRequest, res: Response) {
       reason,
       notes: details,
     })
+
+    const action_taken = await applyReportConsequences(reported_listing_id, reason)
+    if (action_taken) {
+      report.action_taken = action_taken
+      await report.save()
+    }
+
     res.status(201).json(report)
   } catch {
     res.status(500).json({ message: 'Server error' })

@@ -3,6 +3,7 @@ import User from '../models/User'
 import Listing from '../models/Listing'
 import Report from '../models/Report'
 import { AuthRequest } from '../middleware/auth'
+import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
 
 export async function getStats(req: Request, res: Response) {
   try {
@@ -49,7 +50,7 @@ export async function getReports(req: Request, res: Response) {
     const reports = await Report.find()
       .populate('reporter_id', 'full_name email')
       .populate('reported_user_id', 'full_name email')
-      .populate('reported_listing_id', 'title')
+      .populate('reported_listing_id', 'title status')
       .sort({ createdAt: -1 })
     res.json(reports)
   } catch {
@@ -60,9 +61,19 @@ export async function getReports(req: Request, res: Response) {
 export async function updateReport(req: AuthRequest, res: Response) {
   try {
     const { status, notes } = req.body
+    const existing = await Report.findById(req.params.id)
+    if (!existing) return res.status(404).json({ message: 'Report not found' })
+
+    let action_taken = ''
+    if (status === 'resolved') {
+      action_taken = await applyReportConsequences(existing.reported_listing_id, existing.reason, true)
+    } else if (status === 'dismissed') {
+      action_taken = await restoreListingIfClear(existing.reported_listing_id)
+    }
+
     const report = await Report.findByIdAndUpdate(
       req.params.id,
-      { status, notes, reviewed_by: req.user!.id },
+      { status, notes, action_taken, reviewed_by: req.user!.id },
       { new: true }
     )
     if (!report) return res.status(404).json({ message: 'Report not found' })

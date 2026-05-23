@@ -8,6 +8,7 @@ export interface IReport extends Document {
   evidence_url?: string
   notes?: string
   status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
+  action_taken?: string
   reviewed_by?: mongoose.Types.ObjectId
 }
 
@@ -27,6 +28,7 @@ const ReportSchema = new Schema<IReport>({
     enum: ['pending', 'reviewing', 'resolved', 'dismissed'],
     default: 'pending',
   },
+  action_taken: String,
   reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true })
 

@@ -10,12 +10,13 @@ interface Report {
   _id: string
   reason: string
   details?: string
-  status: 'pending' | 'resolved' | 'dismissed'
+  status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
   reporter_id?: { full_name: string; email: string }
   reported_user_id?: { full_name: string; email: string }
-  reported_listing_id?: { title: string }
+  reported_listing_id?: { title: string; status?: string }
   createdAt: string
   notes?: string
+  action_taken?: string
 }
 
 async function adminRequest(path: string, options: RequestInit = {}) {
@@ -31,6 +32,7 @@ async function adminRequest(path: string, options: RequestInit = {}) {
 
 const STATUS_STYLES: Record<string, string> = {
   pending: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  reviewing: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
   resolved: 'bg-green-500/10 text-green-400 border-green-500/20',
   dismissed: 'bg-zinc-700 text-zinc-400 border-zinc-600',
 }
@@ -52,7 +54,7 @@ function ReportsContent() {
     } catch {} finally { setLoading(false) }
   }
 
-  async function handleAction(status: 'resolved' | 'dismissed') {
+  async function handleAction(status: 'reviewing' | 'resolved' | 'dismissed') {
     if (!selected) return
     setUpdating(true)
     try {
@@ -87,7 +89,7 @@ function ReportsContent() {
             </div>
           </div>
           <div className="flex gap-2">
-            {['pending', 'resolved', 'dismissed'].map((s) => (
+            {['pending', 'reviewing', 'resolved', 'dismissed'].map((s) => (
               <button
                 key={s}
                 onClick={() => setFilterStatus(s === filterStatus ? '' : s)}
@@ -169,6 +171,9 @@ function ReportsContent() {
                     <div>
                       <p className="text-zinc-500 text-xs mb-0.5">Listing</p>
                       <p className="text-zinc-300">{selected.reported_listing_id.title}</p>
+                      {selected.reported_listing_id.status && (
+                        <p className="mt-1 text-xs text-zinc-500">Status: {selected.reported_listing_id.status}</p>
+                      )}
                     </div>
                   )}
                   {selected.reported_user_id && (
@@ -186,7 +191,14 @@ function ReportsContent() {
                   )}
                 </div>
 
-                {selected.status === 'pending' && (
+                {selected.action_taken && (
+                  <div className="mb-4 rounded-xl border border-indigo-500/20 bg-indigo-500/5 px-3 py-2">
+                    <p className="text-xs font-medium text-indigo-300">Action trail</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-300">{selected.action_taken}</p>
+                  </div>
+                )}
+
+                {(selected.status === 'pending' || selected.status === 'reviewing') && (
                   <>
                     <div className="mb-4">
                       <label className="block text-xs font-medium text-zinc-400 mb-1">Admin notes (optional)</label>
@@ -199,6 +211,15 @@ function ReportsContent() {
                       />
                     </div>
                     <div className="flex gap-2">
+                      {selected.status === 'pending' && (
+                        <button
+                          onClick={() => handleAction('reviewing')}
+                          disabled={updating}
+                          className="flex-1 flex items-center justify-center gap-1.5 border border-indigo-500/30 text-indigo-300 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/10 transition-colors disabled:opacity-50"
+                        >
+                          Review
+                        </button>
+                      )}
                       <button
                         onClick={() => handleAction('dismissed')}
                         disabled={updating}
