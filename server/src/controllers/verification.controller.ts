@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import User from '../models/User'
 import { AuthRequest } from '../middleware/auth'
+import { buildVerificationLevels } from '../utils/verificationLevels'
 
 async function verifyNINWithFace(nin: string, selfieBase64: string): Promise<{ valid: boolean; faceMatch: boolean; name?: string; reason?: string }> {
   try {
@@ -85,8 +86,12 @@ export async function submitVerification(req: AuthRequest, res: Response) {
 
 export async function getMyVerificationStatus(req: AuthRequest, res: Response) {
   try {
-    const user = await User.findById(req.user!.id).select('verification_status verification_note nin cac_number verification_docs')
-    res.json(user)
+    const user = await User.findById(req.user!.id).select('verification_status verification_note phone nin cac_number verification_docs')
+    if (!user) return res.status(404).json({ message: 'User not found' })
+    res.json({
+      ...user.toObject(),
+      verification_levels: buildVerificationLevels(user),
+    })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }

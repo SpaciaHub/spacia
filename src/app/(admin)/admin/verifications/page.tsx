@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { Shield, Clock, CheckCircle, XCircle, ChevronLeft, ExternalLink } from 'lucide-react'
+import { Shield, Clock, CheckCircle, XCircle, ChevronLeft, ExternalLink, CheckCircle2, Circle } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { API_BASE_URL } from '@/lib/api'
@@ -44,6 +44,15 @@ function QueueContent() {
       setApplicants((prev) => prev.filter((a) => a._id !== id))
       if (selected?._id === id) setSelected(null)
     } catch {} finally { setUpdating(null) }
+  }
+
+  function verificationLevels(applicant: Applicant) {
+    return [
+      { label: 'Contact details on file', passed: Boolean(applicant.phone) },
+      { label: 'NIN submitted', passed: Boolean(applicant.nin) },
+      { label: 'Property or agency documents uploaded', passed: Boolean(applicant.verification_docs?.length) },
+      { label: 'CAC supplied', passed: Boolean(applicant.cac_number) },
+    ]
   }
 
   return (
@@ -142,6 +151,21 @@ function QueueContent() {
                     </div>
                   </div>
                 )}
+
+                <div className="mb-6">
+                  <p className="text-xs font-medium text-zinc-400 mb-2">Verification levels</p>
+                  <div className="space-y-2">
+                    {verificationLevels(selected).map((level) => {
+                      const Icon = level.passed ? CheckCircle2 : Circle
+                      return (
+                        <div key={level.label} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${level.passed ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-200' : 'border-zinc-800 bg-zinc-950 text-zinc-500'}`}>
+                          <Icon className="h-3.5 w-3.5" />
+                          {level.label}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
 
                 <div className="flex gap-3">
                   <button

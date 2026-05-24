@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ChevronLeft, Shield, Clock, CheckCircle, XCircle, Upload, X, Camera, RefreshCw } from 'lucide-react'
+import { ChevronLeft, Shield, Clock, CheckCircle, XCircle, Upload, X, Camera, RefreshCw, CheckCircle2, Circle } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
 
@@ -13,6 +13,7 @@ interface VerificationStatus {
   nin?: string
   cac_number?: string
   verification_docs?: string[]
+  verification_levels?: Array<{ key: string; label: string; passed: boolean }>
 }
 
 const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
@@ -258,6 +259,31 @@ function VerifyContent() {
             )}
           </div>
         )}
+
+        {status?.verification_levels?.length ? (
+          <div className="mb-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+            <h2 className="font-semibold text-white">Verification levels</h2>
+            <p className="mt-1 text-sm text-zinc-500">Complete more checks to build student trust and rank higher.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {status.verification_levels.map((level) => {
+                const Icon = level.passed ? CheckCircle2 : Circle
+                return (
+                  <div
+                    key={level.key}
+                    className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
+                      level.passed
+                        ? 'border-emerald-500/20 bg-emerald-500/5'
+                        : 'border-zinc-800 bg-zinc-950'
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 shrink-0 ${level.passed ? 'text-emerald-300' : 'text-zinc-600'}`} />
+                    <span className={`text-sm ${level.passed ? 'text-emerald-100' : 'text-zinc-400'}`}>{level.label}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
 
         {success && (
           <div className="mb-6 px-4 py-3 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-400">

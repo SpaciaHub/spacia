@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, BadgeCheck, BriefcaseBusiness, CalendarDays, ChevronLeft, Home, Shield, Star } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronLeft, Circle, Home, Shield, Star } from 'lucide-react'
 import { api } from '@/lib/api'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
 
@@ -28,6 +28,7 @@ interface ListerProfile {
   universities?: string[]
   createdAt?: string
   trust_summary?: TrustSummary
+  verification_levels?: Array<{ key: string; label: string; passed: boolean }>
 }
 
 interface ListerResponse {
@@ -154,6 +155,31 @@ export default function ListerProfilePage({ params }: { params: Promise<{ id: st
               Lists near {lister.universities.join(', ')}
             </div>
           ) : null}
+        </section>
+
+        <section className="mt-6 rounded-3xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-white">Verification levels</h2>
+            <p className="mt-1 text-sm text-zinc-500">A clearer view of what Spacia has checked for this lister.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {(lister.verification_levels ?? []).map((level) => {
+              const Icon = level.passed ? CheckCircle2 : Circle
+              return (
+                <div
+                  key={level.key}
+                  className={`rounded-2xl border p-4 ${
+                    level.passed
+                      ? 'border-emerald-500/20 bg-emerald-500/5'
+                      : 'border-zinc-800 bg-zinc-950'
+                  }`}
+                >
+                  <Icon className={`mb-3 h-5 w-5 ${level.passed ? 'text-emerald-300' : 'text-zinc-600'}`} />
+                  <p className={`text-sm font-medium ${level.passed ? 'text-emerald-100' : 'text-zinc-400'}`}>{level.label}</p>
+                </div>
+              )
+            })}
+          </div>
         </section>
 
         <section className="mt-8">

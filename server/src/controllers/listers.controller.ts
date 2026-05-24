@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import User from '../models/User'
 import { attachListerTrust, buildListerTrustSummaries } from '../utils/listerTrust'
+import { buildVerificationLevels } from '../utils/verificationLevels'
 
 export async function getListerProfile(req: Request, res: Response) {
   try {
@@ -9,7 +10,7 @@ export async function getListerProfile(req: Request, res: Response) {
       _id: req.params.id,
       role: { $in: ['landlord', 'agent'] },
       is_active: true,
-    }).select('full_name business_name avatar_url role verification_status universities createdAt')
+    }).select('full_name business_name avatar_url role verification_status universities phone nin verification_docs createdAt')
 
     if (!lister) return res.status(404).json({ message: 'Lister not found' })
 
@@ -22,11 +23,17 @@ export async function getListerProfile(req: Request, res: Response) {
 
     const trustedListings = await attachListerTrust(listings)
     const trust_summary = trustMap.get(String(lister._id))
+    const plainLister: any = lister.toObject()
+    const verification_levels = buildVerificationLevels(plainLister, trust_summary)
+    delete plainLister.phone
+    delete plainLister.nin
+    delete plainLister.verification_docs
 
     res.json({
       lister: {
-        ...lister.toObject(),
+        ...plainLister,
         trust_summary,
+        verification_levels,
       },
       listings: trustedListings,
     })
