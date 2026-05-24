@@ -18,6 +18,14 @@ const SORT_OPTIONS = [
   { label: 'Closest to campus', value: 'closest' },
 ]
 
+const QUICK_GATES: Record<string, string[]> = {
+  UNILAG: ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba'],
+  UI: ['Main Gate', 'Second Gate', 'Agbowo'],
+  ABU: ['Samaru Gate', 'Kongo Campus'],
+  OAU: ['Campus Gate', 'Mayfair'],
+  UNN: ['Main Gate', 'Odenigwe'],
+}
+
 function CardSkeleton() {
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
@@ -85,6 +93,7 @@ function ListingsContent() {
       const params: Record<string, string> = { sort, page: String(page) }
       if (debouncedSearch) params.search = debouncedSearch
       if (debouncedFilters.university) params.university = debouncedFilters.university
+      if (debouncedFilters.nearest_gate) params.nearest_gate = debouncedFilters.nearest_gate
       if (debouncedFilters.min_price) params.min_price = debouncedFilters.min_price
       if (debouncedFilters.max_price) params.max_price = debouncedFilters.max_price
       if (debouncedFilters.max_total_cost) params.max_total_cost = debouncedFilters.max_total_cost
@@ -122,6 +131,7 @@ function ListingsContent() {
 
   const activeFilterCount = [
     debouncedFilters.university,
+    debouncedFilters.nearest_gate,
     debouncedFilters.min_price,
     debouncedFilters.max_price,
     debouncedFilters.max_total_cost,
@@ -132,6 +142,9 @@ function ListingsContent() {
     ...debouncedFilters.property_types,
     ...debouncedFilters.amenities,
   ].filter(Boolean).length
+  const quickGates = debouncedFilters.university
+    ? QUICK_GATES[debouncedFilters.university] ?? []
+    : ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba', 'Agbowo']
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -226,6 +239,28 @@ function ListingsContent() {
               ))}
             </select>
           </div>
+
+          {quickGates.length > 0 && (
+            <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+              {quickGates.map((gate) => {
+                const active = filters.nearest_gate === gate
+                return (
+                  <button
+                    key={gate}
+                    type="button"
+                    onClick={() => handleFilterChange({ ...filters, nearest_gate: active ? '' : gate })}
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-indigo-500 bg-indigo-600/20 text-indigo-300'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                    }`}
+                  >
+                    {gate}
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           <AnimatePresence mode="wait">
           {loading ? (

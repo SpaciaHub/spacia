@@ -50,7 +50,7 @@ export async function getListings(req: Request, res: Response) {
     await expireStaleListings()
 
     const {
-      search, university, min_price, max_price, property_type,
+      search, university, nearest_gate, min_price, max_price, property_type,
       max_total_cost, max_distance, gender_policy, amenities, verified_only, direct_owner_only,
       sort = 'verified', page = 1, limit = 12,
     } = req.query
@@ -62,9 +62,12 @@ export async function getListings(req: Request, res: Response) {
         { title: { $regex: search, $options: 'i' } },
         { address: { $regex: search, $options: 'i' } },
         { nearest_university: { $regex: search, $options: 'i' } },
+        { nearest_gate: { $regex: search, $options: 'i' } },
+        { route_note: { $regex: search, $options: 'i' } },
       ]
     }
     if (university) filter.nearest_university = university
+    if (nearest_gate) filter.nearest_gate = { $regex: nearest_gate, $options: 'i' }
     if (property_type) {
       const types = (property_type as string).split(',').map((t) => t.trim())
       filter.property_type = types.length === 1 ? types[0] : { $in: types }
