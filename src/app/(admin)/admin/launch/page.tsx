@@ -39,6 +39,13 @@ interface LaunchReadiness {
   score: number
   status: 'ready' | 'almost_ready' | 'not_ready'
   generated_at: string
+  launch_mode: 'controlled_pilot'
+  public_launch_target: {
+    active_listings: number
+    verified_listers: number
+    tour_coverage: number
+    payment_tested: boolean
+  }
   metrics: {
     total_listings: number
     active_listings: number
@@ -52,6 +59,7 @@ interface LaunchReadiness {
     tour_coverage: number
     proof_coverage: number
     total_listers: number
+    active_listers: number
     verified_listers: number
     verified_lister_rate: number
     pending_verifications: number
@@ -62,6 +70,8 @@ interface LaunchReadiness {
     pending_viewings: number
     successful_payments: number
     failed_payments: number
+    payment_configured: boolean
+    payment_mode: 'live' | 'test' | 'missing'
   }
   checks: ReadinessCheck[]
   latest_listings: Array<{
@@ -90,13 +100,13 @@ async function adminRequest(path: string) {
 
 const statusCopy = {
   ready: {
-    label: 'Ready for controlled launch',
-    body: 'The basics are healthy. Start with one school and keep watching reports, stale listings, and verification.',
+    label: 'Ready for controlled pilot',
+    body: 'The basics are healthy enough to invite a small group around one school. Keep the launch tight while you grow supply and KYC coverage.',
     color: 'text-emerald-300',
   },
   almost_ready: {
     label: 'Almost ready',
-    body: 'A few items need attention before a public push. Fix the warnings and launch with a small student group.',
+    body: 'A few items need attention before inviting students. Fix the warnings, then launch with a small school group.',
     color: 'text-amber-300',
   },
   not_ready: {
@@ -189,9 +199,9 @@ function LaunchContent() {
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300">
                   <Gauge className="h-6 w-6" />
                 </div>
-                <h1 className="text-2xl font-bold text-white">Launch readiness</h1>
+                <h1 className="text-2xl font-bold text-white">Pilot launch readiness</h1>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-                  A quick operational view of whether Spacia can handle real students, real landlords, and real trust issues.
+                  A quick operational view of whether Spacia can handle a controlled first launch with real students, real landlords, and real trust issues.
                 </p>
               </div>
               <div className="rounded-2xl border border-zinc-800 bg-zinc-950 px-5 py-4 text-left sm:text-right">
@@ -228,13 +238,13 @@ function LaunchContent() {
 
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Active listings" value={data.metrics.active_listings} icon={Home} tone="indigo" />
+          <MetricCard label="Active listers" value={data.metrics.active_listers} icon={Users} tone="indigo" />
           <MetricCard label="Verified listers" value={data.metrics.verified_listers} icon={ShieldCheck} tone="emerald" />
           <MetricCard label="Open reports" value={data.metrics.open_reports} icon={Flag} tone={data.metrics.open_reports ? 'red' : 'emerald'} />
           <MetricCard label="Pending viewings" value={data.metrics.pending_viewings} icon={Clock} tone={data.metrics.pending_viewings ? 'amber' : 'indigo'} />
           <MetricCard label="Photo coverage" value={data.metrics.photo_coverage} icon={ImageIcon} tone="indigo" suffix="%" />
           <MetricCard label="3D/360 coverage" value={data.metrics.tour_coverage} icon={Video} tone="indigo" suffix="%" />
-          <MetricCard label="Successful payments" value={data.metrics.successful_payments} icon={CreditCard} tone={data.metrics.successful_payments ? 'emerald' : 'amber'} />
-          <MetricCard label="Total listers" value={data.metrics.total_listers} icon={Users} tone="indigo" />
+          <MetricCard label={`${data.metrics.payment_mode} payments`} value={data.metrics.payment_configured ? 1 : 0} icon={CreditCard} tone={data.metrics.payment_configured ? 'emerald' : 'red'} />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -267,6 +277,28 @@ function LaunchContent() {
           </section>
 
           <aside className="space-y-4">
+            <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
+              <h2 className="font-semibold text-white">Public launch targets</h2>
+              <div className="mt-4 space-y-3 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">Active listings</span>
+                  <span className="font-medium text-white">{data.metrics.active_listings}/{data.public_launch_target.active_listings}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">Verified listers</span>
+                  <span className="font-medium text-white">{data.metrics.verified_listers}/{data.public_launch_target.verified_listers}</span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">3D/360 coverage</span>
+                  <span className="font-medium text-white">{data.metrics.tour_coverage}%/{data.public_launch_target.tour_coverage}%</span>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-zinc-500">Payment mode</span>
+                  <span className="font-medium capitalize text-white">{data.metrics.payment_mode}</span>
+                </div>
+              </div>
+            </section>
+
             <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
               <h2 className="font-semibold text-white">Quick actions</h2>
               <div className="mt-4 space-y-2">

@@ -26,6 +26,10 @@ export async function getLaunchReadiness(req: Request, res: Response) {
   try {
     const staleSince = new Date()
     staleSince.setDate(staleSince.getDate() - 14)
+    const paystackKey = process.env.PAYSTACK_SECRET_KEY || ''
+    const clientUrl = process.env.CLIENT_URL || ''
+    const paymentConfigured = paystackKey.startsWith('sk_') && Boolean(clientUrl)
+    const paymentMode = paystackKey.startsWith('sk_live_') ? 'live' : paystackKey.startsWith('sk_test_') ? 'test' : 'missing'
 
     const [
       totalListings,
@@ -47,6 +51,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
       successfulPayments,
       failedPayments,
       latestListings,
+      activeListerIds,
     ] = await Promise.all([
       Listing.countDocuments(),
       Listing.countDocuments({ status: 'active' }),
@@ -85,6 +90,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
         .select('title status nearest_university nearest_gate availability_confirmed_at proof_verified photos tour_url has_360_tour createdAt')
         .sort({ createdAt: -1 })
         .limit(5),
+      Listing.distinct('landlord_id', { status: 'active' }),
     ])
 
     const photoCoverage = totalListings > 0 ? Math.round((listingsWithPhotos / totalListings) * 100) : 0
@@ -92,23 +98,24 @@ export async function getLaunchReadiness(req: Request, res: Response) {
     const proofCoverage = totalListings > 0 ? Math.round((listingsWithProof / totalListings) * 100) : 0
     const verifiedListerRate = totalListers > 0 ? Math.round((verifiedListers / totalListers) * 100) : 0
     const staleRate = activeListings > 0 ? Math.round((staleListings / activeListings) * 100) : 0
+    const activeListers = activeListerIds.length
 
     const checks = [
       {
         key: 'listing_supply',
-        label: 'Launch listing supply',
-        status: activeListings >= 20 ? 'pass' : activeListings >= 10 ? 'warn' : 'fail',
+        label: 'Pilot listing supply',
+        status: activeListings >= 3 ? 'pass' : activeListings >= 1 ? 'warn' : 'fail',
         value: activeListings,
-        target: 20,
-        detail: 'Aim for 20+ active listings before pushing students hard.',
+        target: 3,
+        detail: 'A controlled launch can start with 3+ active listings for one school. Aim for 20+ before a public push.',
       },
       {
-        key: 'verified_listers',
-        label: 'Verified listers',
-        status: verifiedListers >= 5 && verifiedListerRate >= 50 ? 'pass' : verifiedListers >= 2 ? 'warn' : 'fail',
-        value: verifiedListers,
-        target: 5,
-        detail: `${verifiedListerRate}% of landlords/agents are verified.`,
+        key: 'lister_accountability',
+        label: 'Lister accountability',
+        status: activeListers >= 3 && openReports === 0 ? 'pass' : activeListers >= 1 ? 'warn' : 'fail',
+        value: activeListers,
+        target: 3,
+        detail: `${verifiedListers} formally verified lister${verifiedListers === 1 ? '' : 's'}; ${verifiedListerRate}% KYC rate. Push KYC before wider launch.`,
       },
       {
         key: 'ghost_listing_risk',
@@ -147,10 +154,12 @@ export async function getLaunchReadiness(req: Request, res: Response) {
       {
         key: 'payment_path',
         label: 'Payment path',
-        status: successfulPayments > 0 ? 'pass' : failedPayments > 0 ? 'warn' : 'fail',
-        value: successfulPayments,
+        status: paymentConfigured ? 'pass' : failedPayments > 0 ? 'warn' : 'fail',
+        value: paymentConfigured ? 1 : successfulPayments,
         target: 1,
-        detail: `${failedPayments} failed payment${failedPayments === 1 ? '' : 's'} recorded.`,
+        detail: paymentConfigured
+          ? `Paystack is configured in ${paymentMode} mode. ${successfulPayments} successful payment${successfulPayments === 1 ? '' : 's'} recorded.`
+          : `${failedPayments} failed payment${failedPayments === 1 ? '' : 's'} recorded and Paystack is not configured.`,
       },
     ]
 
@@ -162,6 +171,13 @@ export async function getLaunchReadiness(req: Request, res: Response) {
       score,
       status: failed === 0 && warnings <= 1 ? 'ready' : failed <= 1 ? 'almost_ready' : 'not_ready',
       generated_at: new Date(),
+      launch_mode: 'controlled_pilot',
+      public_launch_target: {
+        active_listings: 20,
+        verified_listers: 5,
+        tour_coverage: 30,
+        payment_tested: true,
+      },
       metrics: {
         total_listings: totalListings,
         active_listings: activeListings,
@@ -175,6 +191,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
         tour_coverage: tourCoverage,
         proof_coverage: proofCoverage,
         total_listers: totalListers,
+        active_listers: activeListers,
         verified_listers: verifiedListers,
         verified_lister_rate: verifiedListerRate,
         pending_verifications: pendingVerifications,
@@ -185,6 +202,8 @@ export async function getLaunchReadiness(req: Request, res: Response) {
         pending_viewings: pendingViewings,
         successful_payments: successfulPayments,
         failed_payments: failedPayments,
+        payment_configured: paymentConfigured,
+        payment_mode: paymentMode,
       },
       checks,
       latest_listings: latestListings,
