@@ -7,6 +7,7 @@ import Payment from '../models/Payment'
 import Viewing from '../models/Viewing'
 import { AuthRequest } from '../middleware/auth'
 import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
+import { seedPilotListings } from '../utils/pilotSeed'
 
 export async function getStats(req: Request, res: Response) {
   try {
@@ -17,6 +18,15 @@ export async function getStats(req: Request, res: Response) {
       Report.countDocuments({ status: 'pending' }),
     ])
     res.json({ users, listings, pending_verifications, open_reports })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function seedPilotData(req: Request, res: Response) {
+  try {
+    const result = await seedPilotListings()
+    res.json({ message: 'Pilot listings seeded', ...result })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
