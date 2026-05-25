@@ -2,6 +2,9 @@ import { Request, Response } from 'express'
 import User from '../models/User'
 import Listing from '../models/Listing'
 import Report from '../models/Report'
+import Conversation from '../models/Conversation'
+import Payment from '../models/Payment'
+import Viewing from '../models/Viewing'
 import { AuthRequest } from '../middleware/auth'
 import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
 
@@ -14,6 +17,178 @@ export async function getStats(req: Request, res: Response) {
       Report.countDocuments({ status: 'pending' }),
     ])
     res.json({ users, listings, pending_verifications, open_reports })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function getLaunchReadiness(req: Request, res: Response) {
+  try {
+    const staleSince = new Date()
+    staleSince.setDate(staleSince.getDate() - 14)
+
+    const [
+      totalListings,
+      activeListings,
+      pendingListings,
+      flaggedListings,
+      staleListings,
+      listingsWithPhotos,
+      listingsWithTours,
+      listingsWithProof,
+      totalListers,
+      verifiedListers,
+      pendingVerifications,
+      openReports,
+      seriousOpenReports,
+      conversations,
+      viewings,
+      pendingViewings,
+      successfulPayments,
+      failedPayments,
+      latestListings,
+    ] = await Promise.all([
+      Listing.countDocuments(),
+      Listing.countDocuments({ status: 'active' }),
+      Listing.countDocuments({ status: 'pending' }),
+      Listing.countDocuments({ status: 'flagged' }),
+      Listing.countDocuments({
+        status: 'active',
+        $or: [
+          { availability_confirmed_at: { $exists: false } },
+          { availability_confirmed_at: { $lt: staleSince } },
+        ],
+      }),
+      Listing.countDocuments({ 'photos.0': { $exists: true } }),
+      Listing.countDocuments({
+        $or: [
+          { has_360_tour: true },
+          { tour_url: { $exists: true, $ne: '' } },
+          { 'tour_photos.0': { $exists: true } },
+        ],
+      }),
+      Listing.countDocuments({ proof_verified: true }),
+      User.countDocuments({ role: { $in: ['landlord', 'agent'] } }),
+      User.countDocuments({ role: { $in: ['landlord', 'agent'] }, verification_status: 'verified' }),
+      User.countDocuments({ verification_status: 'pending' }),
+      Report.countDocuments({ status: { $in: ['pending', 'reviewing'] } }),
+      Report.countDocuments({
+        status: { $in: ['pending', 'reviewing'] },
+        reason: { $in: ['scam', 'fake_listing', 'already_rented', 'unsafe_agent', 'hidden_fee'] },
+      }),
+      Conversation.countDocuments(),
+      Viewing.countDocuments(),
+      Viewing.countDocuments({ status: 'pending' }),
+      Payment.countDocuments({ status: 'success' }),
+      Payment.countDocuments({ status: 'failed' }),
+      Listing.find()
+        .select('title status nearest_university nearest_gate availability_confirmed_at proof_verified photos tour_url has_360_tour createdAt')
+        .sort({ createdAt: -1 })
+        .limit(5),
+    ])
+
+    const photoCoverage = totalListings > 0 ? Math.round((listingsWithPhotos / totalListings) * 100) : 0
+    const tourCoverage = totalListings > 0 ? Math.round((listingsWithTours / totalListings) * 100) : 0
+    const proofCoverage = totalListings > 0 ? Math.round((listingsWithProof / totalListings) * 100) : 0
+    const verifiedListerRate = totalListers > 0 ? Math.round((verifiedListers / totalListers) * 100) : 0
+    const staleRate = activeListings > 0 ? Math.round((staleListings / activeListings) * 100) : 0
+
+    const checks = [
+      {
+        key: 'listing_supply',
+        label: 'Launch listing supply',
+        status: activeListings >= 20 ? 'pass' : activeListings >= 10 ? 'warn' : 'fail',
+        value: activeListings,
+        target: 20,
+        detail: 'Aim for 20+ active listings before pushing students hard.',
+      },
+      {
+        key: 'verified_listers',
+        label: 'Verified listers',
+        status: verifiedListers >= 5 && verifiedListerRate >= 50 ? 'pass' : verifiedListers >= 2 ? 'warn' : 'fail',
+        value: verifiedListers,
+        target: 5,
+        detail: `${verifiedListerRate}% of landlords/agents are verified.`,
+      },
+      {
+        key: 'ghost_listing_risk',
+        label: 'Ghost listing risk',
+        status: staleListings === 0 ? 'pass' : staleRate <= 20 ? 'warn' : 'fail',
+        value: staleListings,
+        target: 0,
+        detail: 'Active listings should be confirmed within the last 14 days.',
+      },
+      {
+        key: 'open_reports',
+        label: 'Open trust reports',
+        status: seriousOpenReports === 0 && openReports <= 2 ? 'pass' : seriousOpenReports <= 1 ? 'warn' : 'fail',
+        value: openReports,
+        target: 0,
+        detail: `${seriousOpenReports} serious report${seriousOpenReports === 1 ? '' : 's'} need attention.`,
+      },
+      {
+        key: 'media_quality',
+        label: 'Photo coverage',
+        status: photoCoverage >= 90 ? 'pass' : photoCoverage >= 70 ? 'warn' : 'fail',
+        value: photoCoverage,
+        target: 90,
+        suffix: '%',
+        detail: 'Listings need photos so students do not bounce.',
+      },
+      {
+        key: 'tour_coverage',
+        label: '3D/360 tour coverage',
+        status: tourCoverage >= 30 ? 'pass' : tourCoverage >= 10 ? 'warn' : 'fail',
+        value: tourCoverage,
+        target: 30,
+        suffix: '%',
+        detail: "This is one of Spacia's strongest differentiators.",
+      },
+      {
+        key: 'payment_path',
+        label: 'Payment path',
+        status: successfulPayments > 0 ? 'pass' : failedPayments > 0 ? 'warn' : 'fail',
+        value: successfulPayments,
+        target: 1,
+        detail: `${failedPayments} failed payment${failedPayments === 1 ? '' : 's'} recorded.`,
+      },
+    ]
+
+    const failed = checks.filter((check) => check.status === 'fail').length
+    const warnings = checks.filter((check) => check.status === 'warn').length
+    const score = Math.max(0, Math.round(((checks.length - failed - warnings * 0.5) / checks.length) * 100))
+
+    res.json({
+      score,
+      status: failed === 0 && warnings <= 1 ? 'ready' : failed <= 1 ? 'almost_ready' : 'not_ready',
+      generated_at: new Date(),
+      metrics: {
+        total_listings: totalListings,
+        active_listings: activeListings,
+        pending_listings: pendingListings,
+        flagged_listings: flaggedListings,
+        stale_listings: staleListings,
+        listings_with_photos: listingsWithPhotos,
+        listings_with_tours: listingsWithTours,
+        proof_verified_listings: listingsWithProof,
+        photo_coverage: photoCoverage,
+        tour_coverage: tourCoverage,
+        proof_coverage: proofCoverage,
+        total_listers: totalListers,
+        verified_listers: verifiedListers,
+        verified_lister_rate: verifiedListerRate,
+        pending_verifications: pendingVerifications,
+        open_reports: openReports,
+        serious_open_reports: seriousOpenReports,
+        conversations,
+        viewings,
+        pending_viewings: pendingViewings,
+        successful_payments: successfulPayments,
+        failed_payments: failedPayments,
+      },
+      checks,
+      latest_listings: latestListings,
+    })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }

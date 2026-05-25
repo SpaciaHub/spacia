@@ -2,7 +2,7 @@ import { Router } from 'express'
 import {
   getStats, getVerificationQueue, updateVerification,
   getReports, updateReport, getUsers, toggleUserStatus,
-  getAllListings, adminUpdateListing, updateListingProof,
+  getAllListings, adminUpdateListing, updateListingProof, getLaunchReadiness,
 } from '../controllers/admin.controller'
 import { authenticate, requireRole } from '../middleware/auth'
 
@@ -11,6 +11,7 @@ const router = Router()
 router.use(authenticate, requireRole('admin'))
 
 router.get('/stats', getStats)
+router.get('/launch-readiness', getLaunchReadiness)
 router.get('/verifications', getVerificationQueue)
 router.patch('/verifications/:id', updateVerification)
 router.get('/reports', getReports)

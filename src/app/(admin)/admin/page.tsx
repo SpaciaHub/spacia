@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Users, Home, Flag, Clock, Shield, ArrowRight } from 'lucide-react'
+import { Users, Home, Flag, Clock, Shield, ArrowRight, Gauge } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { API_BASE_URL } from '@/lib/api'
 
@@ -68,6 +68,17 @@ function AdminContent() {
 
         {/* Action cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Link href="/admin/launch" className="bg-indigo-500/10 border border-indigo-500/30 rounded-2xl p-6 hover:border-indigo-400 transition-colors group">
+            <div className="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center mb-3">
+              <Gauge className="w-5 h-5 text-indigo-300" />
+            </div>
+            <h2 className="font-semibold text-white mb-1">Launch readiness</h2>
+            <p className="text-sm text-zinc-400 mb-4">Check supply, trust, media, payments, reports, and stale listing risk before launch</p>
+            <span className="flex items-center gap-1 text-sm text-indigo-300 font-medium group-hover:gap-2 transition-all">
+              Open command center <ArrowRight className="w-4 h-4" />
+            </span>
+          </Link>
+
           {/* Verification queue — highlighted if there are pending */}
           <Link
             href="/admin/verifications"
