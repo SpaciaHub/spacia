@@ -4,6 +4,7 @@ import Report from '../models/Report'
 import Review from '../models/Review'
 import User from '../models/User'
 import Viewing from '../models/Viewing'
+import { buildProofRank, ProofRank } from './proofRank'
 
 export interface ListerTrustSummary {
   rating: number | null
@@ -16,6 +17,8 @@ export interface ListerTrustSummary {
   verification_status: string
   trust_score: number
 }
+
+export type { ProofRank }
 
 const EMPTY_SUMMARY: ListerTrustSummary = {
   rating: null,
@@ -150,6 +153,7 @@ export async function attachListerTrust<T extends any>(items: T[]) {
     }
 
     plain.trust_summary = summary
+    plain.proof_rank = buildProofRank(plain, summary)
     return plain
   })
 }

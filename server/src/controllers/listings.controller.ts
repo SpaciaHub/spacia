@@ -116,6 +116,7 @@ export async function getListings(req: Request, res: Response) {
         const bFresh = b.availability_confirmed_at ? new Date(b.availability_confirmed_at).getTime() : 0
 
         return (
+          (b.proof_rank?.score ?? 0) - (a.proof_rank?.score ?? 0) ||
           bVerified - aVerified ||
           (b.trust_summary?.trust_score ?? 0) - (a.trust_summary?.trust_score ?? 0) ||
           bFresh - aFresh

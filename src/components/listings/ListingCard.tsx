@@ -36,6 +36,7 @@ export interface ListingData {
   availability_confirmed_at?: string
   proof_verified?: boolean
   trust_summary?: ListerTrustSummary
+  proof_rank?: ProofRank
 }
 
 interface ListerTrustSummary {
@@ -48,6 +49,13 @@ interface ListerTrustSummary {
   confirmed_viewings: number
   verification_status: string
   trust_score: number
+}
+
+interface ProofRank {
+  score: number
+  tier: 'High Trust' | 'Strong' | 'Needs Review' | 'Risky'
+  reasons: string[]
+  warnings: string[]
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -116,6 +124,14 @@ function inspectionScore(listing: ListingData, verified: boolean) {
   )
 }
 
+function proofTone(rank?: ProofRank) {
+  const score = rank?.score ?? 0
+  if (score >= 85) return { border: 'border-emerald-400/50', text: 'text-emerald-300', bar: 'bg-emerald-400', glow: 'glow-emerald' }
+  if (score >= 70) return { border: 'border-indigo-400/45', text: 'text-indigo-300', bar: 'bg-indigo-400', glow: '' }
+  if (score >= 50) return { border: 'border-amber-400/45', text: 'text-amber-300', bar: 'bg-amber-400', glow: '' }
+  return { border: 'border-red-400/45', text: 'text-red-300', bar: 'bg-red-400', glow: '' }
+}
+
 export default function ListingCard({
   listing,
   initialSaved = false,
@@ -126,7 +142,14 @@ export default function ListingCard({
   const { user } = useAuth()
   const verified = listing.landlord_id?.verification_status === 'verified'
   const totalMoveInCost = listing.total_move_in_cost ?? listing.price_per_year
-  const score = inspectionScore(listing, verified)
+  const fallbackScore = inspectionScore(listing, verified)
+  const proofRank = listing.proof_rank ?? {
+    score: fallbackScore,
+    tier: fallbackScore >= 85 ? 'High Trust' : fallbackScore >= 70 ? 'Strong' : fallbackScore >= 50 ? 'Needs Review' : 'Risky',
+    reasons: [],
+    warnings: [],
+  } satisfies ProofRank
+  const proof = proofTone(proofRank)
   const hasTour = Boolean(listing.tour_photos?.length || listing.tour_url || listing.has_360_tour)
   const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
   const freshness = freshnessLabel(listing.availability_confirmed_at)
@@ -167,25 +190,17 @@ export default function ListingCard({
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.4, delay: 0.1 }}
-          className={`absolute left-2 top-2 flex max-w-[calc(100%-3rem)] items-center gap-1 rounded-full border bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm sm:text-xs ${
-            score >= 70
-              ? 'border-emerald-400/40 text-emerald-300 glow-emerald'
-              : score >= 45
-              ? 'border-amber-400/40 text-amber-300'
-              : 'border-zinc-500/40 text-zinc-400'
-          }`}
+          className={`absolute left-2 top-2 flex max-w-[calc(100%-3rem)] items-center gap-1 rounded-full border bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm sm:text-xs ${proof.border} ${proof.text} ${proof.glow}`}
         >
           <BadgeCheck className="h-3 w-3 shrink-0" />
-          <span className="truncate">{score}% worth seeing</span>
+          <span className="truncate">ProofRank {proofRank.score} · {proofRank.tier}</span>
         </motion.div>
         {/* Animated score bar */}
         <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-black/30">
           <motion.div
-            className={`h-full origin-left ${
-              score >= 70 ? 'bg-emerald-400' : score >= 45 ? 'bg-amber-400' : 'bg-zinc-400'
-            }`}
+            className={`h-full origin-left ${proof.bar}`}
             initial={{ scaleX: 0 }}
-            animate={{ scaleX: score / 100 }}
+            animate={{ scaleX: proofRank.score / 100 }}
             transition={{ duration: 1.1, delay: 0.25, ease: [0.25, 1, 0.5, 1] }}
           />
         </div>
@@ -274,6 +289,11 @@ export default function ListingCard({
             <span>{trust.confirmed_viewings} confirmed viewing{trust.confirmed_viewings === 1 ? '' : 's'}</span>
             <span>{trust.trust_score}% lister trust</span>
           </div>
+        )}
+        {(proofRank.reasons[0] || proofRank.warnings[0]) && (
+          <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-[11px] leading-4 text-zinc-400">
+            {proofRank.reasons[0] ?? proofRank.warnings[0]}
+          </p>
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
           <span className="flex min-w-0 items-center gap-1">

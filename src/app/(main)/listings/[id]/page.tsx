@@ -32,6 +32,13 @@ interface ListerTrustSummary {
   trust_score: number
 }
 
+interface ProofRank {
+  score: number
+  tier: 'High Trust' | 'Strong' | 'Needs Review' | 'Risky'
+  reasons: string[]
+  warnings: string[]
+}
+
 interface Listing {
   _id: string
   title: string
@@ -69,6 +76,7 @@ interface Listing {
   availability_confirmed_at?: string
   proof_verified?: boolean
   trust_summary?: ListerTrustSummary
+  proof_rank?: ProofRank
 }
 
 interface Review {
@@ -193,6 +201,34 @@ function inspectionScore(listing: Listing, verified: boolean) {
     (listing.proof_verified ? 10 : 0) +
     (updatedDays <= 14 ? 10 : 0)
   )
+}
+
+function proofTone(rank?: ProofRank) {
+  const score = rank?.score ?? 0
+  if (score >= 85) return {
+    border: 'border-emerald-500/25',
+    bg: 'bg-emerald-500/5',
+    text: 'text-emerald-300',
+    bar: 'bg-emerald-400',
+  }
+  if (score >= 70) return {
+    border: 'border-indigo-500/25',
+    bg: 'bg-indigo-500/5',
+    text: 'text-indigo-300',
+    bar: 'bg-indigo-400',
+  }
+  if (score >= 50) return {
+    border: 'border-amber-500/25',
+    bg: 'bg-amber-500/5',
+    text: 'text-amber-300',
+    bar: 'bg-amber-400',
+  }
+  return {
+    border: 'border-red-500/25',
+    bg: 'bg-red-500/5',
+    text: 'text-red-300',
+    bar: 'bg-red-400',
+  }
 }
 
 function StarRow({ value, onChange, size = 5 }: { value: number; onChange?: (v: number) => void; size?: number }) {
@@ -456,7 +492,14 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     { label: 'Service charge', value: listing.service_charge ?? 0 },
     { label: 'Other fees', value: listing.other_fees ?? 0 },
   ]
-  const score = inspectionScore(listing, verified)
+  const fallbackScore = inspectionScore(listing, verified)
+  const proofRank = listing.proof_rank ?? {
+    score: fallbackScore,
+    tier: fallbackScore >= 85 ? 'High Trust' : fallbackScore >= 70 ? 'Strong' : fallbackScore >= 50 ? 'Needs Review' : 'Risky',
+    reasons: [],
+    warnings: [],
+  } satisfies ProofRank
+  const proofToneClasses = proofTone(proofRank)
   const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
   const freshness = freshnessLabel(listing.availability_confirmed_at)
   const riskFlags = [
@@ -688,13 +731,16 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             )}
 
             <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                <div className="mb-2 flex items-center gap-2 text-emerald-300">
+              <div className={`rounded-2xl border p-4 ${proofToneClasses.border} ${proofToneClasses.bg}`}>
+                <div className={`mb-2 flex items-center gap-2 ${proofToneClasses.text}`}>
                   <BadgeCheck className="h-4 w-4" />
-                  <span className="text-sm font-semibold">Inspection worthiness</span>
+                  <span className="text-sm font-semibold">ProofRank</span>
                 </div>
-                <p className="text-3xl font-bold text-white">{score}%</p>
-                <p className="mt-1 text-xs text-zinc-500">Based on proof, freshness, cost clarity, verification, and media.</p>
+                <p className="text-3xl font-bold text-white">{proofRank.score}</p>
+                <p className={`mt-1 text-sm font-semibold ${proofToneClasses.text}`}>{proofRank.tier}</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                  <div className={`h-full rounded-full ${proofToneClasses.bar}`} style={{ width: `${proofRank.score}%` }} />
+                </div>
               </div>
               <div className={`rounded-2xl border p-4 ${
                 freshness.tone === 'good'
@@ -722,6 +768,44 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <p className="mt-2 text-xs leading-5 text-zinc-500">
                   {listing.route_note || `${listing.distance_minutes} min walk from campus area.`}
                 </p>
+              </div>
+            </div>
+
+            <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="font-semibold text-white">Why this ProofRank?</h2>
+                  <p className="mt-1 text-sm leading-5 text-zinc-500">
+                    Spacia scores listings using lister accountability, proof media, fee transparency, availability freshness, reports, and viewing history.
+                  </p>
+                </div>
+                <span className={`w-fit rounded-full border px-3 py-1 text-xs font-semibold ${proofToneClasses.border} ${proofToneClasses.bg} ${proofToneClasses.text}`}>
+                  {proofRank.score}/100
+                </span>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-emerald-300">Positive signals</p>
+                  <div className="space-y-2">
+                    {(proofRank.reasons.length ? proofRank.reasons : ['Basic listing details available']).map((reason) => (
+                      <div key={reason} className="flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-100">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                        {reason}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-300">Caution signals</p>
+                  <div className="space-y-2">
+                    {(proofRank.warnings.length ? proofRank.warnings : ['No major caution signals right now']).map((warning) => (
+                      <div key={warning} className="flex items-start gap-2 rounded-xl border border-amber-500/15 bg-amber-500/5 px-3 py-2 text-sm text-amber-100">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                        {warning}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 

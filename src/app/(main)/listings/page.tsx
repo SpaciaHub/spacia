@@ -10,7 +10,7 @@ import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 
 const SORT_OPTIONS = [
-  { label: 'Verified first', value: 'verified' },
+  { label: 'ProofRank first', value: 'verified' },
   { label: 'Newest', value: 'newest' },
   { label: 'Price: Low to High', value: 'price_asc' },
   { label: 'Price: High to Low', value: 'price_desc' },
