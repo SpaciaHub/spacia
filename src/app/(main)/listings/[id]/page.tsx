@@ -75,6 +75,9 @@ interface Listing {
   updatedAt?: string
   availability_confirmed_at?: string
   proof_verified?: boolean
+  visited_by_spacia?: boolean
+  is_demo?: boolean
+  suspicious?: boolean
   trust_summary?: ListerTrustSummary
   proof_rank?: ProofRank
 }
@@ -693,6 +696,21 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       Proof verified
                     </span>
                   )}
+                  {listing.visited_by_spacia && (
+                    <span className="bg-emerald-500/10 text-emerald-300 text-xs font-medium px-2 py-0.5 rounded-full border border-emerald-500/30">
+                      Visited by Spacia
+                    </span>
+                  )}
+                  {listing.is_demo && (
+                    <span className="bg-amber-500/10 text-amber-300 text-xs font-medium px-2 py-0.5 rounded-full border border-amber-500/30">
+                      Pilot demo
+                    </span>
+                  )}
+                  {listing.suspicious && (
+                    <span className="bg-red-500/10 text-red-300 text-xs font-medium px-2 py-0.5 rounded-full border border-red-500/30">
+                      Needs review
+                    </span>
+                  )}
                 </div>
                 <h1 className="text-2xl font-bold text-white mb-1">{listing.title}</h1>
                 <div className="flex items-center gap-4 text-sm text-zinc-400 flex-wrap">
@@ -724,6 +742,20 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                     </p>
                     <p className="mt-1 text-xs leading-5 text-red-100/75">
                       Spacia recommends reviewing the lister profile and avoiding any payment until the issue is cleared.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {listing.is_demo && (
+              <div className="mb-6 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4">
+                <div className="flex gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-100">Pilot demo listing</p>
+                    <p className="mt-1 text-xs leading-5 text-amber-100/75">
+                      This listing is being used to test the Spacia pilot experience. Confirm availability directly before visiting or paying anyone.
                     </p>
                   </div>
                 </div>

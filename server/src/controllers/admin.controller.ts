@@ -338,10 +338,16 @@ export async function adminUpdateListing(req: AuthRequest, res: Response) {
 
 export async function updateListingProof(req: AuthRequest, res: Response) {
   try {
-    const { proof_verified } = req.body
+    const { proof_verified, visited_by_spacia, is_demo, suspicious } = req.body
+    const update: any = {}
+    if (typeof proof_verified === 'boolean') update.proof_verified = proof_verified
+    if (typeof visited_by_spacia === 'boolean') update.visited_by_spacia = visited_by_spacia
+    if (typeof is_demo === 'boolean') update.is_demo = is_demo
+    if (typeof suspicious === 'boolean') update.suspicious = suspicious
+
     const listing = await Listing.findByIdAndUpdate(
       req.params.id,
-      { proof_verified: Boolean(proof_verified) },
+      update,
       { new: true }
     ).populate('landlord_id', 'full_name email verification_status')
     if (!listing) return res.status(404).json({ message: 'Listing not found' })

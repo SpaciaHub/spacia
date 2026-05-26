@@ -35,6 +35,9 @@ export interface ListingData {
   updatedAt?: string
   availability_confirmed_at?: string
   proof_verified?: boolean
+  visited_by_spacia?: boolean
+  is_demo?: boolean
+  suspicious?: boolean
   trust_summary?: ListerTrustSummary
   proof_rank?: ProofRank
 }
@@ -235,6 +238,16 @@ export default function ListingCard({
               No agency fee
             </div>
           )}
+          {listing.visited_by_spacia && (
+            <div className="rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm sm:text-xs">
+              Visited by Spacia
+            </div>
+          )}
+          {listing.is_demo && (
+            <div className="rounded-full border border-amber-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-amber-300 backdrop-blur-sm sm:text-xs">
+              Pilot demo
+            </div>
+          )}
         </div>
       </div>
 
@@ -250,6 +263,9 @@ export default function ListingCard({
                 <Shield className="h-3 w-3" />
                 Verified
               </span>
+            )}
+            {listing.suspicious && (
+              <span className="text-xs font-medium text-red-300">Needs review</span>
             )}
           </div>
         </div>

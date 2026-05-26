@@ -45,6 +45,9 @@ export interface IListing extends Document {
   inquiries: number
   availability_confirmed_at?: Date
   proof_verified: boolean
+  visited_by_spacia: boolean
+  is_demo: boolean
+  suspicious: boolean
 }
 
 const ListingSchema = new Schema<IListing>({
@@ -104,6 +107,9 @@ const ListingSchema = new Schema<IListing>({
   inquiries: { type: Number, default: 0 },
   availability_confirmed_at: { type: Date, default: Date.now },
   proof_verified: { type: Boolean, default: false },
+  visited_by_spacia: { type: Boolean, default: false },
+  is_demo: { type: Boolean, default: false },
+  suspicious: { type: Boolean, default: false },
 }, { timestamps: true })
 
 ListingSchema.index({ nearest_university: 1, status: 1 })

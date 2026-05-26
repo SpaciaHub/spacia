@@ -160,6 +160,9 @@ export async function seedPilotListings() {
           inquiries: 2 + photoIndex,
           availability_confirmed_at: new Date(),
           proof_verified: lister_type === 'direct_owner',
+          visited_by_spacia: lister_type === 'direct_owner',
+          is_demo: true,
+          suspicious: false,
         },
       },
       { upsert: true }

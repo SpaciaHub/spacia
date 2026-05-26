@@ -36,7 +36,7 @@ function tier(score: number): ProofRank['tier'] {
 }
 
 export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofRank {
-  let score = 30
+  let score = 18
   const reasons: string[] = []
   const warnings: string[] = []
   const verification = listing.landlord_id?.verification_status ?? trust?.verification_status
@@ -44,8 +44,18 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   const photos = listing.photos?.length ?? 0
   const proof = proofCount(listing)
 
+  if (listing.suspicious) {
+    score -= 35
+    warnings.push('Flagged suspicious by Spacia')
+  }
+
+  if (listing.is_demo) {
+    score -= 10
+    warnings.push('Pilot demo listing')
+  }
+
   if (verification === 'verified') {
-    score += 18
+    score += 16
     reasons.push('Lister identity verified')
   } else if (verification === 'pending') {
     score += 8
@@ -56,7 +66,7 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   }
 
   if ((trust?.unresolved_reports ?? 0) === 0) {
-    score += 12
+    score += 10
     reasons.push('No open trust reports')
   } else {
     score -= Math.min(30, (trust?.unresolved_reports ?? 0) * 15)
@@ -64,7 +74,7 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   }
 
   if (confirmedDays <= 3) {
-    score += 14
+    score += 12
     reasons.push(confirmedDays === 0 ? 'Availability confirmed today' : `Availability confirmed ${confirmedDays} days ago`)
   } else if (confirmedDays <= 14) {
     score += 8
@@ -88,7 +98,7 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   }
 
   if (photos >= 5) {
-    score += 10
+    score += 8
     reasons.push('Strong photo coverage')
   } else if (photos >= 3) {
     score += 7
@@ -99,14 +109,14 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   }
 
   if (hasTour(listing)) {
-    score += 10
+    score += 9
     reasons.push('3D/360 tour available')
   } else {
     warnings.push('No 3D/360 tour yet')
   }
 
   if (proof >= 5) {
-    score += 12
+    score += 10
     reasons.push('Most room proof areas shown')
   } else if (proof >= 3) {
     score += 7
@@ -117,10 +127,18 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   }
 
   if (listing.proof_verified) {
-    score += 8
+    score += 10
     reasons.push('Room proof verified by admin')
   } else {
+    score -= 8
     warnings.push('Room proof not admin-verified')
+  }
+
+  if (listing.visited_by_spacia) {
+    score += 14
+    reasons.push('Visited by Spacia')
+  } else {
+    warnings.push('Not visited by Spacia yet')
   }
 
   if (listing.lister_type === 'direct_owner') {
