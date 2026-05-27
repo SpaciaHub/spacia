@@ -15,6 +15,7 @@ import viewingsRoutes from './routes/viewings.routes'
 import reportsRoutes from './routes/reports.routes'
 import copilotRoutes from './routes/copilot.routes'
 import listersRoutes from './routes/listers.routes'
+import { startViewingReminderWorker } from './services/viewing-reminders.service'
 
 dotenv.config()
 
@@ -67,5 +68,8 @@ app.use('/api/listers', listersRoutes)
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }))
 
 connectDB().then(() => {
-  app.listen(PORT, () => console.log(`Server running on port ${PORT}`))
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`)
+    startViewingReminderWorker()
+  })
 })

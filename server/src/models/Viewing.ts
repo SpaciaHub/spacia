@@ -7,6 +7,8 @@ export interface IViewing extends Document {
   requested_date: Date
   message?: string
   status: 'pending' | 'confirmed' | 'declined' | 'cancelled'
+  reminder_24h_sent: boolean
+  reminder_2h_sent: boolean
 }
 
 const ViewingSchema = new Schema<IViewing>({
@@ -20,6 +22,8 @@ const ViewingSchema = new Schema<IViewing>({
     enum: ['pending', 'confirmed', 'declined', 'cancelled'],
     default: 'pending',
   },
+  reminder_24h_sent: { type: Boolean, default: false },
+  reminder_2h_sent: { type: Boolean, default: false },
 }, { timestamps: true })
 
 export default mongoose.model<IViewing>('Viewing', ViewingSchema)

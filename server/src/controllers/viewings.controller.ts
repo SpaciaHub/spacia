@@ -69,14 +69,25 @@ export async function getMyViewings(req: AuthRequest, res: Response) {
 
 export async function updateViewingStatus(req: AuthRequest, res: Response) {
   try {
-    const { status } = req.body
+    const { status, requested_date } = req.body
     const { id: userId, role } = req.user!
 
     const filter = role === 'student'
       ? { _id: req.params.id, student_id: userId }
       : { _id: req.params.id, landlord_id: userId }
 
-    const viewing = await Viewing.findOneAndUpdate(filter, { status }, { new: true })
+    const update: any = { status }
+    if (requested_date) {
+      update.requested_date = new Date(requested_date)
+      update.reminder_24h_sent = false
+      update.reminder_2h_sent = false
+    }
+    if (status !== 'confirmed') {
+      update.reminder_24h_sent = false
+      update.reminder_2h_sent = false
+    }
+
+    const viewing = await Viewing.findOneAndUpdate(filter, update, { new: true })
       .populate('listing_id', 'title address')
       .populate('student_id', 'full_name phone')
 

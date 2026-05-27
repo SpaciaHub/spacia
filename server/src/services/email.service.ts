@@ -75,3 +75,55 @@ export async function sendWelcomeEmail(email: string, name: string) {
     `,
   })
 }
+
+export async function sendViewingReminderEmail(
+  email: string,
+  name: string,
+  role: 'student' | 'landlord',
+  viewing: {
+    listingTitle: string
+    address: string
+    requestedDate: Date
+    counterpartName: string
+    windowLabel: string
+  }
+) {
+  const when = viewing.requestedDate.toLocaleString('en-NG', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Lagos',
+  })
+  const dashboardLink = `${CLIENT_URL()}/dashboard/viewings`
+  const roleCopy = role === 'student'
+    ? `You have a viewing with ${viewing.counterpartName}.`
+    : `${viewing.counterpartName} is coming for a viewing.`
+
+  await getResend().emails.send({
+    from: `Spacia <${FROM()}>`,
+    to: email,
+    subject: `Viewing reminder: ${viewing.listingTitle}`,
+    html: `
+      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:16px;">
+        <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>
+        <p style="color:#a5b4fc;font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 18px;">
+          ${viewing.windowLabel} reminder
+        </p>
+        <h2 style="font-size:18px;font-weight:600;margin:0 0 8px;">Viewing coming up</h2>
+        <p style="color:#a1a1aa;font-size:14px;margin:0 0 20px;">
+          Hi ${name.split(' ')[0]}, ${roleCopy}
+        </p>
+        <div style="border:1px solid #27272a;background:#18181b;border-radius:14px;padding:16px;margin:0 0 20px;">
+          <p style="font-size:15px;font-weight:700;margin:0 0 8px;color:#fff;">${viewing.listingTitle}</p>
+          <p style="font-size:13px;color:#a1a1aa;margin:0 0 6px;">${viewing.address}</p>
+          <p style="font-size:13px;color:#fff;margin:0;">${when}</p>
+        </div>
+        <a href="${dashboardLink}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;">
+          View booking
+        </a>
+        <p style="color:#71717a;font-size:12px;line-height:1.6;margin:20px 0 0;">
+          Safety note: confirm the route before leaving, do not pay outside a verified agreement, and report suspicious behavior on Spacia.
+        </p>
+      </div>
+    `,
+  })
+}
