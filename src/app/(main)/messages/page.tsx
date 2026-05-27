@@ -121,9 +121,9 @@ function MessagesContent() {
   }
 
   return (
-    <div className="h-[100dvh] bg-zinc-950 flex overflow-hidden">
+    <div className="h-[100dvh] w-full max-w-full bg-zinc-950 flex overflow-hidden">
       {/* Sidebar */}
-      <div className={`${active ? 'hidden md:flex' : 'flex'} w-full shrink-0 border-r border-zinc-800 flex-col bg-zinc-900 md:w-80`}>
+      <div className={`${active ? 'hidden md:flex' : 'flex'} min-w-0 w-full shrink-0 border-r border-zinc-800 flex-col bg-zinc-900 md:w-80`}>
         <div className="p-4 border-b border-zinc-800">
           <h1 className="font-semibold text-white mb-3">Messages</h1>
           <div className="flex items-center gap-2 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2">
@@ -133,7 +133,7 @@ function MessagesContent() {
               placeholder="Search conversations…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-transparent outline-none text-sm flex-1 text-white placeholder-zinc-500"
+              className="min-w-0 flex-1 bg-transparent text-base text-white placeholder-zinc-500 outline-none sm:text-sm"
             />
           </div>
         </div>
@@ -185,7 +185,7 @@ function MessagesContent() {
 
       {/* Chat window */}
       {active ? (
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 max-w-full">
           {/* Header */}
           <div className="px-4 py-4 border-b border-zinc-800 bg-zinc-900 flex items-center gap-3 sm:px-6">
             <button
@@ -197,10 +197,10 @@ function MessagesContent() {
               <ArrowLeft className="h-4 w-4" />
             </button>
             <Avatar name={otherParticipant(active).full_name} url={otherParticipant(active).avatar_url} />
-            <div>
-              <p className="font-semibold text-white">{otherParticipant(active).full_name}</p>
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-white">{otherParticipant(active).full_name}</p>
               {active.listing_id && (
-                <p className="text-xs text-indigo-400 mt-0.5">{active.listing_id.title}</p>
+                <p className="mt-0.5 truncate text-xs text-indigo-400">{active.listing_id.title}</p>
               )}
             </div>
           </div>
@@ -219,7 +219,7 @@ function MessagesContent() {
                     <p className="text-center text-xs text-zinc-600 my-2">{formatTime(msg.created_at)}</p>
                   )}
                   <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[82vw] px-4 py-2.5 rounded-2xl text-sm leading-relaxed sm:max-w-sm ${
+                    <div className={`max-w-[82vw] break-words whitespace-pre-wrap px-4 py-2.5 rounded-2xl text-sm leading-relaxed sm:max-w-sm ${
                       mine
                         ? 'bg-indigo-600 text-white rounded-br-sm'
                         : 'bg-zinc-800 text-zinc-100 rounded-bl-sm'
@@ -240,7 +240,7 @@ function MessagesContent() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Type a message…"
-              className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="min-w-0 flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
             />
             <button
               type="submit"

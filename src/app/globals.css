@@ -18,6 +18,14 @@ body {
   font-family: var(--font-main);
 }
 
+@media (max-width: 640px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 .light,
 [data-theme='light'] {
   color-scheme: light;
