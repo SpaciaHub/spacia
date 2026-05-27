@@ -3,15 +3,27 @@ import Listing from '../models/Listing'
 
 const UNIVERSITY_ALIASES: Record<string, string> = {
   unilag: 'UNILAG',
+  'university of lagos': 'UNILAG',
   lagos: 'UNILAG',
   ui: 'UI',
+  'university of ibadan': 'UI',
   ibadan: 'UI',
   abu: 'ABU',
+  'ahmadu bello': 'ABU',
   zaria: 'ABU',
   unn: 'UNN',
+  nsukka: 'UNN',
   oau: 'OAU',
+  obafemi: 'OAU',
+  'obafemi awolowo': 'OAU',
+  ife: 'OAU',
+  'ile ife': 'OAU',
+  'ile-ife': 'OAU',
   lasu: 'LASU',
+  'lagos state university': 'LASU',
   futa: 'FUTA',
+  'federal university of technology akure': 'FUTA',
+  akure: 'FUTA',
 }
 
 const PROPERTY_ALIASES: Array<{ words: string[]; value: string; label: string }> = [
@@ -44,7 +56,9 @@ function parseBudget(text: string) {
 
 function parsePreferences(prompt: string) {
   const text = prompt.toLowerCase()
-  const university = Object.entries(UNIVERSITY_ALIASES).find(([key]) => text.includes(key))?.[1]
+  const university = Object.entries(UNIVERSITY_ALIASES)
+    .sort(([a], [b]) => b.length - a.length)
+    .find(([key]) => new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text))?.[1]
   const property = PROPERTY_ALIASES.find((item) => item.words.some((word) => text.includes(word)))
   const noAgency = /no agency|without agency|direct landlord|direct owner|no agent/.test(text)
   const verifiedOnly = /verified|safe|trusted|legit/.test(text)
@@ -180,7 +194,16 @@ export async function recommendListings(req: Request, res: Response) {
       .populate('landlord_id', 'full_name verification_status avatar_url')
       .limit(30)
 
-    if (listings.length < 3) {
+    if (listings.length < 3 && prefs.university) {
+      const relaxedSchoolFilter: any = { status: 'active', nearest_university: prefs.university }
+      if (prefs.genderPolicy) relaxedSchoolFilter.gender_policy = { $in: [prefs.genderPolicy, 'mixed'] }
+
+      listings = await Listing.find(relaxedSchoolFilter)
+        .populate('landlord_id', 'full_name verification_status avatar_url')
+        .limit(30)
+    }
+
+    if (listings.length < 3 && !prefs.university) {
       listings = await Listing.find({ status: 'active' })
         .populate('landlord_id', 'full_name verification_status avatar_url')
         .limit(30)
@@ -197,6 +220,8 @@ export async function recommendListings(req: Request, res: Response) {
 
     const summary = ranked.length
       ? `I found ${ranked.length} option${ranked.length === 1 ? '' : 's'} that best match your request. I ranked them by school fit, total move-in cost, distance, fees, verification, and proof signals.`
+      : prefs.university
+      ? `I could not find active listings near ${prefs.university} yet. Try checking back after we onboard more listers there, or remove the school filter if you want to see other campuses.`
       : 'I could not find active listings for that request yet. Try widening the school, budget, or room type.'
 
     res.json({
