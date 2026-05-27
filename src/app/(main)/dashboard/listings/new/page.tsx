@@ -10,8 +10,8 @@ import dynamic from 'next/dynamic'
 const PanoPreview = dynamic(() => import('@/components/listings/PanoPreview'), { ssr: false })
 import { api } from '@/lib/api'
 
-const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-const selectClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+const inputClass = "block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-base sm:text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+const selectClass = "block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-base sm:text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
 const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
 
 const AMENITY_OPTIONS = ['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking']
@@ -106,7 +106,7 @@ function NewListingForm() {
 
         <form className="space-y-6" onSubmit={handleSubmit}>
           {/* Basic info */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-4">Basic information</h2>
             <div className="space-y-4">
               <div>
@@ -141,7 +141,7 @@ function NewListingForm() {
                 <label className={labelClass}>Address</label>
                 <input name="address" type="text" placeholder="Full property address" required className={inputClass} />
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Campus route</h3>
                 <p className="mb-4 text-xs text-zinc-500">Make the listing feel student-native by saying the exact gate and likely transport cost.</p>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -177,7 +177,7 @@ function NewListingForm() {
                   <option value="direct_owner">Direct property owner</option>
                 </select>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Move-in cost breakdown</h3>
                 <p className="mb-4 text-xs text-zinc-500">Enter all extra fees students must pay before moving in. Use 0 if a fee does not apply.</p>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -217,7 +217,7 @@ function NewListingForm() {
           </div>
 
           {/* Details */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-4">Property details</h2>
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -261,7 +261,7 @@ function NewListingForm() {
                   ))}
                 </div>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Room proof checklist</h3>
                 <p className="mb-4 text-xs text-zinc-500">Tick what your photos or tour clearly show. Students trust listings that prove the important areas.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -282,13 +282,13 @@ function NewListingForm() {
               </div>
               <div>
                 <label className={labelClass}>House rules</label>
-                <textarea name="house_rules" rows={3} placeholder="e.g. No loud music after 10pm..." className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+                <textarea name="house_rules" rows={3} placeholder="e.g. No loud music after 10pm..." className={`${inputClass} resize-none`} />
               </div>
             </div>
           </div>
 
           {/* Photos */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-1">Photos</h2>
             <p className="text-sm text-zinc-400 mb-4">Upload at least 5 photos. Clear, well-lit photos get more inquiries.</p>
             <PhotoUploader value={photos} onChange={setPhotos} />

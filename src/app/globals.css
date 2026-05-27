@@ -12,10 +12,12 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 body {
   font-family: var(--font-main);
+  overflow-x: hidden;
 }
 
 @media (max-width: 640px) {
@@ -23,6 +25,16 @@ body {
   textarea,
   select {
     font-size: 16px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  input[type='date'],
+  input[type='datetime-local'],
+  input[type='time'],
+  select {
+    appearance: none;
+    -webkit-appearance: none;
   }
 }
 
@@ -57,8 +69,10 @@ body.light .bg-zinc-950\/75 {
 
 .light .bg-zinc-950\/85,
 .light .bg-zinc-950\/90,
+.light .bg-zinc-950\/98,
 body.light .bg-zinc-950\/85,
-body.light .bg-zinc-950\/90 {
+body.light .bg-zinc-950\/90,
+body.light .bg-zinc-950\/98 {
   background-color: rgb(248 250 252 / 0.9) !important;
 }
 

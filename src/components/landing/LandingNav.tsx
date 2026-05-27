@@ -95,7 +95,7 @@ export default function LandingNav() {
           animate={{ opacity: 1, y: 0 }}
           className="border-t border-white/10 bg-zinc-950/98 px-4 py-4 text-zinc-300 shadow-2xl backdrop-blur-xl lg:hidden"
         >
-          <div className="flex flex-col gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-2">
+          <div className="flex min-w-0 flex-col gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-2">
             <Link href="/listings" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 hover:bg-white/10 hover:text-white">
               Find rooms
             </Link>

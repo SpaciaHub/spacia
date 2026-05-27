@@ -1099,7 +1099,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
           {/* Sidebar */}
           <div className="w-full shrink-0 lg:w-80">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sticky top-6">
+            <div className="min-w-0 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 sticky top-6">
               {isOwner ? (
                 <>
                   <h3 className="font-semibold text-white mb-2">This is your listing</h3>
@@ -1128,7 +1128,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Hi, I'm interested in this property and would like to arrange a viewing…"
-                      className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                      className="block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                     />
                     <button
                       type="submit"
@@ -1163,7 +1163,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                             min={new Date().toISOString().split('T')[0]}
                             value={viewingDate}
                             onChange={(e) => setViewingDate(e.target.value)}
-                            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
                           />
                         </div>
                         <textarea
@@ -1171,7 +1171,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                           placeholder="Any message for the landlord? (optional)"
                           value={viewingMsg}
                           onChange={(e) => setViewingMsg(e.target.value)}
-                          className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                          className="block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                         />
                         <div className="flex gap-2">
                           <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">

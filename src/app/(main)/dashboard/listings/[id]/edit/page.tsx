@@ -11,8 +11,8 @@ import { api } from '@/lib/api'
 
 const PanoPreview = dynamic(() => import('@/components/listings/PanoPreview'), { ssr: false })
 
-const inputClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-const selectClass = "w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+const inputClass = "block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-base sm:text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+const selectClass = "block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-base sm:text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
 const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
 
 const AMENITY_OPTIONS = ['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking']
@@ -211,7 +211,7 @@ function EditListingForm() {
 
         <form className="space-y-6" onSubmit={handleSubmit}>
           {/* Basic info */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-4">Basic information</h2>
             <div className="space-y-4">
               <div>
@@ -249,7 +249,7 @@ function EditListingForm() {
                 <label className={labelClass}>Full address</label>
                 <input name="address" type="text" required defaultValue={listing.address} className={inputClass} />
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Campus route</h3>
                 <p className="mb-4 text-xs text-zinc-500">Make the listing feel student-native by saying the exact gate and likely transport cost.</p>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -285,7 +285,7 @@ function EditListingForm() {
                   <option value="direct_owner">Direct property owner</option>
                 </select>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Move-in cost breakdown</h3>
                 <p className="mb-4 text-xs text-zinc-500">Enter all extra fees students must pay before moving in. Use 0 if a fee does not apply.</p>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -315,7 +315,7 @@ function EditListingForm() {
           </div>
 
           {/* Details */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-4">Details</h2>
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -361,7 +361,7 @@ function EditListingForm() {
           </div>
 
           {/* Amenities */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-4">Amenities</h2>
             <div className="flex flex-wrap gap-2">
               {AMENITY_OPTIONS.map((a) => (
@@ -381,7 +381,7 @@ function EditListingForm() {
             </div>
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-1">Room proof checklist</h2>
             <p className="mb-4 text-xs text-zinc-500">Tick what your photos or tour clearly show.</p>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -407,13 +407,13 @@ function EditListingForm() {
           </div>
 
           {/* Photos */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-1">Photos</h2>
             <p className="text-sm text-zinc-500 mb-4">Upload new photos or remove existing ones.</p>
             <PhotoUploader value={photos} onChange={setPhotos} />
           </div>
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -480,7 +480,7 @@ function EditListingForm() {
           </div>
 
           {/* Status */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-4">Listing status</h2>
             <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectClass}>
               <option value="active">Active — visible to students</option>
@@ -507,7 +507,7 @@ function EditListingForm() {
       {/* Delete confirmation modal */}
       {confirmDelete && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 px-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-4 sm:p-6 w-full max-w-sm">
             <h3 className="font-semibold text-white mb-2">Delete this listing?</h3>
             <p className="text-sm text-zinc-400 mb-6">
               This will permanently remove <span className="text-white">{listing.title}</span> and all associated data. This cannot be undone.
