@@ -2,7 +2,7 @@ import { Router } from 'express'
 import {
   getStats, getVerificationQueue, updateVerification,
   getReports, updateReport, getUsers, toggleUserStatus,
-  getAllListings, adminUpdateListing, updateListingProof, getLaunchReadiness, seedPilotData,
+  getAllListings, adminUpdateListing, updateListingProof, analyzeListingProof, getLaunchReadiness, seedPilotData,
 } from '../controllers/admin.controller'
 import { authenticate, requireRole } from '../middleware/auth'
 
@@ -21,6 +21,7 @@ router.get('/users', getUsers)
 router.patch('/users/:id/toggle', toggleUserStatus)
 router.get('/listings', getAllListings)
 router.patch('/listings/:id/proof', updateListingProof)
+router.post('/listings/:id/analyze-proof', analyzeListingProof)
 router.patch('/listings/:id', adminUpdateListing)
 
 export default router

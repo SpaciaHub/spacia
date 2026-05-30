@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
-import { BadgeCheck, ChevronLeft, Home, ExternalLink, Search } from 'lucide-react'
+import { BadgeCheck, Bot, ChevronLeft, Home, ExternalLink, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { API_BASE_URL } from '@/lib/api'
 
@@ -22,6 +22,12 @@ interface AdminListing {
   visited_by_spacia?: boolean
   is_demo?: boolean
   suspicious?: boolean
+  ai_proof?: {
+    score: number
+    status: 'not_run' | 'pass' | 'review' | 'fail'
+    provider: 'openai' | 'heuristic'
+    summary?: string
+  }
 }
 
 async function adminRequest(path: string, options: RequestInit = {}) {
@@ -91,6 +97,14 @@ function AdminListingsContent() {
         method: 'PATCH',
         body: JSON.stringify(patch),
       }) as AdminListing
+      setListings((prev) => prev.map((l) => l._id === id ? { ...l, ...updated } : l))
+    } catch {} finally { setUpdatingId(null) }
+  }
+
+  async function runAiProof(id: string) {
+    setUpdatingId(id)
+    try {
+      const updated = await adminRequest(`/admin/listings/${id}/analyze-proof`, { method: 'POST' }) as AdminListing
       setListings((prev) => prev.map((l) => l._id === id ? { ...l, ...updated } : l))
     } catch {} finally { setUpdatingId(null) }
   }
@@ -184,6 +198,18 @@ function AdminListingsContent() {
                           suspicious
                         </span>
                       )}
+                      {listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' && (
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                          listing.ai_proof.status === 'pass'
+                            ? 'bg-emerald-500/10 text-emerald-300'
+                            : listing.ai_proof.status === 'fail'
+                            ? 'bg-red-500/10 text-red-300'
+                            : 'bg-amber-500/10 text-amber-300'
+                        }`}>
+                          <Bot className="h-3 w-3" />
+                          AI {listing.ai_proof.score}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-zinc-500">
                       {TYPE_LABELS[listing.property_type]} · {listing.nearest_university} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr
@@ -231,6 +257,14 @@ function AdminListingsContent() {
                         </button>
                       )
                     })}
+                    <button
+                      onClick={() => runAiProof(listing._id)}
+                      disabled={updatingId === listing._id}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/40 px-2 py-1 text-xs text-indigo-300 transition-colors hover:bg-indigo-500/10 disabled:opacity-50"
+                    >
+                      <Bot className="h-3 w-3" />
+                      AI Proof
+                    </button>
                     <Link
                       href={`/listings/${listing._id}`}
                       target="_blank"

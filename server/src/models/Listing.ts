@@ -48,6 +48,18 @@ export interface IListing extends Document {
   visited_by_spacia: boolean
   is_demo: boolean
   suspicious: boolean
+  ai_proof?: {
+    score: number
+    status: 'not_run' | 'pass' | 'review' | 'fail'
+    provider: 'openai' | 'heuristic'
+    detected: string[]
+    missing: string[]
+    matched_amenities: string[]
+    unverified_amenities: string[]
+    warnings: string[]
+    summary: string
+    analyzed_at: Date
+  }
 }
 
 const ListingSchema = new Schema<IListing>({
@@ -110,6 +122,26 @@ const ListingSchema = new Schema<IListing>({
   visited_by_spacia: { type: Boolean, default: false },
   is_demo: { type: Boolean, default: false },
   suspicious: { type: Boolean, default: false },
+  ai_proof: {
+    score: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['not_run', 'pass', 'review', 'fail'],
+      default: 'not_run',
+    },
+    provider: {
+      type: String,
+      enum: ['openai', 'heuristic'],
+      default: 'heuristic',
+    },
+    detected: [String],
+    missing: [String],
+    matched_amenities: [String],
+    unverified_amenities: [String],
+    warnings: [String],
+    summary: String,
+    analyzed_at: Date,
+  },
 }, { timestamps: true })
 
 ListingSchema.index({ nearest_university: 1, status: 1 })

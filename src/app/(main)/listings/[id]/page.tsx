@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle, AlertTriangle } from 'lucide-react'
+import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle, AlertTriangle, Bot } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -78,6 +78,13 @@ interface Listing {
   visited_by_spacia?: boolean
   is_demo?: boolean
   suspicious?: boolean
+  ai_proof?: {
+    score: number
+    status: 'not_run' | 'pass' | 'review' | 'fail'
+    provider: 'openai' | 'heuristic'
+    summary?: string
+    warnings?: string[]
+  }
   trust_summary?: ListerTrustSummary
   proof_rank?: ProofRank
 }
@@ -906,6 +913,30 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   )
                 })}
               </div>
+              {listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' && (
+                <div className={`mt-4 rounded-2xl border p-4 ${
+                  listing.ai_proof.status === 'pass'
+                    ? 'border-emerald-500/25 bg-emerald-500/5'
+                    : listing.ai_proof.status === 'fail'
+                    ? 'border-red-500/25 bg-red-500/5'
+                    : 'border-amber-500/25 bg-amber-500/5'
+                }`}>
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-950/70 text-indigo-300">
+                      <Bot className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white">AI Proof score: {listing.ai_proof.score}/100</p>
+                      <p className="mt-1 text-xs leading-5 text-zinc-400">{listing.ai_proof.summary}</p>
+                      {Boolean(listing.ai_proof.warnings?.length) && (
+                        <p className="mt-2 text-xs text-amber-200">
+                          Needs review: {listing.ai_proof.warnings?.slice(0, 2).join('; ')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* House rules */}

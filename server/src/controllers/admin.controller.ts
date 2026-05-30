@@ -8,6 +8,7 @@ import Viewing from '../models/Viewing'
 import { AuthRequest } from '../middleware/auth'
 import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
 import { seedPilotListings } from '../utils/pilotSeed'
+import { analyzeListingMedia } from '../services/ai-proof.service'
 
 export async function getStats(req: Request, res: Response) {
   try {
@@ -354,6 +355,19 @@ export async function updateListingProof(req: AuthRequest, res: Response) {
     res.json(listing)
   } catch {
     res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function analyzeListingProof(req: AuthRequest, res: Response) {
+  try {
+    const listing = await analyzeListingMedia(String(req.params.id))
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+
+    await listing.populate('landlord_id', 'full_name email verification_status')
+    res.json(listing)
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ message: 'AI proof analysis failed' })
   }
 }
 
