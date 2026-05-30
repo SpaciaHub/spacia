@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import User from '../models/User'
+import Payment from '../models/Payment'
 import { AuthRequest } from '../middleware/auth'
 import { attachListerTrust } from '../utils/listerTrust'
 
@@ -43,6 +44,10 @@ function withComputedMoveInCost(body: any) {
     other_fees: other,
     total_move_in_cost: price + agency + agreement + caution + service + other,
   }
+}
+
+async function hasSuccessfulListingPayment(listingId: unknown) {
+  return Boolean(await Payment.exists({ listing_id: listingId, status: 'success' }))
 }
 
 export async function getListings(req: Request, res: Response) {
@@ -153,6 +158,7 @@ export async function createListing(req: AuthRequest, res: Response) {
     const listing = await Listing.create(withComputedMoveInCost({
       ...req.body,
       landlord_id: req.user!.id,
+      status: 'pending',
       availability_confirmed_at: new Date(),
     }))
     res.status(201).json(listing)
@@ -163,9 +169,14 @@ export async function createListing(req: AuthRequest, res: Response) {
 
 export async function updateListing(req: AuthRequest, res: Response) {
   try {
+    const nextBody = withComputedMoveInCost(req.body)
+    if (nextBody.status === 'active' && !(await hasSuccessfulListingPayment(req.params.id))) {
+      nextBody.status = 'pending'
+    }
+
     const listing = await Listing.findOneAndUpdate(
       { _id: req.params.id, landlord_id: req.user!.id },
-      withComputedMoveInCost(req.body),
+      nextBody,
       { new: true }
     )
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
@@ -197,13 +208,20 @@ export async function getMyListings(req: AuthRequest, res: Response) {
 
 export async function confirmAvailability(req: AuthRequest, res: Response) {
   try {
-    const listing = await Listing.findOneAndUpdate(
-      { _id: req.params.id, landlord_id: req.user!.id },
-      { availability_confirmed_at: new Date(), status: 'active' },
+    const listing = await Listing.findOne({ _id: req.params.id, landlord_id: req.user!.id })
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+
+    const update: any = { availability_confirmed_at: new Date() }
+    if (listing.status === 'active' || await hasSuccessfulListingPayment(listing._id)) {
+      update.status = 'active'
+    }
+
+    const updated = await Listing.findByIdAndUpdate(
+      listing._id,
+      update,
       { new: true }
     )
-    if (!listing) return res.status(404).json({ message: 'Listing not found' })
-    res.json(listing)
+    res.json(updated)
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
