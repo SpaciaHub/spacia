@@ -1,5 +1,18 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api-production-b586.up.railway.app/api'
 
+export interface AiProofResult {
+  score: number
+  status: 'not_run' | 'pass' | 'review' | 'fail'
+  provider: 'openai' | 'heuristic'
+  detected: string[]
+  missing: string[]
+  matched_amenities: string[]
+  unverified_amenities: string[]
+  warnings: string[]
+  summary: string
+  analyzed_at: string
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
 
@@ -82,7 +95,7 @@ export const api = {
       request('/copilot/recommend', { method: 'POST', body: JSON.stringify({ prompt }) }),
   },
   upload: {
-    photos: async (files: File[]): Promise<string[]> => {
+    photos: async (files: File[]): Promise<{ urls: string[]; ai_proof?: AiProofResult }> => {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
       const form = new FormData()
       files.forEach((f) => form.append('photos', f))
@@ -93,7 +106,7 @@ export const api = {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || 'Upload failed')
-      return data.urls as string[]
+      return data as { urls: string[]; ai_proof?: AiProofResult }
     },
   },
 }

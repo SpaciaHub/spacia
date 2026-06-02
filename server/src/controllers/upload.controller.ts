@@ -1,4 +1,5 @@
 import { Request, Response } from 'express'
+import { analyzeUploadedPhotos } from '../services/ai-proof.service'
 
 export async function uploadPhotos(req: Request, res: Response) {
   try {
@@ -7,7 +8,8 @@ export async function uploadPhotos(req: Request, res: Response) {
       return res.status(400).json({ message: 'No files uploaded' })
     }
     const urls = files.map((f: any) => f.path)
-    res.json({ urls })
+    const ai_proof = await analyzeUploadedPhotos(urls)
+    res.json({ urls, ai_proof })
   } catch {
     res.status(500).json({ message: 'Upload failed' })
   }

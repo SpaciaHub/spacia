@@ -197,7 +197,7 @@ function VerifyContent() {
     if (!e.target.files?.length) return
     setUploading(true)
     try {
-      const urls = await api.upload.photos(Array.from(e.target.files))
+      const { urls } = await api.upload.photos(Array.from(e.target.files))
       setDocs((prev) => [...prev, ...urls])
     } catch { setError('Upload failed') }
     finally { setUploading(false) }

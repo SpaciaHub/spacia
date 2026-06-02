@@ -171,13 +171,34 @@ async function openAiAnalysis(listing: any): Promise<AiProofResult | null> {
   }
 }
 
+export async function analyzeUploadedPhotos(photos: string[], context: any = {}) {
+  const listingLike = {
+    photos,
+    room_proof: context.room_proof ?? {},
+    amenities: context.amenities ?? [],
+  }
+
+  let result: AiProofResult
+  try {
+    result = await openAiAnalysis(listingLike) ?? fallbackAnalysis(listingLike)
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Vision provider failed'
+    result = fallbackAnalysis(listingLike, reason)
+  }
+
+  return result
+}
+
 export async function analyzeListingMedia(listingId: string) {
   const listing = await Listing.findById(listingId)
   if (!listing) return null
 
   let result: AiProofResult
   try {
-    result = await openAiAnalysis(listing.toObject()) ?? fallbackAnalysis(listing.toObject())
+    result = await analyzeUploadedPhotos(listing.photos ?? [], {
+      room_proof: listing.room_proof,
+      amenities: listing.amenities,
+    })
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Vision provider failed'
     result = fallbackAnalysis(listing.toObject(), reason)
