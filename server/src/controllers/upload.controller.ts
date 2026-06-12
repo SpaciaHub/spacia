@@ -10,7 +10,9 @@ export async function uploadPhotos(req: Request, res: Response) {
     const urls = files.map((f: any) => f.path)
     const ai_proof = await analyzeUploadedPhotos(urls)
     res.json({ urls, ai_proof })
-  } catch {
-    res.status(500).json({ message: 'Upload failed' })
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    console.error('[upload] photo upload failed:', err)
+    res.status(500).json({ message: 'Upload failed', detail })
   }
 }
