@@ -90,6 +90,18 @@ export const api = {
   listers: {
     getOne: (id: string) => request(`/listers/${id}`),
   },
+  reservations: {
+    secure: (listing_id: string) =>
+      request<{ authorization_url: string; reference: string; deposit_amount: number }>(
+        '/reservations/secure',
+        { method: 'POST', body: JSON.stringify({ listing_id }) }
+      ),
+    verify: (reference: string) =>
+      request<{ secured: boolean; message?: string }>(`/reservations/verify/${reference}`),
+    confirm: (id: string) => request(`/reservations/${id}/confirm`, { method: 'POST' }),
+    refund: (id: string) => request(`/reservations/${id}/refund`, { method: 'POST' }),
+    mine: () => request('/reservations/mine'),
+  },
   copilot: {
     recommend: (prompt: string) =>
       request('/copilot/recommend', { method: 'POST', body: JSON.stringify({ prompt }) }),

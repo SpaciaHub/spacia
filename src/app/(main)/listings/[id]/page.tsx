@@ -287,6 +287,11 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [submittingReport, setSubmittingReport] = useState(false)
   const [reportDone, setReportDone] = useState(false)
 
+  // Secure this space
+  const [securing, setSecuring] = useState(false)
+  const [secureError, setSecureError] = useState('')
+  const [secureStatus, setSecureStatus] = useState<'idle' | 'verifying' | 'secured' | 'taken'>('idle')
+
   // Reviews
   const [reviews, setReviews] = useState<Review[]>([])
   const [avgRating, setAvgRating] = useState<number | null>(null)
@@ -317,6 +322,33 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     if (searchParams.get('review') === '1') setShowReviewForm(true)
   }, [searchParams])
+
+  // Returning from Paystack after securing a space — confirm the deposit landed.
+  useEffect(() => {
+    const ref = searchParams.get('secure_ref')
+    if (!ref) return
+    setSecureStatus('verifying')
+    api.reservations.verify(ref)
+      .then((r) => setSecureStatus(r.secured ? 'secured' : 'taken'))
+      .catch(() => setSecureStatus('taken'))
+      .finally(() => {
+        api.listings.getOne(id).then((data) => setListing(data as Listing)).catch(() => {})
+      })
+  }, [searchParams, id])
+
+  async function handleSecure() {
+    if (!user) { router.push('/login'); return }
+    if (!listing) return
+    setSecureError('')
+    setSecuring(true)
+    try {
+      const { authorization_url } = await api.reservations.secure(listing._id)
+      window.location.href = authorization_url
+    } catch (err: unknown) {
+      setSecureError(err instanceof Error ? err.message : 'Could not start securing this space')
+      setSecuring(false)
+    }
+  }
 
   async function submitMessage() {
     if (!user) { router.push('/login'); return }
@@ -481,6 +513,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const verified = listing.landlord_id?.verification_status === 'verified'
   const isOwner = Boolean(user && listing.landlord_id?._id === user.id)
   const canRequestViewing = Boolean(user?.role === 'student' && !isOwner)
+  const canSecure = canRequestViewing && listing.status === 'active' && listing.rooms_available > 0
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
   const externalTourUrl = normalizeTourUrl(listing.tour_url)
@@ -1152,6 +1185,41 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 </>
               ) : (
                 <>
+                  {secureStatus === 'secured' ? (
+                    <div className="mb-5 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                        <h3 className="font-semibold text-white">Space secured</h3>
+                      </div>
+                      <p className="text-xs leading-5 text-emerald-100/80">
+                        Your ₦25,000 deposit is held safely by Spacia. It is released to the landlord only after you confirm you have moved in — and refunded if the place is not as described.
+                      </p>
+                    </div>
+                  ) : (canSecure || secureStatus === 'taken' || secureStatus === 'verifying') ? (
+                    <div className="mb-5 rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <Lock className="w-4 h-4 text-indigo-300" />
+                        <h3 className="font-semibold text-white">Secure this space</h3>
+                      </div>
+                      <p className="text-xs leading-5 text-zinc-400 mb-3">
+                        Lock this room with a <span className="text-white font-medium">₦25,000 refundable deposit</span>, held safely by Spacia. It counts toward your rent, and you get it back if the place is not as described.
+                      </p>
+                      {secureStatus === 'taken' && (
+                        <p className="mb-2 text-xs text-amber-300">This space was just taken — your deposit is being refunded.</p>
+                      )}
+                      {secureError && <p className="mb-2 text-xs text-red-400">{secureError}</p>}
+                      {canSecure && (
+                        <button
+                          onClick={handleSecure}
+                          disabled={securing || secureStatus === 'verifying'}
+                          className="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
+                        >
+                          {securing ? 'Starting…' : secureStatus === 'verifying' ? 'Confirming payment…' : user ? 'Secure this space' : 'Log in to secure'}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+
                   <h3 className="font-semibold text-white mb-4">Interested? Send a message</h3>
                   <form onSubmit={handleContact} className="space-y-3">
                     <textarea

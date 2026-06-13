@@ -15,6 +15,7 @@ import viewingsRoutes from './routes/viewings.routes'
 import reportsRoutes from './routes/reports.routes'
 import copilotRoutes from './routes/copilot.routes'
 import listersRoutes from './routes/listers.routes'
+import reservationsRoutes from './routes/reservations.routes'
 import { startViewingReminderWorker } from './services/viewing-reminders.service'
 
 dotenv.config()
@@ -64,6 +65,7 @@ app.use('/api/viewings', viewingsRoutes)
 app.use('/api/reports', reportsRoutes)
 app.use('/api/copilot', copilotRoutes)
 app.use('/api/listers', listersRoutes)
+app.use('/api/reservations', reservationsRoutes)
 
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }))
 

@@ -1,0 +1,220 @@
+import { Response } from 'express'
+import Listing from '../models/Listing'
+import Reservation from '../models/Reservation'
+import { AuthRequest } from '../middleware/auth'
+
+const PAYSTACK_SECRET = () => process.env.PAYSTACK_SECRET_KEY!
+
+// Money rules for "Secure this space" — kept as simple constants on purpose.
+const SECURE_DEPOSIT_NAIRA = 25000 // refundable deposit, credited toward the student's rent
+const PLATFORM_FEE_NAIRA = 10000   // Spacia's cut, taken from the landlord side on release
+const HOLD_MINUTES = 15            // how long the unpaid hold is shown as live
+
+// Returns the deposit released to the landlord after Spacia's fee.
+function landlordPayout(deposit: number) {
+  return Math.max(0, deposit - PLATFORM_FEE_NAIRA)
+}
+
+// POST /reservations/secure  { listing_id }
+// Student starts securing a space: we create a pending reservation and a Paystack
+// checkout for the deposit. The room is NOT reserved yet — that happens only once
+// the deposit is actually paid (see verifyReservation), which is what makes two
+// students racing for the last room safe.
+export async function secureSpace(req: AuthRequest, res: Response) {
+  try {
+    if (req.user!.role !== 'student') {
+      return res.status(403).json({ message: 'Only students can secure a space' })
+    }
+
+    const { listing_id } = req.body
+    const listing = await Listing.findById(listing_id)
+    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    if (String(listing.landlord_id) === req.user!.id) {
+      return res.status(400).json({ message: 'You cannot secure your own listing' })
+    }
+    if (listing.status !== 'active' || listing.rooms_available <= 0) {
+      return res.status(400).json({ message: 'This space is no longer available' })
+    }
+
+    const reference = `secure_${listing_id}_${Date.now()}`
+    const callbackUrl = `${process.env.CLIENT_URL}/listings/${listing_id}?secure_ref=${reference}`
+
+    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${PAYSTACK_SECRET()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: req.user!.email,
+        amount: SECURE_DEPOSIT_NAIRA * 100, // Paystack works in kobo
+        reference,
+        metadata: { purpose: 'secure_space', listing_id, student_id: req.user!.id },
+        callback_url: callbackUrl,
+      }),
+    })
+
+    const data = await response.json() as any
+    if (!data.status) return res.status(400).json({ message: data.message || 'Could not start payment' })
+
+    await Reservation.create({
+      listing_id,
+      student_id: req.user!.id,
+      landlord_id: listing.landlord_id,
+      reference,
+      deposit_amount: SECURE_DEPOSIT_NAIRA,
+      platform_fee: PLATFORM_FEE_NAIRA,
+      landlord_amount: landlordPayout(SECURE_DEPOSIT_NAIRA),
+      status: 'pending',
+      expires_at: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
+    })
+
+    res.json({
+      authorization_url: data.data.authorization_url,
+      reference,
+      deposit_amount: SECURE_DEPOSIT_NAIRA,
+    })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// GET /reservations/verify/:reference
+// Called when the student returns from Paystack. We confirm the deposit was paid,
+// then atomically take one room off the listing. If the room was already taken by
+// someone who paid first, we refund this student instead of double-booking.
+export async function verifyReservation(req: AuthRequest, res: Response) {
+  try {
+    const reference = String(req.params.reference)
+    const reservation = await Reservation.findOne({ reference })
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
+
+    // Idempotent: if we already resolved this, just report the outcome.
+    if (reservation.status === 'held' || reservation.status === 'released') {
+      return res.json({ secured: true, reservation })
+    }
+    if (reservation.status === 'refunded' || reservation.status === 'cancelled') {
+      return res.json({ secured: false, message: 'This space was already taken — your deposit was refunded.' })
+    }
+
+    const response = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
+      headers: { Authorization: `Bearer ${PAYSTACK_SECRET()}` },
+    })
+    const data = await response.json() as any
+    if (!data.status || data.data.status !== 'success') {
+      return res.status(400).json({ message: 'Payment not successful' })
+    }
+
+    // Atomically claim a room: only succeeds if one is still available.
+    const claimed = await Listing.findOneAndUpdate(
+      { _id: reservation.listing_id, status: 'active', rooms_available: { $gt: 0 } },
+      { $inc: { rooms_available: -1 } },
+      { new: true }
+    )
+
+    if (!claimed) {
+      // Someone paid first and took the last room — refund this student.
+      await refundDeposit(reference)
+      reservation.status = 'refunded'
+      await reservation.save()
+      return res.json({ secured: false, message: 'This space was just taken — your deposit is being refunded.' })
+    }
+
+    reservation.status = 'held'
+    await reservation.save()
+
+    // Last room gone — take the listing off the market.
+    if (claimed.rooms_available <= 0) {
+      await Listing.findByIdAndUpdate(claimed._id, { status: 'rented' })
+    }
+
+    res.json({ secured: true, reservation })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// POST /reservations/:id/confirm  — student confirms they moved in.
+// Releases the held deposit to the landlord (minus Spacia's fee).
+export async function confirmMoveIn(req: AuthRequest, res: Response) {
+  try {
+    const reservation = await Reservation.findById(String(req.params.id))
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
+    if (String(reservation.student_id) !== req.user!.id) {
+      return res.status(403).json({ message: 'Not your reservation' })
+    }
+    if (reservation.status !== 'held') {
+      return res.status(400).json({ message: 'This reservation cannot be confirmed' })
+    }
+
+    // NOTE: the actual bank payout to the landlord (Paystack Transfer) is wired in a
+    // later step once landlord payout accounts are onboarded. Here we record the
+    // release + the split so the money state is correct and auditable.
+    reservation.status = 'released'
+    reservation.landlord_amount = landlordPayout(reservation.deposit_amount)
+    await reservation.save()
+
+    res.json({ released: true, reservation })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// POST /reservations/:id/refund — student (or admin) cancels: fake listing / no-show.
+// Refunds the deposit and puts the room back on the market.
+export async function refundReservation(req: AuthRequest, res: Response) {
+  try {
+    const reservation = await Reservation.findById(String(req.params.id))
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
+    const isOwner = String(reservation.student_id) === req.user!.id
+    if (!isOwner && req.user!.role !== 'admin') {
+      return res.status(403).json({ message: 'Not allowed' })
+    }
+    if (reservation.status !== 'held') {
+      return res.status(400).json({ message: 'This reservation cannot be refunded' })
+    }
+
+    await refundDeposit(reservation.reference)
+
+    // Put the room back and re-list if it had gone off-market.
+    await Listing.findByIdAndUpdate(reservation.listing_id, {
+      $inc: { rooms_available: 1 },
+      status: 'active',
+    })
+
+    reservation.status = 'refunded'
+    await reservation.save()
+
+    res.json({ refunded: true, reservation })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// GET /reservations/mine — a student's own reservations.
+export async function myReservations(req: AuthRequest, res: Response) {
+  try {
+    const reservations = await Reservation.find({ student_id: req.user!.id })
+      .populate('listing_id', 'title address photos price_per_year')
+      .sort({ createdAt: -1 })
+    res.json(reservations)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// Calls Paystack to refund a deposit. Best-effort: never throws into the caller.
+async function refundDeposit(reference: string) {
+  try {
+    await fetch('https://api.paystack.co/refund', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${PAYSTACK_SECRET()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ transaction: reference }),
+    })
+  } catch {
+    // Swallow — the reservation is still marked refunded so it can be retried/settled manually.
+  }
+}
