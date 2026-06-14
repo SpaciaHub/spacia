@@ -514,6 +514,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const isOwner = Boolean(user && listing.landlord_id?._id === user.id)
   const canRequestViewing = Boolean(user?.role === 'student' && !isOwner)
   const canSecure = canRequestViewing && listing.status === 'active' && listing.rooms_available > 0
+  // Deposit = 2% of annual rent (must match SECURE_DEPOSIT_PCT on the server), rounded to ₦100.
+  const secureDeposit = Math.round((listing.price_per_year * 0.02) / 100) * 100
+  const securingUnitLabel = listing.rooms_available > 1 ? 'one room' : 'this apartment'
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
   const externalTourUrl = normalizeTourUrl(listing.tour_url)
@@ -1192,7 +1195,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                         <h3 className="font-semibold text-white">Space secured</h3>
                       </div>
                       <p className="text-xs leading-5 text-emerald-100/80">
-                        Your ₦25,000 deposit is held safely by Spacia. It is released to the landlord only after you confirm you have moved in — and refunded if the place is not as described.
+                        {securingUnitLabel === 'this apartment' ? 'This apartment is' : 'A room is'} now off the market and held for you. Your ₦{secureDeposit.toLocaleString('en-NG')} deposit is held safely by Spacia — released to the landlord only after you confirm you have moved in, and refunded if the place is not as described.
                       </p>
                     </div>
                   ) : (canSecure || secureStatus === 'taken' || secureStatus === 'verifying') ? (
@@ -1202,7 +1205,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                         <h3 className="font-semibold text-white">Secure this space</h3>
                       </div>
                       <p className="text-xs leading-5 text-zinc-400 mb-3">
-                        Lock this room with a <span className="text-white font-medium">₦25,000 refundable deposit</span>, held safely by Spacia. It counts toward your rent, and you get it back if the place is not as described.
+                        Securing takes <span className="text-white font-medium">{securingUnitLabel} off the market</span> and holds it for you — no one else can book it. You pay a <span className="text-white font-medium">₦{secureDeposit.toLocaleString('en-NG')} refundable deposit</span> (2% of the yearly rent), held safely by Spacia. It counts toward your rent, and you get it back if the place is not as described.
                       </p>
                       {secureStatus === 'taken' && (
                         <p className="mb-2 text-xs text-amber-300">This space was just taken — your deposit is being refunded.</p>

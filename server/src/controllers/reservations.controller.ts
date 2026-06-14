@@ -7,14 +7,20 @@ import { AuthRequest } from '../middleware/auth'
 
 const PAYSTACK_SECRET = () => process.env.PAYSTACK_SECRET_KEY!
 
-// Money rules for "Secure this space" — kept as simple constants on purpose.
-const SECURE_DEPOSIT_NAIRA = 25000 // refundable deposit, credited toward the student's rent
-const PLATFORM_FEE_NAIRA = 10000   // Spacia's cut, taken from the landlord side on release
-const HOLD_MINUTES = 15            // how long the unpaid hold is shown as live
+// Money rules for "Secure this space" — percentages of the listing's annual rent,
+// so the deposit scales per listing. Tune these two numbers (fee must be < deposit).
+const SECURE_DEPOSIT_PCT = 2 // % of annual rent the student pays to secure (credited toward rent)
+const PLATFORM_FEE_PCT = 1   // % of annual rent Spacia keeps, taken from the deposit on release
+const HOLD_MINUTES = 15       // how long the unpaid hold is shown as live
 
-// Returns the deposit released to the landlord after Spacia's fee.
-function landlordPayout(deposit: number) {
-  return Math.max(0, deposit - PLATFORM_FEE_NAIRA)
+function roundToNaira(amount: number) {
+  return Math.max(0, Math.round(amount / 100) * 100) // nearest ₦100
+}
+function depositFor(rent: number) {
+  return roundToNaira((rent || 0) * SECURE_DEPOSIT_PCT / 100)
+}
+function platformFeeFor(rent: number) {
+  return roundToNaira((rent || 0) * PLATFORM_FEE_PCT / 100)
 }
 
 // POST /reservations/secure  { listing_id }
@@ -38,6 +44,12 @@ export async function secureSpace(req: AuthRequest, res: Response) {
       return res.status(400).json({ message: 'This space is no longer available' })
     }
 
+    const deposit = depositFor(listing.price_per_year)
+    const fee = platformFeeFor(listing.price_per_year)
+    if (deposit <= 0) {
+      return res.status(400).json({ message: 'This listing cannot be secured online yet' })
+    }
+
     const reference = `secure_${listing_id}_${Date.now()}`
     const callbackUrl = `${process.env.CLIENT_URL}/listings/${listing_id}?secure_ref=${reference}`
 
@@ -49,7 +61,7 @@ export async function secureSpace(req: AuthRequest, res: Response) {
       },
       body: JSON.stringify({
         email: req.user!.email,
-        amount: SECURE_DEPOSIT_NAIRA * 100, // Paystack works in kobo
+        amount: deposit * 100, // Paystack works in kobo
         reference,
         metadata: { purpose: 'secure_space', listing_id, student_id: req.user!.id },
         callback_url: callbackUrl,
@@ -64,9 +76,9 @@ export async function secureSpace(req: AuthRequest, res: Response) {
       student_id: req.user!.id,
       landlord_id: listing.landlord_id,
       reference,
-      deposit_amount: SECURE_DEPOSIT_NAIRA,
-      platform_fee: PLATFORM_FEE_NAIRA,
-      landlord_amount: landlordPayout(SECURE_DEPOSIT_NAIRA),
+      deposit_amount: deposit,
+      platform_fee: fee,
+      landlord_amount: Math.max(0, deposit - fee),
       status: 'pending',
       expires_at: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
     })
@@ -74,7 +86,7 @@ export async function secureSpace(req: AuthRequest, res: Response) {
     res.json({
       authorization_url: data.data.authorization_url,
       reference,
-      deposit_amount: SECURE_DEPOSIT_NAIRA,
+      deposit_amount: deposit,
     })
   } catch {
     res.status(500).json({ message: 'Server error' })
@@ -150,7 +162,7 @@ export async function confirmMoveIn(req: AuthRequest, res: Response) {
     }
 
     reservation.status = 'released'
-    reservation.landlord_amount = landlordPayout(reservation.deposit_amount)
+    reservation.landlord_amount = Math.max(0, reservation.deposit_amount - reservation.platform_fee)
 
     // Pay the landlord their share via a Paystack Transfer — if they've set up payout.
     const landlord = await User.findById(reservation.landlord_id).select('payout_recipient_code')
