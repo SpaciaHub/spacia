@@ -192,9 +192,21 @@ export async function refundReservation(req: AuthRequest, res: Response) {
 }
 
 // GET /reservations/mine — a student's own reservations.
+// Only returns reservations where the deposit was actually paid (held) or resolved
+// (released/refunded). Unpaid `pending` holds — e.g. a Secure click where the student
+// never completed payment — are hidden, and stale ones are cleaned up.
 export async function myReservations(req: AuthRequest, res: Response) {
   try {
-    const reservations = await Reservation.find({ student_id: req.user!.id })
+    await Reservation.deleteMany({
+      student_id: req.user!.id,
+      status: 'pending',
+      expires_at: { $lt: new Date() },
+    })
+
+    const reservations = await Reservation.find({
+      student_id: req.user!.id,
+      status: { $ne: 'pending' },
+    })
       .populate('listing_id', 'title address photos price_per_year')
       .sort({ createdAt: -1 })
     res.json(reservations)
