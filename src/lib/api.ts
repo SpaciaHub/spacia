@@ -110,6 +110,8 @@ export const api = {
     refund: (id: string) => request(`/reservations/${id}/refund`, { method: 'POST' }),
     mine: () => request('/reservations/mine'),
     received: () => request('/reservations/received'),
+    retryRefund: (id: string) => request(`/reservations/${id}/retry-refund`, { method: 'POST' }),
+    retryPayout: (id: string) => request(`/reservations/${id}/retry-payout`, { method: 'POST' }),
   },
   copilot: {
     recommend: (prompt: string) =>

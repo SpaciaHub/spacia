@@ -14,6 +14,7 @@ interface Reservation {
   platform_fee: number
   landlord_amount: number
   payout_status?: 'none' | 'pending' | 'paid' | 'failed'
+  refund_status?: 'none' | 'done' | 'failed'
   createdAt: string
   listing_id: { _id: string; title: string; address: string; photos?: string[]; price_per_year?: number } | null
   student_id?: { _id: string; full_name: string; phone?: string; email?: string }
@@ -67,6 +68,16 @@ function StudentView() {
     } finally { setUpdating(null) }
   }
 
+  async function retryRefund(id: string) {
+    setError(''); setUpdating(id)
+    try {
+      const res = await api.reservations.retryRefund(id) as { reservation: Reservation }
+      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not retry refund')
+    } finally { setUpdating(null) }
+  }
+
   if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-32 bg-zinc-900 rounded-2xl animate-pulse" />)}</div>
   if (reservations.length === 0) return (
     <div className="text-center py-24 bg-zinc-900 border border-zinc-800 rounded-2xl">
@@ -106,8 +117,15 @@ function StudentView() {
               </div>
             ) : r.status === 'released' ? (
               <p className="flex items-center gap-1.5 text-sm text-green-400"><CheckCircle className="w-4 h-4" />Moved in — deposit released to the landlord.</p>
+            ) : r.refund_status === 'failed' ? (
+              <div>
+                <p className="flex items-center gap-1.5 text-sm text-amber-300"><RotateCcw className="w-4 h-4" />Refund didn&apos;t go through. Retry it below or contact support.</p>
+                <button onClick={() => retryRefund(r._id)} disabled={updating === r._id} className="mt-2 inline-flex items-center gap-1.5 border border-indigo-500/40 text-indigo-300 px-3 py-1.5 rounded-lg text-xs hover:bg-indigo-500/10 transition-colors disabled:opacity-50">
+                  <RotateCcw className="w-3.5 h-3.5" />{updating === r._id ? 'Retrying…' : 'Retry refund'}
+                </button>
+              </div>
             ) : (
-              <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit refunded to you.</p>
+              <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit refunded to your card (allow a few days).</p>
             )}
           </div>
         ))}
@@ -120,6 +138,8 @@ function StudentView() {
 function ListerView() {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
+  const [updating, setUpdating] = useState<string | null>(null)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     api.reservations.received()
@@ -127,6 +147,27 @@ function ListerView() {
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
+
+  async function cancelAndRefund(id: string) {
+    if (!window.confirm('Cancel this secure and refund the student? The room goes back on the market.')) return
+    setError(''); setUpdating(id)
+    try {
+      const res = await api.reservations.refund(id) as { reservation: Reservation }
+      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not refund')
+    } finally { setUpdating(null) }
+  }
+
+  async function retryPayout(id: string) {
+    setError(''); setUpdating(id)
+    try {
+      const res = await api.reservations.retryPayout(id) as { reservation: Reservation }
+      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not retry payout')
+    } finally { setUpdating(null) }
+  }
 
   if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-36 bg-zinc-900 rounded-2xl animate-pulse" />)}</div>
   if (reservations.length === 0) return (
@@ -139,6 +180,7 @@ function ListerView() {
 
   return (
     <div className="space-y-3">
+      {error && <p className="text-sm text-red-400">{error}</p>}
       {reservations.map((r) => (
         <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
           <div className="flex items-start justify-between gap-4 mb-3">
@@ -170,14 +212,24 @@ function ListerView() {
           )}
 
           {r.status === 'held' ? (
-            <p className="text-sm text-zinc-400">
-              Deposit secured. <span className="text-white font-medium">{naira(r.landlord_amount)}</span> will be sent to your payout account when the student confirms move-in.
-            </p>
+            <>
+              <p className="text-sm text-zinc-400 mb-3">
+                Deposit secured. <span className="text-white font-medium">{naira(r.landlord_amount)}</span> will be sent to your payout account when the student confirms move-in.
+              </p>
+              <button onClick={() => cancelAndRefund(r._id)} disabled={updating === r._id} className="inline-flex items-center gap-1.5 border border-red-500/40 text-red-400 px-3 py-1.5 rounded-lg text-xs hover:bg-red-500/10 transition-colors disabled:opacity-50">
+                <RotateCcw className="w-3.5 h-3.5" />{updating === r._id ? 'Working…' : 'Cancel & refund student'}
+              </button>
+            </>
           ) : r.status === 'released' ? (
             <div className="text-sm">
-              <p className="flex items-center gap-1.5 text-green-400"><CheckCircle className="w-4 h-4" />Moved in — {naira(r.landlord_amount)} {r.payout_status === 'paid' ? 'sent to your account.' : r.payout_status === 'failed' ? 'payout failed — check your payout setup.' : 'pending payout.'}</p>
+              <p className="flex items-center gap-1.5 text-green-400"><CheckCircle className="w-4 h-4" />Moved in — {naira(r.landlord_amount)} {r.payout_status === 'paid' ? 'sent to your account.' : r.payout_status === 'failed' ? 'payout failed.' : 'pending payout.'}</p>
               {(r.payout_status === 'pending' || r.payout_status === 'failed') && (
-                <Link href="/dashboard/payout" className="mt-2 inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300"><Landmark className="w-3.5 h-3.5" />Set up / fix payout account</Link>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Link href="/dashboard/payout" className="inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300"><Landmark className="w-3.5 h-3.5" />Set up / fix payout account</Link>
+                  <button onClick={() => retryPayout(r._id)} disabled={updating === r._id} className="inline-flex items-center gap-1.5 border border-indigo-500/40 text-indigo-300 px-3 py-1.5 rounded-lg text-xs hover:bg-indigo-500/10 transition-colors disabled:opacity-50">
+                    <RotateCcw className="w-3.5 h-3.5" />{updating === r._id ? 'Retrying…' : 'Retry payout'}
+                  </button>
+                </div>
               )}
             </div>
           ) : (

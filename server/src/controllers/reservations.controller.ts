@@ -128,8 +128,10 @@ export async function verifyReservation(req: AuthRequest, res: Response) {
 
     if (!claimed) {
       // Someone paid first and took the last room — refund this student.
-      await refundDeposit(reference)
+      const refund = await refundDeposit(reference)
       reservation.status = 'refunded'
+      reservation.refund_status = refund.ok ? 'done' : 'failed'
+      reservation.refund_reference = refund.reference
       await reservation.save()
       return res.json({ secured: false, message: 'This space was just taken — your deposit is being refunded.' })
     }
@@ -194,26 +196,29 @@ export async function refundReservation(req: AuthRequest, res: Response) {
   try {
     const reservation = await Reservation.findById(String(req.params.id))
     if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
-    const isOwner = String(reservation.student_id) === req.user!.id
-    if (!isOwner && req.user!.role !== 'admin') {
+    const isStudent = String(reservation.student_id) === req.user!.id
+    const isLandlord = String(reservation.landlord_id) === req.user!.id
+    if (!isStudent && !isLandlord && req.user!.role !== 'admin') {
       return res.status(403).json({ message: 'Not allowed' })
     }
     if (reservation.status !== 'held') {
       return res.status(400).json({ message: 'This reservation cannot be refunded' })
     }
 
-    await refundDeposit(reservation.reference)
+    const refund = await refundDeposit(reservation.reference)
 
-    // Put the room back and re-list if it had gone off-market.
+    // Free the room regardless — the student is no longer taking it.
     await Listing.findByIdAndUpdate(reservation.listing_id, {
       $inc: { rooms_available: 1 },
       status: 'active',
     })
 
     reservation.status = 'refunded'
+    reservation.refund_status = refund.ok ? 'done' : 'failed'
+    reservation.refund_reference = refund.reference
     await reservation.save()
 
-    res.json({ refunded: true, reservation })
+    res.json({ refunded: true, refund_status: reservation.refund_status, reservation })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
@@ -262,10 +267,63 @@ export async function receivedReservations(req: AuthRequest, res: Response) {
   }
 }
 
-// Calls Paystack to refund a deposit. Best-effort: never throws into the caller.
-async function refundDeposit(reference: string) {
+// POST /reservations/:id/retry-refund — re-attempt a failed deposit refund.
+export async function retryRefund(req: AuthRequest, res: Response) {
   try {
-    await fetch('https://api.paystack.co/refund', {
+    const reservation = await Reservation.findById(String(req.params.id))
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
+    const isStudent = String(reservation.student_id) === req.user!.id
+    const isLandlord = String(reservation.landlord_id) === req.user!.id
+    if (!isStudent && !isLandlord && req.user!.role !== 'admin') {
+      return res.status(403).json({ message: 'Not allowed' })
+    }
+    if (reservation.refund_status !== 'failed') {
+      return res.status(400).json({ message: 'No failed refund to retry' })
+    }
+    const refund = await refundDeposit(reservation.reference)
+    reservation.refund_status = refund.ok ? 'done' : 'failed'
+    if (refund.reference) reservation.refund_reference = refund.reference
+    await reservation.save()
+    res.json({ refund_status: reservation.refund_status, reservation })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// POST /reservations/:id/retry-payout — re-attempt a failed/pending landlord payout.
+export async function retryPayout(req: AuthRequest, res: Response) {
+  try {
+    const reservation = await Reservation.findById(String(req.params.id))
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
+    const isLandlord = String(reservation.landlord_id) === req.user!.id
+    if (!isLandlord && req.user!.role !== 'admin') {
+      return res.status(403).json({ message: 'Not allowed' })
+    }
+    if (reservation.status !== 'released' || reservation.payout_status === 'paid') {
+      return res.status(400).json({ message: 'Nothing to pay out for this reservation' })
+    }
+    const landlord = await User.findById(reservation.landlord_id).select('payout_recipient_code')
+    if (!landlord?.payout_recipient_code) {
+      return res.status(400).json({ message: 'Set up your payout account first' })
+    }
+    const payout = await sendLandlordPayout(
+      landlord.payout_recipient_code,
+      reservation.landlord_amount,
+      `Spacia deposit release for reservation ${reservation.reference}`
+    )
+    reservation.payout_status = payout.ok ? 'paid' : 'failed'
+    if (payout.reference) reservation.payout_reference = payout.reference
+    await reservation.save()
+    res.json({ payout_status: reservation.payout_status, reservation })
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// Calls Paystack to refund a deposit. Returns { ok, reference } — never throws.
+async function refundDeposit(reference: string): Promise<{ ok: boolean; reference?: string }> {
+  try {
+    const response = await fetch('https://api.paystack.co/refund', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${PAYSTACK_SECRET()}`,
@@ -273,7 +331,10 @@ async function refundDeposit(reference: string) {
       },
       body: JSON.stringify({ transaction: reference }),
     })
+    const data = await response.json() as any
+    if (!data.status) return { ok: false }
+    return { ok: true, reference: data.data?.reference ?? data.data?.transaction?.reference }
   } catch {
-    // Swallow — the reservation is still marked refunded so it can be retried/settled manually.
+    return { ok: false }
   }
 }
