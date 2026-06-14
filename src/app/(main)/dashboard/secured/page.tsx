@@ -32,12 +32,19 @@ function naira(n: number) {
   return `₦${(n || 0).toLocaleString('en-NG')}`
 }
 
+// Server mutation responses aren't populated — keep the existing student/listing objects
+// so the card doesn't lose the name + title after an action.
+function mergeReservation(existing: Reservation, updated: Reservation): Reservation {
+  return { ...existing, ...updated, listing_id: existing.listing_id, student_id: existing.student_id }
+}
+
 // ---------------- Student view ----------------
 function StudentView() {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     api.reservations.mine()
@@ -48,10 +55,11 @@ function StudentView() {
 
   async function confirmMoveIn(id: string) {
     if (!window.confirm('Confirm you have moved in? This releases your deposit to the landlord and cannot be undone.')) return
-    setError(''); setUpdating(id)
+    setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.confirm(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      setNotice('Move-in confirmed — your deposit was released to the landlord.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not confirm move-in')
     } finally { setUpdating(null) }
@@ -59,20 +67,22 @@ function StudentView() {
 
   async function requestRefund(id: string) {
     if (!window.confirm('Request a refund of your deposit? Use this if the listing was fake or the landlord did not show up.')) return
-    setError(''); setUpdating(id)
+    setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      setNotice('Refund requested — your deposit is being returned to your card (allow a few days).')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not request refund')
     } finally { setUpdating(null) }
   }
 
   async function retryRefund(id: string) {
-    setError(''); setUpdating(id)
+    setError(''); setNotice(''); setUpdating(id)
     try {
-      const res = await api.reservations.retryRefund(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+      const res = await api.reservations.retryRefund(id) as { reservation: Reservation; refund_status?: string }
+      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      setNotice(res.reservation?.refund_status === 'done' ? 'Refund sent — it will reflect on your card in a few days.' : 'Refund retried.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry refund')
     } finally { setUpdating(null) }
@@ -90,6 +100,7 @@ function StudentView() {
 
   return (
     <>
+      {notice && <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"><CheckCircle className="w-4 h-4 shrink-0" />{notice}</div>}
       {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
       <div className="space-y-3">
         {reservations.map((r) => (
@@ -140,6 +151,7 @@ function ListerView() {
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     api.reservations.received()
@@ -150,20 +162,26 @@ function ListerView() {
 
   async function cancelAndRefund(id: string) {
     if (!window.confirm('Cancel this secure and refund the student? The room goes back on the market.')) return
-    setError(''); setUpdating(id)
+    setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      setNotice('Secure cancelled — the student was refunded and the room is back on the market.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not refund')
     } finally { setUpdating(null) }
   }
 
   async function retryPayout(id: string) {
-    setError(''); setUpdating(id)
+    setError(''); setNotice(''); setUpdating(id)
     try {
-      const res = await api.reservations.retryPayout(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
+      const res = await api.reservations.retryPayout(id) as { reservation: Reservation; payout_status?: string }
+      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      if (res.payout_status === 'paid' || res.reservation?.payout_status === 'paid') {
+        setNotice(`Payout sent — ${naira(res.reservation?.landlord_amount ?? 0)} has been released to your bank account.`)
+      } else {
+        setError('Payout still did not go through. Check that Transfers are enabled on your Paystack account and your balance is funded.')
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry payout')
     } finally { setUpdating(null) }
@@ -180,6 +198,7 @@ function ListerView() {
 
   return (
     <div className="space-y-3">
+      {notice && <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"><CheckCircle className="w-4 h-4 shrink-0" />{notice}</div>}
       {error && <p className="text-sm text-red-400">{error}</p>}
       {reservations.map((r) => (
         <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
