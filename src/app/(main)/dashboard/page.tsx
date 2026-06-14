@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useInView } from 'framer-motion'
-import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight, Bookmark } from 'lucide-react'
+import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight, Bookmark, KeyRound } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
@@ -269,6 +269,23 @@ function DashboardContent() {
             <div className="flex-1">
               <p className="font-semibold text-white">Your saved listings</p>
               <p className="text-sm text-zinc-400 mt-0.5">View all the listings you&apos;ve bookmarked</p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
+          </Link>
+        )}
+
+        {/* Secured spaces CTA — students only */}
+        {user?.role === 'student' && (
+          <Link
+            href="/dashboard/secured"
+            className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-6 hover:border-zinc-600 transition-colors group"
+          >
+            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
+              <KeyRound className="w-6 h-6 text-indigo-400" />
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold text-white">Your secured spaces</p>
+              <p className="text-sm text-zinc-400 mt-0.5">Confirm move-in or request a refund on rooms you locked with a deposit</p>
             </div>
             <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
           </Link>

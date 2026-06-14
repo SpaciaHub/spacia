@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home, Bot } from 'lucide-react'
+import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home, Bot, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
@@ -72,6 +72,12 @@ export default function Navbar() {
               <Link href="/dashboard/saved" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
                 <Bookmark className="w-4 h-4" />
                 Saved
+              </Link>
+            )}
+            {user.role === 'student' && (
+              <Link href="/dashboard/secured" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
+                <KeyRound className="w-4 h-4" />
+                Secured
               </Link>
             )}
             <Link href="/dashboard/viewings" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
@@ -177,6 +183,16 @@ export default function Navbar() {
                     >
                       <Bookmark className="w-4 h-4" />
                       Saved listings
+                    </Link>
+                  )}
+                  {user.role === 'student' && (
+                    <Link
+                      href="/dashboard/secured"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                      Secured spaces
                     </Link>
                   )}
                   {user.role === 'admin' && (
