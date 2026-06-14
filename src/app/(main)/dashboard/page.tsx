@@ -123,6 +123,7 @@ function DashboardContent() {
   const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0, viewings: 0 })
   const [myListings, setMyListings] = useState<ListingItem[]>([])
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified')
+  const [securedCount, setSecuredCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -149,6 +150,13 @@ function DashboardContent() {
       finally { setLoading(false) }
     }
     load()
+  }, [user])
+
+  useEffect(() => {
+    if (user?.role !== 'landlord' && user?.role !== 'agent') return
+    api.reservations.received()
+      .then((data) => setSecuredCount((data as { status: string }[]).filter((r) => r.status === 'held').length))
+      .catch(() => {})
   }, [user])
 
   return (
@@ -288,6 +296,24 @@ function DashboardContent() {
               <p className="text-sm text-zinc-400 mt-0.5">Confirm move-in or request a refund on rooms you locked with a deposit</p>
             </div>
             <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
+          </Link>
+        )}
+
+        {/* Secured rooms awaiting move-in — landlords/agents */}
+        {user?.role !== 'student' && user?.role !== 'admin' && securedCount > 0 && (
+          <Link
+            href="/dashboard/secured"
+            className="flex items-center gap-4 bg-indigo-600/10 border border-indigo-500/30 rounded-2xl p-5 mb-6 hover:border-indigo-400 transition-colors group"
+          >
+            <div className="relative w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
+              <KeyRound className="w-6 h-6 text-indigo-400" />
+              <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-indigo-500 text-white text-xs font-bold flex items-center justify-center">{securedCount}</span>
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold text-white">{securedCount} room{securedCount === 1 ? '' : 's'} secured — awaiting move-in</p>
+              <p className="text-sm text-zinc-400 mt-0.5">A student paid a deposit. View their contact and arrange move-in.</p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0 group-hover:translate-x-1 transition-transform" />
           </Link>
         )}
 
