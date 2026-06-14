@@ -5,22 +5,27 @@ import Payment from '../models/Payment'
 import { AuthRequest } from '../middleware/auth'
 import { attachListerTrust } from '../utils/listerTrust'
 
-const AVAILABILITY_STALE_DAYS = 14
-const AVAILABILITY_STALE_MS = AVAILABILITY_STALE_DAYS * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+const STALE_DAYS = 30   // older than this → still shown, but flagged + demoted in search
+const EXPIRE_DAYS = 60  // older than this → hidden (treated as abandoned)
 
-function availabilityCutoff() {
-  return new Date(Date.now() - AVAILABILITY_STALE_MS)
+function staleCutoff() {
+  return new Date(Date.now() - STALE_DAYS * DAY_MS)
+}
+function expireCutoff() {
+  return new Date(Date.now() - EXPIRE_DAYS * DAY_MS)
 }
 
+export function isStaleListing(listing: any) {
+  const t = listing.availability_confirmed_at ? new Date(listing.availability_confirmed_at).getTime() : 0
+  return !t || t < staleCutoff().getTime()
+}
+
+// Only hide listings confirmed long ago (truly abandoned). Stale-but-recent
+// listings stay visible and are demoted/flagged instead of vanishing.
 async function expireStaleListings() {
   await Listing.updateMany(
-    {
-      status: 'active',
-      $or: [
-        { availability_confirmed_at: { $lt: availabilityCutoff() } },
-        { availability_confirmed_at: { $exists: false } },
-      ],
-    },
+    { status: 'active', availability_confirmed_at: { $lt: expireCutoff() } },
     { status: 'expired' }
   )
 }
@@ -112,6 +117,7 @@ export async function getListings(req: Request, res: Response) {
 
     const total = await Listing.countDocuments(filter)
     const trustedListings = await attachListerTrust(listings)
+    trustedListings.forEach((l: any) => { l.is_stale = isStaleListing(l) })
 
     if (sort === 'verified') {
       trustedListings.sort((a: any, b: any) => {
@@ -121,6 +127,7 @@ export async function getListings(req: Request, res: Response) {
         const bFresh = b.availability_confirmed_at ? new Date(b.availability_confirmed_at).getTime() : 0
 
         return (
+          (a.is_stale ? 1 : 0) - (b.is_stale ? 1 : 0) ||
           (b.proof_rank?.score ?? 0) - (a.proof_rank?.score ?? 0) ||
           bVerified - aVerified ||
           (b.trust_summary?.trust_score ?? 0) - (a.trust_summary?.trust_score ?? 0) ||
@@ -147,6 +154,7 @@ export async function getListing(req: Request, res: Response) {
 
     await Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } })
     const [trustedListing] = await attachListerTrust([listing])
+    ;(trustedListing as any).is_stale = isStaleListing(trustedListing)
     res.json(trustedListing)
   } catch {
     res.status(500).json({ message: 'Server error' })

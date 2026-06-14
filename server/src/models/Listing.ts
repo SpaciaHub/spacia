@@ -44,6 +44,7 @@ export interface IListing extends Document {
   views: number
   inquiries: number
   availability_confirmed_at?: Date
+  reconfirm_reminder_sent_at?: Date
   proof_verified: boolean
   visited_by_spacia: boolean
   is_demo: boolean
@@ -118,6 +119,7 @@ const ListingSchema = new Schema<IListing>({
   views: { type: Number, default: 0 },
   inquiries: { type: Number, default: 0 },
   availability_confirmed_at: { type: Date, default: Date.now },
+  reconfirm_reminder_sent_at: Date,
   proof_verified: { type: Boolean, default: false },
   visited_by_spacia: { type: Boolean, default: false },
   is_demo: { type: Boolean, default: false },

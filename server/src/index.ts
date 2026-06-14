@@ -18,6 +18,7 @@ import listersRoutes from './routes/listers.routes'
 import reservationsRoutes from './routes/reservations.routes'
 import payoutRoutes from './routes/payout.routes'
 import { startViewingReminderWorker } from './services/viewing-reminders.service'
+import { startListingReminderWorker } from './services/listing-reminders.service'
 
 dotenv.config()
 
@@ -75,5 +76,6 @@ connectDB().then(() => {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`)
     startViewingReminderWorker()
+    startListingReminderWorker()
   })
 })

@@ -76,6 +76,39 @@ export async function sendWelcomeEmail(email: string, name: string) {
   })
 }
 
+export async function sendListingReconfirmEmail(
+  email: string,
+  name: string,
+  listing: { listingTitle: string; daysSince: number }
+) {
+  const link = `${CLIENT_URL()}/dashboard/listings`
+  await getResend().emails.send({
+    from: `Spacia <${FROM()}>`,
+    to: email,
+    subject: `Still available? Confirm your listing: ${listing.listingTitle}`,
+    html: `
+      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:16px;">
+        <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>
+        <h2 style="font-size:18px;font-weight:600;margin:20px 0 8px;">Is this room still available?</h2>
+        <p style="color:#a1a1aa;font-size:14px;margin:0 0 18px;">
+          Hi ${name.split(' ')[0]}, it's been about ${listing.daysSince} days since you confirmed availability for your listing.
+          Tap below to confirm it's still available — fresh listings rank higher and stay fully visible to students.
+          Unconfirmed listings get flagged and ranked lower until you confirm.
+        </p>
+        <div style="border:1px solid #27272a;background:#18181b;border-radius:14px;padding:16px;margin:0 0 20px;">
+          <p style="font-size:15px;font-weight:700;margin:0;color:#fff;">${listing.listingTitle}</p>
+        </div>
+        <a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;">
+          Confirm availability
+        </a>
+        <p style="color:#71717a;font-size:12px;line-height:1.6;margin:20px 0 0;">
+          If the room is no longer available, you can mark it rented or edit it from your dashboard.
+        </p>
+      </div>
+    `,
+  })
+}
+
 export async function sendViewingReminderEmail(
   email: string,
   name: string,
