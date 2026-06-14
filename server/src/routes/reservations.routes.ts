@@ -5,6 +5,7 @@ import {
   confirmMoveIn,
   refundReservation,
   myReservations,
+  receivedReservations,
 } from '../controllers/reservations.controller'
 import { authenticate } from '../middleware/auth'
 
@@ -15,5 +16,6 @@ router.get('/verify/:reference', authenticate, verifyReservation)
 router.post('/:id/confirm', authenticate, confirmMoveIn)
 router.post('/:id/refund', authenticate, refundReservation)
 router.get('/mine', authenticate, myReservations)
+router.get('/received', authenticate, receivedReservations)
 
 export default router

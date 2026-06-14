@@ -74,7 +74,7 @@ export default function Navbar() {
                 Saved
               </Link>
             )}
-            {user.role === 'student' && (
+            {user.role !== 'admin' && (
               <Link href="/dashboard/secured" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white transition-colors">
                 <KeyRound className="w-4 h-4" />
                 Secured
@@ -195,14 +195,14 @@ export default function Navbar() {
                       Saved listings
                     </Link>
                   )}
-                  {user.role === 'student' && (
+                  {user.role !== 'admin' && (
                     <Link
                       href="/dashboard/secured"
                       onClick={() => setMenuOpen(false)}
                       className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
                     >
                       <KeyRound className="w-4 h-4" />
-                      Secured spaces
+                      Secured
                     </Link>
                   )}
                   {user.role === 'admin' && (

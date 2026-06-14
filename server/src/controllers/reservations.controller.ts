@@ -231,6 +231,25 @@ export async function myReservations(req: AuthRequest, res: Response) {
   }
 }
 
+// GET /reservations/received — secures on the lister's own listings, with student contact.
+export async function receivedReservations(req: AuthRequest, res: Response) {
+  try {
+    if (req.user!.role === 'student') {
+      return res.status(403).json({ message: 'Listers only' })
+    }
+    const reservations = await Reservation.find({
+      landlord_id: req.user!.id,
+      status: { $ne: 'pending' },
+    })
+      .populate('listing_id', 'title address')
+      .populate('student_id', 'full_name phone email')
+      .sort({ createdAt: -1 })
+    res.json(reservations)
+  } catch {
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
 // Calls Paystack to refund a deposit. Best-effort: never throws into the caller.
 async function refundDeposit(reference: string) {
   try {

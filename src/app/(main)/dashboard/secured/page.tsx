@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { KeyRound, CheckCircle, RotateCcw, Clock, ShieldCheck } from 'lucide-react'
+import { KeyRound, CheckCircle, RotateCcw, Clock, ShieldCheck, Phone, Mail, Landmark } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import { api } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 
 interface Reservation {
   _id: string
@@ -12,8 +13,10 @@ interface Reservation {
   deposit_amount: number
   platform_fee: number
   landlord_amount: number
+  payout_status?: 'none' | 'pending' | 'paid' | 'failed'
   createdAt: string
   listing_id: { _id: string; title: string; address: string; photos?: string[]; price_per_year?: number } | null
+  student_id?: { _id: string; full_name: string; phone?: string; email?: string }
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -24,19 +27,12 @@ const STATUS_STYLES: Record<string, string> = {
   cancelled: 'bg-zinc-700 text-zinc-400 border-zinc-600',
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Awaiting payment',
-  held: 'Deposit held',
-  released: 'Released to landlord',
-  refunded: 'Refunded',
-  cancelled: 'Cancelled',
-}
-
 function naira(n: number) {
   return `₦${(n || 0).toLocaleString('en-NG')}`
 }
 
-function SecuredContent() {
+// ---------------- Student view ----------------
+function StudentView() {
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState<string | null>(null)
@@ -51,31 +47,151 @@ function SecuredContent() {
 
   async function confirmMoveIn(id: string) {
     if (!window.confirm('Confirm you have moved in? This releases your deposit to the landlord and cannot be undone.')) return
-    setError('')
-    setUpdating(id)
+    setError(''); setUpdating(id)
     try {
       const res = await api.reservations.confirm(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not confirm move-in')
-    } finally {
-      setUpdating(null)
-    }
+    } finally { setUpdating(null) }
   }
 
   async function requestRefund(id: string) {
     if (!window.confirm('Request a refund of your deposit? Use this if the listing was fake or the landlord did not show up.')) return
-    setError('')
-    setUpdating(id)
+    setError(''); setUpdating(id)
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? res.reservation : r))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not request refund')
-    } finally {
-      setUpdating(null)
-    }
+    } finally { setUpdating(null) }
   }
+
+  if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-32 bg-zinc-900 rounded-2xl animate-pulse" />)}</div>
+  if (reservations.length === 0) return (
+    <div className="text-center py-24 bg-zinc-900 border border-zinc-800 rounded-2xl">
+      <KeyRound className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
+      <p className="text-zinc-400 font-medium mb-1">No secured spaces yet</p>
+      <p className="text-zinc-500 text-sm">Use &ldquo;Secure this space&rdquo; on any listing to lock a room with a refundable deposit.</p>
+      <Link href="/listings" className="inline-block mt-4 text-sm text-indigo-400 hover:text-indigo-300">Browse listings</Link>
+    </div>
+  )
+
+  return (
+    <>
+      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+      <div className="space-y-3">
+        {reservations.map((r) => (
+          <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+            <div className="flex items-start justify-between gap-4 mb-3">
+              <div className="min-w-0 flex-1">
+                {r.listing_id ? (
+                  <Link href={`/listings/${r.listing_id._id}`} className="font-medium text-white hover:text-indigo-300 transition-colors truncate block">{r.listing_id.title}</Link>
+                ) : <p className="font-medium text-zinc-400">Listing removed</p>}
+                {r.listing_id?.address && <p className="text-xs text-zinc-500 mt-0.5">{r.listing_id.address}</p>}
+              </div>
+              <span className={`text-xs px-2.5 py-1 rounded-full border font-medium shrink-0 ${STATUS_STYLES[r.status]}`}>
+                {r.status === 'held' ? 'Deposit held' : r.status === 'released' ? 'Released' : r.status === 'refunded' ? 'Refunded' : r.status}
+              </span>
+            </div>
+            <p className="text-sm text-zinc-400 mb-3">Deposit held: <span className="font-semibold text-white">{naira(r.deposit_amount)}</span> · counts toward your rent</p>
+            {r.status === 'held' ? (
+              <div className="flex gap-2">
+                <button onClick={() => requestRefund(r._id)} disabled={updating === r._id} className="flex-1 flex items-center justify-center gap-1.5 border border-red-500/40 text-red-400 py-2 rounded-xl text-sm hover:bg-red-500/10 transition-colors disabled:opacity-50">
+                  <RotateCcw className="w-4 h-4" />Request refund
+                </button>
+                <button onClick={() => confirmMoveIn(r._id)} disabled={updating === r._id} className="flex-1 flex items-center justify-center gap-1.5 bg-green-600 text-white py-2 rounded-xl text-sm font-medium hover:bg-green-500 transition-colors disabled:opacity-50">
+                  <CheckCircle className="w-4 h-4" />{updating === r._id ? 'Working…' : 'Confirm move-in'}
+                </button>
+              </div>
+            ) : r.status === 'released' ? (
+              <p className="flex items-center gap-1.5 text-sm text-green-400"><CheckCircle className="w-4 h-4" />Moved in — deposit released to the landlord.</p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit refunded to you.</p>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+// ---------------- Lister view ----------------
+function ListerView() {
+  const [reservations, setReservations] = useState<Reservation[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.reservations.received()
+      .then((data) => setReservations(data as Reservation[]))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-36 bg-zinc-900 rounded-2xl animate-pulse" />)}</div>
+  if (reservations.length === 0) return (
+    <div className="text-center py-24 bg-zinc-900 border border-zinc-800 rounded-2xl">
+      <KeyRound className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
+      <p className="text-zinc-400 font-medium mb-1">No secured rooms yet</p>
+      <p className="text-zinc-500 text-sm">When a student secures one of your rooms with a deposit, they show up here with their contact.</p>
+    </div>
+  )
+
+  return (
+    <div className="space-y-3">
+      {reservations.map((r) => (
+        <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+          <div className="flex items-start justify-between gap-4 mb-3">
+            <div className="min-w-0 flex-1">
+              {r.listing_id ? (
+                <Link href={`/listings/${r.listing_id._id}`} className="font-medium text-white hover:text-indigo-300 transition-colors truncate block">{r.listing_id.title}</Link>
+              ) : <p className="font-medium text-zinc-400">Listing removed</p>}
+              {r.listing_id?.address && <p className="text-xs text-zinc-500 mt-0.5">{r.listing_id.address}</p>}
+            </div>
+            <span className={`text-xs px-2.5 py-1 rounded-full border font-medium shrink-0 ${STATUS_STYLES[r.status]}`}>
+              {r.status === 'held' ? 'Awaiting move-in' : r.status === 'released' ? 'Moved in' : r.status === 'refunded' ? 'Refunded' : r.status}
+            </span>
+          </div>
+
+          {/* Student who secured */}
+          {r.student_id && (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 mb-3">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-7 h-7 rounded-full bg-indigo-600/30 flex items-center justify-center text-xs font-medium text-indigo-300 shrink-0">
+                  {r.student_id.full_name?.[0] ?? 'S'}
+                </div>
+                <span className="text-sm font-medium text-white">{r.student_id.full_name}</span>
+              </div>
+              <div className="flex flex-col gap-1 text-xs text-zinc-400">
+                {r.student_id.phone && <a href={`tel:${r.student_id.phone}`} className="flex items-center gap-1.5 hover:text-indigo-300"><Phone className="w-3.5 h-3.5" />{r.student_id.phone}</a>}
+                {r.student_id.email && <a href={`mailto:${r.student_id.email}`} className="flex items-center gap-1.5 hover:text-indigo-300"><Mail className="w-3.5 h-3.5" />{r.student_id.email}</a>}
+              </div>
+            </div>
+          )}
+
+          {r.status === 'held' ? (
+            <p className="text-sm text-zinc-400">
+              Deposit secured. <span className="text-white font-medium">{naira(r.landlord_amount)}</span> will be sent to your payout account when the student confirms move-in.
+            </p>
+          ) : r.status === 'released' ? (
+            <div className="text-sm">
+              <p className="flex items-center gap-1.5 text-green-400"><CheckCircle className="w-4 h-4" />Moved in — {naira(r.landlord_amount)} {r.payout_status === 'paid' ? 'sent to your account.' : r.payout_status === 'failed' ? 'payout failed — check your payout setup.' : 'pending payout.'}</p>
+              {(r.payout_status === 'pending' || r.payout_status === 'failed') && (
+                <Link href="/dashboard/payout" className="mt-2 inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300"><Landmark className="w-3.5 h-3.5" />Set up / fix payout account</Link>
+              )}
+            </div>
+          ) : (
+            <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit was refunded to the student.</p>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SecuredContent() {
+  const { user } = useAuth()
+  const isLister = user?.role === 'landlord' || user?.role === 'agent'
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -85,99 +201,15 @@ function SecuredContent() {
             <KeyRound className="w-5 h-5 text-indigo-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">Secured spaces</h1>
-            <p className="text-zinc-400 text-sm mt-0.5">Spaces you locked with a deposit, held safely until you move in.</p>
+            <h1 className="text-2xl font-bold text-white">{isLister ? 'Secured rooms' : 'Secured spaces'}</h1>
+            <p className="text-zinc-400 text-sm mt-0.5">
+              {isLister
+                ? 'Students who locked your rooms with a deposit. Contact them to arrange move-in.'
+                : 'Spaces you locked with a deposit, held safely until you move in.'}
+            </p>
           </div>
         </div>
-
-        {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
-
-        {loading ? (
-          <div className="space-y-3">
-            {[1, 2].map((i) => <div key={i} className="h-32 bg-zinc-900 rounded-2xl animate-pulse" />)}
-          </div>
-        ) : reservations.length === 0 ? (
-          <div className="text-center py-24 bg-zinc-900 border border-zinc-800 rounded-2xl">
-            <KeyRound className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-            <p className="text-zinc-400 font-medium mb-1">No secured spaces yet</p>
-            <p className="text-zinc-500 text-sm">Use &ldquo;Secure this space&rdquo; on any listing to lock a room with a refundable deposit.</p>
-            <Link href="/listings" className="inline-block mt-4 text-sm text-indigo-400 hover:text-indigo-300">
-              Browse listings
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {reservations.map((r) => (
-              <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <div className="min-w-0 flex-1">
-                    {r.listing_id ? (
-                      <Link href={`/listings/${r.listing_id._id}`} className="font-medium text-white hover:text-indigo-300 transition-colors truncate block">
-                        {r.listing_id.title}
-                      </Link>
-                    ) : (
-                      <p className="font-medium text-zinc-400">Listing removed</p>
-                    )}
-                    {r.listing_id?.address && <p className="text-xs text-zinc-500 mt-0.5">{r.listing_id.address}</p>}
-                  </div>
-                  <span className={`text-xs px-2.5 py-1 rounded-full border font-medium shrink-0 ${STATUS_STYLES[r.status]}`}>
-                    {STATUS_LABELS[r.status] ?? r.status}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 mb-3">
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2">
-                    <p className="text-[11px] text-zinc-500">Deposit held</p>
-                    <p className="text-sm font-semibold text-white">{naira(r.deposit_amount)}</p>
-                  </div>
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2">
-                    <p className="text-[11px] text-zinc-500">Counts toward rent</p>
-                    <p className="text-sm font-semibold text-emerald-300">{naira(r.deposit_amount)}</p>
-                  </div>
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2">
-                    <p className="text-[11px] text-zinc-500">Secured</p>
-                    <p className="text-sm font-semibold text-white">{new Date(r.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</p>
-                  </div>
-                </div>
-
-                {r.status === 'held' ? (
-                  <>
-                    <div className="mb-3 flex items-start gap-2 rounded-xl border border-indigo-500/20 bg-indigo-500/5 px-3 py-2">
-                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" />
-                      <p className="text-xs leading-5 text-zinc-400">
-                        Your deposit is held by Spacia. Confirm move-in only after you have the keys — that releases it to the landlord. If the place was fake or they never showed, request a refund instead.
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => requestRefund(r._id)}
-                        disabled={updating === r._id}
-                        className="flex-1 flex items-center justify-center gap-1.5 border border-red-500/40 text-red-400 py-2 rounded-xl text-sm hover:bg-red-500/10 transition-colors disabled:opacity-50"
-                      >
-                        <RotateCcw className="w-4 h-4" />
-                        Request refund
-                      </button>
-                      <button
-                        onClick={() => confirmMoveIn(r._id)}
-                        disabled={updating === r._id}
-                        className="flex-1 flex items-center justify-center gap-1.5 bg-green-600 text-white py-2 rounded-xl text-sm font-medium hover:bg-green-500 transition-colors disabled:opacity-50"
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                        {updating === r._id ? 'Working…' : 'Confirm move-in'}
-                      </button>
-                    </div>
-                  </>
-                ) : r.status === 'released' ? (
-                  <p className="flex items-center gap-1.5 text-sm text-green-400"><CheckCircle className="w-4 h-4" />Moved in — deposit released to the landlord.</p>
-                ) : r.status === 'refunded' || r.status === 'cancelled' ? (
-                  <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit refunded to you.</p>
-                ) : (
-                  <p className="flex items-center gap-1.5 text-sm text-amber-400"><Clock className="w-4 h-4" />Waiting for your deposit payment to complete.</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        {isLister ? <ListerView /> : <StudentView />}
       </div>
     </div>
   )

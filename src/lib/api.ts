@@ -109,6 +109,7 @@ export const api = {
     confirm: (id: string) => request(`/reservations/${id}/confirm`, { method: 'POST' }),
     refund: (id: string) => request(`/reservations/${id}/refund`, { method: 'POST' }),
     mine: () => request('/reservations/mine'),
+    received: () => request('/reservations/received'),
   },
   copilot: {
     recommend: (prompt: string) =>
