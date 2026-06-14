@@ -24,6 +24,12 @@ export interface IUser extends Document {
   universities?: string[]
   is_active: boolean
   created_at: Date
+  // Payout (landlords/agents) — where Spacia sends released deposits via Paystack Transfers
+  bank_code?: string
+  bank_name?: string
+  bank_account_number?: string
+  bank_account_name?: string
+  payout_recipient_code?: string
 }
 
 const UserSchema = new Schema<IUser>({
@@ -53,6 +59,11 @@ const UserSchema = new Schema<IUser>({
   },
   universities: [String],
   is_active: { type: Boolean, default: true },
+  bank_code: String,
+  bank_name: String,
+  bank_account_number: String,
+  bank_account_name: String,
+  payout_recipient_code: String,
 }, { timestamps: true })
 
 export default mongoose.model<IUser>('User', UserSchema)

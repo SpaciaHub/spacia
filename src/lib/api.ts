@@ -90,6 +90,14 @@ export const api = {
   listers: {
     getOne: (id: string) => request(`/listers/${id}`),
   },
+  payout: {
+    getAccount: () => request<{ configured: boolean; bank_name: string | null; account_number: string | null; account_name: string | null }>('/payout/account'),
+    banks: () => request<{ banks: { name: string; code: string }[] }>('/payout/banks'),
+    resolve: (bank_code: string, account_number: string) =>
+      request<{ account_number: string; account_name: string }>('/payout/resolve', { method: 'POST', body: JSON.stringify({ bank_code, account_number }) }),
+    saveAccount: (body: { bank_code: string; bank_name: string; account_number: string }) =>
+      request<{ bank_name: string; account_number: string; account_name: string; configured: boolean }>('/payout/account', { method: 'POST', body: JSON.stringify(body) }),
+  },
   reservations: {
     secure: (listing_id: string) =>
       request<{ authorization_url: string; reference: string; deposit_amount: number }>(

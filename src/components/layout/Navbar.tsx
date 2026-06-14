@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home, Bot, KeyRound } from 'lucide-react'
+import { Search, MessageSquare, LayoutDashboard, LogOut, ChevronDown, Bookmark, CalendarDays, Home, Bot, KeyRound, Landmark } from 'lucide-react'
 import { useState } from 'react'
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
@@ -165,6 +165,16 @@ export default function Navbar() {
                     >
                       <Home className="w-4 h-4" />
                       My listings
+                    </Link>
+                  )}
+                  {(user.role === 'landlord' || user.role === 'agent') && (
+                    <Link
+                      href="/dashboard/payout"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors"
+                    >
+                      <Landmark className="w-4 h-4" />
+                      Payout account
                     </Link>
                   )}
                   <Link

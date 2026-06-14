@@ -1,6 +1,8 @@
 import { Response } from 'express'
 import Listing from '../models/Listing'
 import Reservation from '../models/Reservation'
+import User from '../models/User'
+import { sendLandlordPayout } from './payout.controller'
 import { AuthRequest } from '../middleware/auth'
 
 const PAYSTACK_SECRET = () => process.env.PAYSTACK_SECRET_KEY!
@@ -147,14 +149,28 @@ export async function confirmMoveIn(req: AuthRequest, res: Response) {
       return res.status(400).json({ message: 'This reservation cannot be confirmed' })
     }
 
-    // NOTE: the actual bank payout to the landlord (Paystack Transfer) is wired in a
-    // later step once landlord payout accounts are onboarded. Here we record the
-    // release + the split so the money state is correct and auditable.
     reservation.status = 'released'
     reservation.landlord_amount = landlordPayout(reservation.deposit_amount)
+
+    // Pay the landlord their share via a Paystack Transfer — if they've set up payout.
+    const landlord = await User.findById(reservation.landlord_id).select('payout_recipient_code')
+    if (landlord?.payout_recipient_code) {
+      const payout = await sendLandlordPayout(
+        landlord.payout_recipient_code,
+        reservation.landlord_amount,
+        `Spacia deposit release for reservation ${reservation.reference}`
+      )
+      reservation.payout_status = payout.ok ? 'paid' : 'failed'
+      reservation.payout_reference = payout.reference
+    } else {
+      // Landlord hasn't added payout details yet — funds stay in the platform balance
+      // and are settled once they set up payout. Flagged so it isn't lost.
+      reservation.payout_status = 'pending'
+    }
+
     await reservation.save()
 
-    res.json({ released: true, reservation })
+    res.json({ released: true, reservation, payout_status: reservation.payout_status })
   } catch {
     res.status(500).json({ message: 'Server error' })
   }

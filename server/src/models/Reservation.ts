@@ -17,6 +17,8 @@ export interface IReservation extends Document {
   landlord_amount: number  // naira — what the landlord nets from the deposit on release
   status: ReservationStatus
   expires_at: Date         // when the unpaid hold lapses (display/cleanup only)
+  payout_status: 'none' | 'pending' | 'paid' | 'failed' // landlord payout state on release
+  payout_reference?: string // Paystack transfer reference
 }
 
 const ReservationSchema = new Schema<IReservation>({
@@ -33,6 +35,8 @@ const ReservationSchema = new Schema<IReservation>({
     default: 'pending',
   },
   expires_at: { type: Date, required: true },
+  payout_status: { type: String, enum: ['none', 'pending', 'paid', 'failed'], default: 'none' },
+  payout_reference: String,
 }, { timestamps: true })
 
 ReservationSchema.index({ student_id: 1, createdAt: -1 })
