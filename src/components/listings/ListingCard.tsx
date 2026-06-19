@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck, Star, AlertTriangle } from 'lucide-react'
 import { api } from '@/lib/api'
+import { TiltCard } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
 
 export interface ListingData {
@@ -178,7 +179,8 @@ export default function ListingCard({
       transition={{ duration: 0.4, ease: 'easeOut' }}
       whileHover={{ y: -5, transition: { duration: 0.2 } }}
     >
-    <Link href={`/listings/${listing._id}`} className="group block min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-600 shadow-sm hover:shadow-lg hover:shadow-black/30">
+    <TiltCard className="h-full" max={6}>
+    <Link href={`/listings/${listing._id}`} className="group block h-full min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-600 shadow-sm hover:shadow-lg hover:shadow-black/30">
       <div className="relative h-48 bg-gradient-to-br from-zinc-700 to-zinc-800 sm:h-44">
         {listing.photos?.[0] && (
           <Image
@@ -332,6 +334,7 @@ export default function ListingCard({
         </p>
       </div>
     </Link>
+    </TiltCard>
     </motion.div>
   )
 }

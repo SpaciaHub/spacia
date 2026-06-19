@@ -114,7 +114,7 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
           className={selectClass}
         >
           <option value="">Any gate or area</option>
-          {(GATE_OPTIONS[filters.university] ?? Object.values(GATE_OPTIONS).flat()).map((gate) => (
+          {(GATE_OPTIONS[filters.university] ?? [...new Set(Object.values(GATE_OPTIONS).flat())]).map((gate) => (
             <option key={gate} value={gate}>{gate}</option>
           ))}
         </select>

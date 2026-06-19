@@ -25,6 +25,7 @@ import LandingNav from '@/components/landing/LandingNav'
 import HeroWebGL from '@/components/landing/HeroWebGL'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
 import PurpleDust from '@/components/effects/PurpleDust'
+import { ScrollProgress, Spotlight, TiltCard, Magnetic, GradientText } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
 
 const featuredListings = [
@@ -175,7 +176,7 @@ function TypewriterHeadline() {
         {text}
       </span>
       <span className="absolute inset-0">
-        {visibleText}
+        <GradientText>{visibleText}</GradientText>
         <motion.span
           aria-hidden="true"
           className="ml-1 inline-block h-[0.82em] w-[3px] translate-y-[0.08em] bg-indigo-300"
@@ -326,7 +327,8 @@ function Hero() {
       <div className="absolute inset-0 bg-zinc-950/85" />
       <HeroWebGL />
       <HeroLightBeam />
-      <div className="relative mx-auto grid max-w-7xl gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
+      <Spotlight className="mx-auto max-w-7xl" size={620}>
+        <div className="grid gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
         <div>
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -371,21 +373,25 @@ function Hero() {
             transition={{ duration: 0.55, delay: 0.32 }}
             className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center"
           >
-            <Link
-              href="/listings"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
-            >
-              Find rooms near school
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href={listProperty.href}
-              onClick={listProperty.handleClick}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-900"
-            >
-              List student housing
-              <Building2 className="h-4 w-4" />
-            </Link>
+            <Magnetic className="inline-flex">
+              <Link
+                href="/listings"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition-colors hover:bg-indigo-500"
+              >
+                Find rooms near school
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </Magnetic>
+            <Magnetic className="inline-flex">
+              <Link
+                href={listProperty.href}
+                onClick={listProperty.handleClick}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 px-5 py-3 text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-900"
+              >
+                List student housing
+                <Building2 className="h-4 w-4" />
+              </Link>
+            </Magnetic>
           </motion.div>
 
           <motion.div
@@ -416,8 +422,11 @@ function Hero() {
           </motion.div>
         </div>
 
-        <ListingPreview />
-      </div>
+          <TiltCard>
+            <ListingPreview />
+          </TiltCard>
+        </div>
+      </Spotlight>
     </section>
   )
 }
@@ -449,18 +458,14 @@ function Features() {
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           {features.map(({ icon: Icon, title, body }) => (
-            <motion.div
-              key={title}
-              variants={fadeUp}
-              transition={{ duration: 0.5 }}
-              whileHover={{ y: -6, borderColor: 'rgba(99,102,241,0.55)' }}
-              className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5"
-            >
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-300">
-                <Icon className="h-5 w-5" />
-              </div>
-              <h3 className="text-lg font-semibold text-white">{title}</h3>
-              <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
+            <motion.div key={title} variants={fadeUp} transition={{ duration: 0.5 }}>
+              <TiltCard className="group h-full rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-indigo-500/55">
+                <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-300 transition-transform duration-300 group-hover:scale-110">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="text-lg font-semibold text-white">{title}</h3>
+                <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
+              </TiltCard>
             </motion.div>
           ))}
         </motion.div>
@@ -491,21 +496,17 @@ function HowItWorks() {
           className="grid gap-4 md:grid-cols-3"
         >
           {steps.map(({ icon: Icon, title, body }, index) => (
-            <motion.div
-              key={title}
-              variants={fadeUp}
-              transition={{ duration: 0.5 }}
-              whileHover={{ y: -6, borderColor: 'rgba(16,185,129,0.45)' }}
-              className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5"
-            >
-              <div className="mb-5 flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800 text-indigo-300">
-                  <Icon className="h-5 w-5" />
+            <motion.div key={title} variants={fadeUp} transition={{ duration: 0.5 }}>
+              <TiltCard className="group h-full rounded-2xl border border-zinc-800 bg-zinc-950 p-5 transition-colors hover:border-emerald-500/45">
+                <div className="mb-5 flex items-center justify-between">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800 text-indigo-300 transition-transform duration-300 group-hover:scale-110">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span className="text-2xl font-bold text-zinc-800 transition-colors group-hover:text-indigo-500/40">0{index + 1}</span>
                 </div>
-                <span className="text-sm text-zinc-600">0{index + 1}</span>
-              </div>
-              <h3 className="text-lg font-semibold text-white">{title}</h3>
-              <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
+                <h3 className="text-lg font-semibold text-white">{title}</h3>
+                <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
+              </TiltCard>
             </motion.div>
           ))}
         </motion.div>
@@ -519,12 +520,13 @@ function LandlordCTA() {
 
   return (
     <section className="bg-zinc-950 px-6 py-16 lg:px-[60px] lg:py-24">
+      <Spotlight className="mx-auto max-w-7xl overflow-hidden rounded-2xl" color="rgba(99,102,241,0.20)" size={640}>
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.98 }}
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, amount: 0.3 }}
         transition={{ duration: 0.65 }}
-        className="mx-auto grid max-w-7xl gap-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:grid-cols-[1fr_0.8fr] lg:p-10"
+        className="grid gap-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:grid-cols-[1fr_0.8fr] lg:p-10"
       >
         <div>
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-700 px-3 py-1 text-sm text-zinc-300">
@@ -553,6 +555,7 @@ function LandlordCTA() {
           </Link>
         </div>
       </motion.div>
+      </Spotlight>
     </section>
   )
 }
@@ -615,6 +618,7 @@ function Footer() {
 export default function HomePage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-zinc-950">
+      <ScrollProgress />
       <PurpleDust />
       <LandingNav />
       <Hero />

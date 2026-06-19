@@ -27,9 +27,9 @@ export default function LandingNav() {
   return (
     <nav className="fixed left-0 top-0 z-50 h-16 w-full border-b border-white/10 bg-zinc-950/85 font-main text-sm text-zinc-300 shadow-[0_1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" aria-label="Spacia home" className="shrink-0">
+        <div className="shrink-0">
           <SpaciaLogo size="md" animate />
-        </Link>
+        </div>
 
         <ul className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 lg:flex">
           <li>

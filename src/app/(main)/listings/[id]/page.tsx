@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
+import { GradientText } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
 import dynamic from 'next/dynamic'
 
@@ -769,7 +770,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 )}
               </div>
               <div className="shrink-0 text-left sm:text-right">
-                <p className="text-2xl font-bold text-white">₦{listing.price_per_year.toLocaleString('en-NG')}</p>
+                <p className="text-2xl font-bold"><GradientText>₦{listing.price_per_year.toLocaleString('en-NG')}</GradientText></p>
                 <p className="text-sm text-zinc-400">per year</p>
                 <p className="mt-2 text-sm font-semibold text-emerald-400">₦{totalMoveInCost.toLocaleString('en-NG')} move-in</p>
               </div>

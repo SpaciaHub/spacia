@@ -7,6 +7,7 @@ import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight, Bookm
 import RequireAuth from '@/components/auth/RequireAuth'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
+import { TiltCard, GradientText } from '@/components/motion/Interactions'
 
 function useCountUp(target: number, active: boolean, duration = 850) {
   const [count, setCount] = useState(0)
@@ -65,22 +66,18 @@ function StatCard({ label, value, icon: Icon, loading }: { label: string; value:
   const displayed = useCountUp(value, inView && !loading)
 
   return (
-    <motion.div
-      ref={ref}
-      variants={fadeUp}
-      transition={{ duration: 0.4 }}
-      whileHover={{ y: -4, transition: { duration: 0.2 } }}
-      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5"
-    >
-      <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center mb-3">
-        <Icon className="w-5 h-5 text-indigo-400" />
-      </div>
-      {loading ? (
-        <div className="skeleton h-8 w-12 mb-1" />
-      ) : (
-        <p className="text-2xl font-bold text-white">{displayed}</p>
-      )}
-      <p className="text-sm text-zinc-400 mt-0.5">{label}</p>
+    <motion.div ref={ref} variants={fadeUp} transition={{ duration: 0.4 }}>
+      <TiltCard className="group h-full rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-indigo-500/40" max={8}>
+        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600/20 transition-transform duration-300 group-hover:scale-110">
+          <Icon className="w-5 h-5 text-indigo-400" />
+        </div>
+        {loading ? (
+          <div className="skeleton h-8 w-12 mb-1" />
+        ) : (
+          <p className="text-2xl font-bold text-white">{displayed}</p>
+        )}
+        <p className="text-sm text-zinc-400 mt-0.5">{label}</p>
+      </TiltCard>
     </motion.div>
   )
 }
@@ -169,7 +166,7 @@ function DashboardContent() {
           className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="min-w-0">
-            <h1 className="break-words text-2xl font-bold text-white">Welcome back, {firstName}</h1>
+            <h1 className="break-words text-2xl font-bold text-white">Welcome back, <GradientText>{firstName}</GradientText></h1>
             <p className="text-zinc-400 text-sm mt-1">Here&apos;s what&apos;s happening on your Spacia account.</p>
           </div>
           {user?.role !== 'student' && (
