@@ -25,7 +25,7 @@ import LandingNav from '@/components/landing/LandingNav'
 import HeroWebGL from '@/components/landing/HeroWebGL'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
 import PurpleDust from '@/components/effects/PurpleDust'
-import { ScrollProgress, Spotlight, TiltCard, Magnetic, GradientText } from '@/components/motion/Interactions'
+import { ScrollProgress, Spotlight, TiltCard, Magnetic, GradientText, Parallax } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
 
 const featuredListings = [
@@ -327,6 +327,12 @@ function Hero() {
       <div className="absolute inset-0 bg-zinc-950/85" />
       <HeroWebGL />
       <HeroLightBeam />
+      <Parallax distance={90} className="pointer-events-none absolute -right-24 top-16 h-72 w-72">
+        <div className="h-full w-full rounded-full bg-indigo-600/25 blur-[110px]" />
+      </Parallax>
+      <Parallax distance={-70} className="pointer-events-none absolute -left-20 bottom-0 h-64 w-64">
+        <div className="h-full w-full rounded-full bg-emerald-500/15 blur-[110px]" />
+      </Parallax>
       <Spotlight className="mx-auto max-w-7xl" size={620}>
         <div className="grid gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
         <div>
@@ -422,9 +428,11 @@ function Hero() {
           </motion.div>
         </div>
 
-          <TiltCard>
-            <ListingPreview />
-          </TiltCard>
+          <Parallax distance={48}>
+            <TiltCard>
+              <ListingPreview />
+            </TiltCard>
+          </Parallax>
         </div>
       </Spotlight>
     </section>

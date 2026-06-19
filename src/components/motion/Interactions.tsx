@@ -6,9 +6,63 @@ import {
   useMotionValue,
   useSpring,
   useScroll,
+  useTransform,
   useMotionTemplate,
   useReducedMotion,
 } from 'framer-motion'
+
+/* Scroll-into-view reveal — works on touch (mobile) and desktop. */
+export function Reveal({
+  children,
+  className = '',
+  y = 28,
+  x = 0,
+  delay = 0,
+  once = true,
+  amount = 0.2,
+}: {
+  children: React.ReactNode
+  className?: string
+  y?: number
+  x?: number
+  delay?: number
+  once?: boolean
+  amount?: number
+}) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.div
+      className={className}
+      initial={reduce ? false : { opacity: 0, y, x }}
+      whileInView={{ opacity: 1, y: 0, x: 0 }}
+      viewport={{ once, amount }}
+      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+/* Scroll-linked vertical parallax — drifts as the element passes through the viewport. */
+export function Parallax({
+  children,
+  className = '',
+  distance = 60,
+}: {
+  children: React.ReactNode
+  className?: string
+  distance?: number
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+  const y = useTransform(scrollYProgress, [0, 1], [distance, -distance])
+  return (
+    <motion.div ref={ref} style={{ y: reduce ? 0 : y }} className={className}>
+      {children}
+    </motion.div>
+  )
+}
 
 /* Thin progress bar that fills as the page scrolls. */
 export function ScrollProgress() {
