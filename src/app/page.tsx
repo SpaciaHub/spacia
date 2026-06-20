@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import {
   BadgeCheck,
   Building2,
@@ -317,9 +317,14 @@ function ListingPreview() {
 
 function Hero() {
   const listProperty = useListPropertyAction()
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
+  const heroScale = useTransform(scrollYProgress, [0, 1], [1, 0.92])
+  const heroOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0])
+  const heroY = useTransform(scrollYProgress, [0, 1], [0, -64])
 
   return (
-    <section className="relative overflow-hidden px-6 pb-20 pt-32 lg:px-[60px] lg:pb-24 lg:pt-40">
+    <section ref={ref} className="relative overflow-hidden px-6 pb-20 pt-32 lg:px-[60px] lg:pb-24 lg:pt-40">
       <div
         className="absolute inset-0 bg-cover bg-center opacity-20"
         style={{ backgroundImage: "url('/images/Hero.svg')" }}
@@ -334,7 +339,7 @@ function Hero() {
         <div className="h-full w-full rounded-full bg-emerald-500/15 blur-[110px]" />
       </Parallax>
       <Spotlight className="mx-auto max-w-7xl" size={620}>
-        <div className="grid gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
+        <motion.div style={{ scale: heroScale, opacity: heroOpacity, y: heroY }} className="grid gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
         <div>
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -433,7 +438,7 @@ function Hero() {
               <ListingPreview />
             </TiltCard>
           </Parallax>
-        </div>
+        </motion.div>
       </Spotlight>
     </section>
   )
@@ -482,42 +487,58 @@ function Features() {
   )
 }
 
-function HowItWorks() {
+function ScrollStep({ progress, index, total, icon: Icon, title, body }: {
+  progress: MotionValue<number>
+  index: number
+  total: number
+  icon: React.ElementType
+  title: string
+  body: string
+}) {
+  const seg = 1 / total
+  const center = (index + 0.5) * seg
+  const lo = Math.max(0, center - seg)
+  const hi = Math.min(1, center + seg)
+  const opacity = useTransform(progress, [lo, center, hi], [0.25, 1, 0.25])
+  const scale = useTransform(progress, [lo, center, hi], [0.95, 1, 0.95])
+
   return (
-    <section className="border-y border-zinc-800 bg-zinc-900 px-6 py-16 lg:px-[60px] lg:py-20">
-      <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
-        <motion.div
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.35 }}
-          variants={fadeUp}
-          transition={{ duration: 0.55 }}
-        >
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Student flow</p>
-          <h2 className="text-3xl font-semibold text-white lg:text-5xl">From campus search to confident viewing.</h2>
-        </motion.div>
-        <motion.div
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.25 }}
-          variants={stagger}
-          className="grid gap-4 md:grid-cols-3"
-        >
-          {steps.map(({ icon: Icon, title, body }, index) => (
-            <motion.div key={title} variants={fadeUp} transition={{ duration: 0.5 }}>
-              <TiltCard className="group h-full rounded-2xl border border-zinc-800 bg-zinc-950 p-5 transition-colors hover:border-emerald-500/45">
-                <div className="mb-5 flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800 text-indigo-300 transition-transform duration-300 group-hover:scale-110">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <span className="text-2xl font-bold text-zinc-800 transition-colors group-hover:text-indigo-500/40">0{index + 1}</span>
-                </div>
-                <h3 className="text-lg font-semibold text-white">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-zinc-400">{body}</p>
-              </TiltCard>
-            </motion.div>
-          ))}
-        </motion.div>
+    <motion.div style={{ opacity, scale }} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-300">
+          <Icon className="h-5 w-5" />
+        </div>
+        <span className="text-2xl font-bold text-zinc-800">0{index + 1}</span>
+      </div>
+      <h3 className="text-lg font-semibold text-white">{title}</h3>
+      <p className="mt-2 text-sm leading-6 text-zinc-400">{body}</p>
+    </motion.div>
+  )
+}
+
+function HowItWorks() {
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
+  const lineWidth = useTransform(scrollYProgress, [0, 1], ['0%', '100%'])
+
+  return (
+    <section ref={ref} className="relative bg-zinc-900" style={{ height: '300vh' }}>
+      <div className="sticky top-0 flex h-screen items-center overflow-hidden border-y border-zinc-800 px-6 lg:px-[60px]">
+        <div className="mx-auto grid w-full max-w-7xl gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+          <div>
+            <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Student flow</p>
+            <h2 className="text-3xl font-semibold text-white lg:text-5xl">From campus search to confident viewing.</h2>
+            <p className="mt-4 max-w-md text-sm leading-6 text-zinc-400">Keep scrolling — each step lights up as you go.</p>
+            <div className="mt-6 h-1.5 w-44 overflow-hidden rounded-full bg-zinc-800">
+              <motion.div style={{ width: lineWidth }} className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400" />
+            </div>
+          </div>
+          <div className="space-y-3">
+            {steps.map((s, i) => (
+              <ScrollStep key={s.title} progress={scrollYProgress} index={i} total={steps.length} icon={s.icon} title={s.title} body={s.body} />
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   )
