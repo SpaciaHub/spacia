@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
+import { useTheme } from '@/context/ThemeContext'
 import {
   motion,
   useMotionValue,
@@ -197,14 +198,15 @@ export function Magnetic({
 
 /* Animated gradient text — pass the text as children. */
 export function GradientText({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  const { theme } = useTheme()
+  // Deep, saturated stops read on white; pale glowy stops pop on dark.
+  const backgroundImage = theme === 'light'
+    ? 'linear-gradient(90deg,#4f46e5,#7c3aed,#0d9488,#4f46e5)'
+    : 'linear-gradient(90deg,#a5b4fc,#c4b5fd,#6ee7b7,#a5b4fc)'
   return (
     <motion.span
       className={`bg-clip-text text-transparent ${className}`}
-      style={{
-        backgroundImage: 'linear-gradient(90deg,#a5b4fc,#c4b5fd,#6ee7b7,#a5b4fc)',
-        backgroundSize: '200% auto',
-        WebkitBackgroundClip: 'text',
-      }}
+      style={{ backgroundImage, backgroundSize: '200% auto', WebkitBackgroundClip: 'text' }}
       animate={{ backgroundPositionX: ['0%', '200%'] }}
       transition={{ duration: 6, ease: 'linear', repeat: Infinity }}
     >

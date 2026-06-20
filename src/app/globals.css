@@ -133,6 +133,44 @@ body.light .text-zinc-600 {
   color: #64748b !important;
 }
 
+/* Deepen pale accent text so it stays readable on light surfaces. */
+.light .text-indigo-300,
+.light .text-indigo-400,
+body.light .text-indigo-300,
+body.light .text-indigo-400 {
+  color: #4338ca !important;
+}
+.light .text-emerald-300,
+.light .text-emerald-400,
+body.light .text-emerald-300,
+body.light .text-emerald-400 {
+  color: #047857 !important;
+}
+.light .text-amber-300,
+.light .text-amber-400,
+body.light .text-amber-300,
+body.light .text-amber-400 {
+  color: #b45309 !important;
+}
+.light .text-blue-300,
+.light .text-blue-400,
+body.light .text-blue-300,
+body.light .text-blue-400 {
+  color: #1d4ed8 !important;
+}
+.light .text-green-300,
+.light .text-green-400,
+body.light .text-green-300,
+body.light .text-green-400 {
+  color: #15803d !important;
+}
+.light .text-red-300,
+.light .text-red-400,
+body.light .text-red-300,
+body.light .text-red-400 {
+  color: #b91c1c !important;
+}
+
 .light .placeholder-zinc-500::placeholder,
 body.light .placeholder-zinc-500::placeholder {
   color: #94a3b8 !important;
