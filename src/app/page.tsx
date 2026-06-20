@@ -565,34 +565,28 @@ function LandlordCTA() {
 function Testimonial() {
   return (
     <section className="border-y border-zinc-800 bg-zinc-900 px-6 py-16 lg:px-[60px]">
-      <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[320px_1fr] lg:items-center">
-        <motion.img
-          initial={{ opacity: 0, x: -28 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.6 }}
+      <Reveal className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[300px_1fr] lg:items-center">
+        <img
           src="/images/omar.svg"
           alt="Student profile"
-          className="w-full max-w-[320px] rounded-2xl bg-zinc-800 object-cover"
+          className="w-full max-w-[300px] rounded-2xl bg-zinc-800 object-cover transition-transform duration-500 hover:scale-[1.02]"
         />
-        <motion.div
-          initial={{ opacity: 0, x: 28 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.6, delay: 0.08 }}
-        >
-          <div className="mb-4 flex gap-1 text-amber-400">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <Star key={index} className="h-4 w-4 fill-current" />
-            ))}
+        <div>
+          <div className="mb-4 flex items-center gap-3">
+            <span aria-hidden className="font-serif text-6xl leading-[0.5] text-indigo-400/40">&ldquo;</span>
+            <div className="flex gap-1 text-amber-400">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Star key={index} className="h-4 w-4 fill-current" />
+              ))}
+            </div>
           </div>
-          <p className="max-w-3xl text-xl leading-9 text-zinc-300 lg:text-2xl lg:leading-10">
-            &ldquo;Before resumption, I did not just need a room. I needed to know the real amount, whether the person was legit, and if the place was worth visiting. Spacia made that comparison easier.&rdquo;
+          <p className="max-w-3xl text-xl leading-9 text-zinc-200 lg:text-2xl lg:leading-10">
+            Before resumption, I did not just need a room. I needed to know <span className="text-white">the real amount</span>, whether the person was legit, and if the place was worth visiting. Spacia made that comparison easier.
           </p>
           <p className="mt-6 text-sm font-medium text-white">Amara</p>
           <p className="text-sm text-zinc-500">University of Lagos, Akoka</p>
-        </motion.div>
-      </div>
+        </div>
+      </Reveal>
     </section>
   )
 }
