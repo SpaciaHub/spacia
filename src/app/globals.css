@@ -69,9 +69,11 @@ body.light .bg-zinc-950\/75 {
 
 .light .bg-zinc-950\/85,
 .light .bg-zinc-950\/90,
+.light .bg-zinc-950\/95,
 .light .bg-zinc-950\/98,
 body.light .bg-zinc-950\/85,
 body.light .bg-zinc-950\/90,
+body.light .bg-zinc-950\/95,
 body.light .bg-zinc-950\/98 {
   background-color: rgb(248 250 252 / 0.9) !important;
 }
@@ -169,6 +171,14 @@ body.light .text-green-400 {
 body.light .text-red-300,
 body.light .text-red-400 {
   color: #b91c1c !important;
+}
+
+/* Keep labels white on solid colored buttons in light mode (text-white would otherwise darken). */
+.light .bg-indigo-600,
+.light .bg-indigo-500,
+body.light .bg-indigo-600,
+body.light .bg-indigo-500 {
+  color: #ffffff !important;
 }
 
 .light .placeholder-zinc-500::placeholder,

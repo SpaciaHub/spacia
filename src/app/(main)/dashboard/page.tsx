@@ -163,7 +163,7 @@ function DashboardContent() {
           initial={{ opacity: 0, y: -16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mb-8 overflow-hidden rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-600/15 via-zinc-900 to-zinc-900 p-6 sm:p-8"
+          className="relative mb-8 overflow-hidden rounded-3xl border border-indigo-500/20 bg-zinc-900 p-6 sm:p-8"
         >
           <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
