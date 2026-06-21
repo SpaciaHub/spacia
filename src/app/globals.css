@@ -57,6 +57,15 @@ body.light .bg-black {
   background-color: #f8fafc !important;
 }
 
+.light .bg-zinc-950\/50,
+.light .bg-zinc-950\/60,
+.light .bg-zinc-950\/65,
+body.light .bg-zinc-950\/50,
+body.light .bg-zinc-950\/60,
+body.light .bg-zinc-950\/65 {
+  background-color: rgb(241 245 249 / 0.85) !important;
+}
+
 .light .bg-zinc-950\/70,
 body.light .bg-zinc-950\/70 {
   background-color: rgb(248 250 252 / 0.72) !important;
@@ -136,38 +145,52 @@ body.light .text-zinc-600 {
 }
 
 /* Deepen pale accent text so it stays readable on light surfaces. */
+.light .text-indigo-200,
 .light .text-indigo-300,
 .light .text-indigo-400,
+body.light .text-indigo-200,
 body.light .text-indigo-300,
 body.light .text-indigo-400 {
   color: #4338ca !important;
 }
+.light .text-emerald-200,
 .light .text-emerald-300,
 .light .text-emerald-400,
+body.light .text-emerald-200,
 body.light .text-emerald-300,
 body.light .text-emerald-400 {
   color: #047857 !important;
 }
+.light .text-amber-100,
+.light .text-amber-200,
 .light .text-amber-300,
 .light .text-amber-400,
+body.light .text-amber-100,
+body.light .text-amber-200,
 body.light .text-amber-300,
 body.light .text-amber-400 {
   color: #b45309 !important;
 }
+.light .text-blue-200,
 .light .text-blue-300,
 .light .text-blue-400,
+body.light .text-blue-200,
 body.light .text-blue-300,
 body.light .text-blue-400 {
   color: #1d4ed8 !important;
 }
+.light .text-green-200,
 .light .text-green-300,
 .light .text-green-400,
+body.light .text-green-200,
 body.light .text-green-300,
 body.light .text-green-400 {
   color: #15803d !important;
 }
+.light .text-red-200,
 .light .text-red-300,
 .light .text-red-400,
+body.light .text-red-200,
 body.light .text-red-300,
 body.light .text-red-400 {
   color: #b91c1c !important;
