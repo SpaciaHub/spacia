@@ -1,85 +1,65 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
-import { motion, useInView } from 'framer-motion'
-import { Plus, Eye, MessageSquare, Clock, AlertCircle, Shield, ArrowRight, Bookmark, KeyRound, Landmark } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bookmark,
+  CalendarDays,
+  Eye,
+  Home,
+  KeyRound,
+  Landmark,
+  MessageSquare,
+  Plus,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  TrendingUp,
+} from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
+import DashboardShell from '@/components/dashboard/DashboardShell'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
-import { TiltCard, GradientText } from '@/components/motion/Interactions'
-
-function useCountUp(target: number, active: boolean, duration = 850) {
-  const [count, setCount] = useState(0)
-  const rafRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    if (!active) return
-    if (target === 0) { setCount(0); return }
-
-    const start = performance.now()
-    function step(now: number) {
-      const elapsed = now - start
-      const progress = Math.min(elapsed / duration, 1)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setCount(Math.round(eased * target))
-      if (progress < 1) rafRef.current = requestAnimationFrame(step)
-    }
-    rafRef.current = requestAnimationFrame(step)
-    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
-  }, [target, duration, active])
-
-  return count
-}
 
 type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'suspended'
-
-interface Stats {
-  listings: number
-  conversations: number
-  viewings: number
-}
 
 interface ListingItem {
   _id: string
   title: string
   property_type: string
   price_per_year: number
+  total_move_in_cost?: number
   status: string
   views: number
   inquiries: number
+  availability_confirmed_at?: string
+  proof_verified?: boolean
+  has_360_tour?: boolean
 }
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0 },
+interface ViewingItem {
+  _id: string
+  status: 'pending' | 'confirmed' | 'declined' | 'cancelled'
+  requested_date: string
+  listing_id?: {
+    _id: string
+    title: string
+    address?: string
+  }
+  can_review?: boolean
 }
 
-const stagger = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08, delayChildren: 0.1 } },
-}
-
-function StatCard({ label, value, icon: Icon, loading }: { label: string; value: number; icon: React.ElementType; loading: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const inView = useInView(ref, { once: true, margin: '-40px' })
-  const displayed = useCountUp(value, inView && !loading)
-
-  return (
-    <motion.div ref={ref} variants={fadeUp} transition={{ duration: 0.4 }}>
-      <TiltCard className="group h-full rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-indigo-500/40" max={8}>
-        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600/20 transition-transform duration-300 group-hover:scale-110">
-          <Icon className="w-5 h-5 text-indigo-400" />
-        </div>
-        {loading ? (
-          <div className="skeleton h-8 w-12 mb-1" />
-        ) : (
-          <p className="text-2xl font-bold text-white">{displayed}</p>
-        )}
-        <p className="text-sm text-zinc-400 mt-0.5">{label}</p>
-      </TiltCard>
-    </motion.div>
-  )
+interface ReservationItem {
+  _id: string
+  status: 'pending' | 'held' | 'released' | 'refunded' | 'cancelled'
+  deposit_amount: number
+  listing_id?: {
+    _id: string
+    title: string
+    address?: string
+  }
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -90,13 +70,53 @@ const TYPE_LABELS: Record<string, string> = {
   shared_room: 'Shared room',
 }
 
+const STATUS_STYLES: Record<string, string> = {
+  active: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/20',
+  pending: 'bg-amber-500/10 text-amber-300 ring-amber-500/20',
+  rented: 'bg-blue-500/10 text-blue-300 ring-blue-500/20',
+  expired: 'bg-zinc-800 text-zinc-400 ring-zinc-700',
+  flagged: 'bg-red-500/10 text-red-300 ring-red-500/20',
+}
+
+function money(value = 0) {
+  return `NGN ${value.toLocaleString('en-NG')}`
+}
+
+function cx(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(' ')
+}
+
+function daysSince(value?: string) {
+  if (!value) return 99
+  return Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+}
+
+function freshnessLabel(value?: string) {
+  const days = daysSince(value)
+  if (days <= 0) return 'Confirmed today'
+  if (days === 1) return 'Confirmed yesterday'
+  if (days < 10) return `Confirmed ${days} days ago`
+  if (days < 14) return `${14 - days} days before stale`
+  return 'Needs confirmation'
+}
+
+function formatDate(value?: string) {
+  if (!value) return 'No date'
+  return new Intl.DateTimeFormat('en-NG', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(value))
+}
+
 function PayNowButton({ listingId }: { listingId: string }) {
   const [loading, setLoading] = useState(false)
 
   async function handlePay() {
     setLoading(true)
     try {
-      const { authorization_url } = await api.payments.initialize(listingId) as { authorization_url: string }
+      const { authorization_url } = await api.payments.initialize(listingId)
       window.location.href = authorization_url
     } catch {
       setLoading(false)
@@ -107,309 +127,390 @@ function PayNowButton({ listingId }: { listingId: string }) {
     <button
       onClick={handlePay}
       disabled={loading}
-      className="text-xs bg-amber-500 text-zinc-900 font-semibold px-3 py-1 rounded-lg hover:bg-amber-400 transition-colors disabled:opacity-60"
+      className="inline-flex items-center justify-center rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-60"
     >
-      {loading ? 'Loading…' : 'Pay ₦10,000'}
+      {loading ? 'Loading...' : 'Pay listing fee'}
     </button>
+  )
+}
+
+function MetricCard({
+  label,
+  value,
+  detail,
+  icon: Icon,
+  tone = 'indigo',
+}: {
+  label: string
+  value: string | number
+  detail: string
+  icon: React.ElementType
+  tone?: 'indigo' | 'emerald' | 'amber' | 'blue'
+}) {
+  const tones = {
+    indigo: 'bg-indigo-500/10 text-indigo-300 ring-indigo-500/20',
+    emerald: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/20',
+    amber: 'bg-amber-500/10 text-amber-300 ring-amber-500/20',
+    blue: 'bg-blue-500/10 text-blue-300 ring-blue-500/20',
+  }
+
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-zinc-500">{label}</span>
+        <span className={cx('flex h-9 w-9 items-center justify-center rounded-lg ring-1', tones[tone])}>
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+      <p className="text-2xl font-bold text-white">{value}</p>
+      <p className="mt-1 text-xs leading-5 text-zinc-500">{detail}</p>
+    </div>
+  )
+}
+
+function ActionRow({
+  href,
+  icon: Icon,
+  title,
+  body,
+  tone = 'zinc',
+}: {
+  href: string
+  icon: React.ElementType
+  title: string
+  body: string
+  tone?: 'zinc' | 'amber' | 'emerald' | 'indigo'
+}) {
+  const tones = {
+    zinc: 'bg-zinc-800 text-zinc-300',
+    amber: 'bg-amber-500/10 text-amber-300',
+    emerald: 'bg-emerald-500/10 text-emerald-300',
+    indigo: 'bg-indigo-500/10 text-indigo-300',
+  }
+
+  return (
+    <Link href={href} className="group flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-zinc-700">
+      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg', tones[tone])}>
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-white">{title}</span>
+        <span className="mt-0.5 block text-xs leading-5 text-zinc-500">{body}</span>
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-zinc-600 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
+    </Link>
+  )
+}
+
+function StatusPill({ status }: { status: string }) {
+  return (
+    <span className={cx('inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', STATUS_STYLES[status] || 'bg-zinc-800 text-zinc-400 ring-zinc-700')}>
+      {status}
+    </span>
   )
 }
 
 function DashboardContent() {
   const { user } = useAuth()
-  const firstName = user?.full_name?.trim().split(' ')[0] || 'there'
-  const [stats, setStats] = useState<Stats>({ listings: 0, conversations: 0, viewings: 0 })
-  const [myListings, setMyListings] = useState<ListingItem[]>([])
+  const [listings, setListings] = useState<ListingItem[]>([])
+  const [viewings, setViewings] = useState<ViewingItem[]>([])
+  const [savedCount, setSavedCount] = useState(0)
+  const [conversationCount, setConversationCount] = useState(0)
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified')
-  const [securedCount, setSecuredCount] = useState(0)
+  const [reservations, setReservations] = useState<ReservationItem[]>([])
   const [loading, setLoading] = useState(true)
 
+  const isStudent = user?.role === 'student'
+  const firstName = user?.full_name?.trim().split(' ')[0] || 'there'
+
   useEffect(() => {
+    if (!user) return
+    const currentUser = user
+
     async function load() {
+      setLoading(true)
       try {
-        const requests: Promise<unknown>[] = [
+        const [conversationsData, viewingsData] = await Promise.all([
           api.messages.getAll() as Promise<unknown[]>,
-          user?.role !== 'student' ? api.listings.getMine() as Promise<ListingItem[]> : Promise.resolve([]),
-          user?.role !== 'student' ? api.verification.getStatus() : Promise.resolve(null),
-          user?.role === 'student' ? api.saved.getIds() : Promise.resolve({ ids: [] }),
-          api.viewings.getAll() as Promise<unknown[]>,
-        ]
-        const [convData, listingsData, verData, savedData, viewingsData] = await Promise.all(requests)
-        setStats({
-          listings: user?.role === 'student'
-            ? (savedData as { ids: string[] }).ids.length
-            : (listingsData as ListingItem[]).length,
-          conversations: (convData as unknown[]).length,
-          viewings: (viewingsData as unknown[]).length,
-        })
-        setMyListings((listingsData as ListingItem[]).slice(0, 5))
-        if (verData) setVerificationStatus((verData as { verification_status: VerificationStatus }).verification_status)
-      } catch {}
-      finally { setLoading(false) }
+          api.viewings.getAll() as Promise<ViewingItem[]>,
+        ])
+        setConversationCount(conversationsData.length)
+        setViewings(viewingsData)
+
+        if (currentUser.role === 'student') {
+          const [savedData, reservationData] = await Promise.all([
+            api.saved.getIds(),
+            api.reservations.mine() as Promise<ReservationItem[]>,
+          ])
+          setSavedCount(savedData.ids.length)
+          setReservations(reservationData)
+        } else {
+          const [listingData, verificationData, reservationData] = await Promise.all([
+            api.listings.getMine() as Promise<ListingItem[]>,
+            api.verification.getStatus() as Promise<{ verification_status: VerificationStatus }>,
+            api.reservations.received() as Promise<ReservationItem[]>,
+          ])
+          setListings(listingData)
+          setVerificationStatus(verificationData.verification_status)
+          setReservations(reservationData)
+        }
+      } catch {
+      } finally {
+        setLoading(false)
+      }
     }
+
     load()
   }, [user])
 
-  useEffect(() => {
-    if (user?.role !== 'landlord' && user?.role !== 'agent') return
-    api.reservations.received()
-      .then((data) => setSecuredCount((data as { status: string }[]).filter((r) => r.status === 'held').length))
-      .catch(() => {})
-  }, [user])
+  const insight = useMemo(() => {
+    const activeListings = listings.filter((listing) => listing.status === 'active')
+    const pendingListings = listings.filter((listing) => listing.status === 'pending')
+    const staleListings = listings.filter((listing) => listing.status === 'expired' || daysSince(listing.availability_confirmed_at) >= 10)
+    const proofVerified = listings.filter((listing) => listing.proof_verified)
+    const tourReady = listings.filter((listing) => listing.has_360_tour)
+    const heldReservations = reservations.filter((reservation) => reservation.status === 'held')
+    const pendingViewings = viewings.filter((viewing) => viewing.status === 'pending')
+    const confirmedViewings = viewings.filter((viewing) => viewing.status === 'confirmed')
+    const totalViews = listings.reduce((sum, listing) => sum + (listing.views || 0), 0)
+    const totalInquiries = listings.reduce((sum, listing) => sum + (listing.inquiries || 0), 0)
+    const trustScore = listings.length
+      ? Math.round(
+          (verificationStatus === 'verified' ? 30 : verificationStatus === 'pending' ? 16 : 4) +
+          (proofVerified.length / listings.length) * 28 +
+          (activeListings.length / listings.length) * 18 +
+          ((listings.length - staleListings.length) / listings.length) * 16 +
+          (tourReady.length / listings.length) * 8,
+        )
+      : verificationStatus === 'verified' ? 55 : 20
+
+    return {
+      activeListings,
+      pendingListings,
+      staleListings,
+      proofVerified,
+      tourReady,
+      heldReservations,
+      pendingViewings,
+      confirmedViewings,
+      totalViews,
+      totalInquiries,
+      trustScore: Math.min(100, trustScore),
+    }
+  }, [listings, reservations, verificationStatus, viewings])
+
+  const upcomingViewings = viewings
+    .filter((viewing) => viewing.status === 'pending' || viewing.status === 'confirmed')
+    .slice(0, 4)
+  const recentListings = listings.slice(0, 5)
+
+  if (!user) return null
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mb-8 overflow-hidden rounded-3xl border border-indigo-500/20 bg-zinc-900 p-6 sm:p-8"
-        >
-          <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
-          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-indigo-300">Dashboard</p>
-              <h1 className="mt-1.5 break-words text-3xl font-bold text-white sm:text-4xl">
-                Welcome back, <GradientText>{firstName}</GradientText>
-              </h1>
-              <p className="mt-2 text-sm text-zinc-400">Here&apos;s what&apos;s happening on your Spacia account.</p>
-            </div>
-            {user?.role !== 'student' && (
-              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="shrink-0">
-                <Link
-                  href="/dashboard/listings/new"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-medium text-white shadow-lg shadow-indigo-600/25 transition-colors hover:bg-indigo-500 sm:w-auto"
-                >
-                  <Plus className="w-4 h-4" />
-                  New listing
-                </Link>
-              </motion.div>
-            )}
+    <DashboardShell
+      title={isStudent ? `Find smarter, ${firstName}` : `Control room, ${firstName}`}
+      description={
+        isStudent
+          ? 'Track saved rooms, inspections, secured deposits, and messages from one clean workspace.'
+          : 'Manage listing health, verification, viewings, inquiries, and payout readiness from one operational dashboard.'
+      }
+      actions={
+        isStudent ? (
+          <>
+            <Link href="/listings" className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500">
+              <Search className="h-4 w-4" />
+              Find rooms
+            </Link>
+            <Link href="/dashboard/saved" className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white">
+              <Bookmark className="h-4 w-4" />
+              Saved
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href="/dashboard/listings/new" className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500">
+              <Plus className="h-4 w-4" />
+              New listing
+            </Link>
+            <Link href="/dashboard/listings" className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white">
+              <Home className="h-4 w-4" />
+              Manage
+            </Link>
+          </>
+        )
+      }
+    >
+      {isStudent ? (
+        <div className="space-y-6">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <MetricCard label="Saved rooms" value={savedCount} detail="Shortlist ready for comparison" icon={Bookmark} tone="indigo" />
+            <MetricCard label="Viewings" value={viewings.length} detail={`${insight.confirmedViewings.length} confirmed inspections`} icon={CalendarDays} tone="blue" />
+            <MetricCard label="Messages" value={conversationCount} detail="Conversations with listers" icon={MessageSquare} tone="emerald" />
+            <MetricCard label="Secured" value={insight.heldReservations.length} detail="Deposits currently holding a space" icon={KeyRound} tone="amber" />
           </div>
-        </motion.div>
 
-        {/* Verification banner — landlords/agents only */}
-        {user?.role !== 'student' && !loading && verificationStatus !== 'verified' && (
-          <div className={`rounded-2xl p-4 mb-6 flex items-center gap-3 ${
-            verificationStatus === 'pending'
-              ? 'bg-indigo-500/10 border border-indigo-500/30'
-              : verificationStatus === 'suspended'
-              ? 'bg-red-500/10 border border-red-500/30'
-              : 'bg-amber-500/10 border border-amber-500/30'
-          }`}>
-            <AlertCircle className={`w-5 h-5 shrink-0 ${
-              verificationStatus === 'pending' ? 'text-indigo-400'
-              : verificationStatus === 'suspended' ? 'text-red-400'
-              : 'text-amber-400'
-            }`} />
-            <div className="flex-1">
-              {verificationStatus === 'pending' ? (
-                <>
-                  <p className="text-sm font-medium text-indigo-300">Verification under review</p>
-                  <p className="text-xs text-indigo-400/70 mt-0.5">We&apos;re reviewing your documents. This usually takes 1–2 business days.</p>
-                </>
-              ) : verificationStatus === 'suspended' ? (
-                <>
-                  <p className="text-sm font-medium text-red-300">Verification rejected</p>
-                  <p className="text-xs text-red-400/70 mt-0.5">Your documents were not accepted. Please resubmit.</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-medium text-amber-300">Your account is not yet verified</p>
-                  <p className="text-xs text-amber-400/70 mt-0.5">Complete verification to gain the verified badge on your listings.</p>
-                </>
-              )}
-            </div>
-            {verificationStatus !== 'pending' && (
-              <Link href="/dashboard/verify" className="bg-amber-500 text-zinc-900 px-4 py-2 rounded-lg text-xs font-medium hover:bg-amber-400 transition-colors shrink-0">
-                {verificationStatus === 'suspended' ? 'Resubmit' : 'Get verified'}
-              </Link>
-            )}
-          </div>
-        )}
-
-        {/* Stats */}
-        <motion.div
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.3 }}
-          variants={stagger}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"
-        >
-          <StatCard
-            label={user?.role === 'student' ? 'Saved listings' : 'Your listings'}
-            value={stats.listings}
-            icon={Eye}
-            loading={loading}
-          />
-          <StatCard label="Conversations" value={stats.conversations} icon={MessageSquare} loading={loading} />
-          <StatCard label="Viewings" value={stats.viewings} icon={Clock} loading={loading} />
-        </motion.div>
-
-        {/* Verification CTA card — landlords who are unverified or rejected */}
-        {user?.role !== 'student' && !loading && (verificationStatus === 'unverified' || verificationStatus === 'suspended') && (
-          <Link
-            href="/dashboard/verify"
-            className="flex items-center gap-4 bg-indigo-600/10 border border-indigo-500/30 rounded-2xl p-5 mb-6 hover:border-indigo-400 transition-colors group"
-          >
-            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
-              <Shield className="w-6 h-6 text-indigo-400" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-white">
-                {verificationStatus === 'suspended' ? 'Resubmit your verification documents' : 'Get your account verified'}
-              </p>
-              <p className="text-sm text-zinc-400 mt-0.5">
-                {verificationStatus === 'suspended'
-                  ? 'Your previous submission was rejected. Upload valid documents to try again.'
-                  : 'Verified landlords get a badge on listings, rank higher in search, and build tenant trust faster.'}
-              </p>
-            </div>
-            <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        )}
-
-        {/* Saved listings CTA — students only */}
-        {user?.role === 'student' && (
-          <Link
-            href="/dashboard/saved"
-            className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-6 hover:border-zinc-600 transition-colors group"
-          >
-            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
-              <Bookmark className="w-6 h-6 text-indigo-400" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-white">Your saved listings</p>
-              <p className="text-sm text-zinc-400 mt-0.5">View all the listings you&apos;ve bookmarked</p>
-            </div>
-            <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
-          </Link>
-        )}
-
-        {/* Secured spaces CTA — students only */}
-        {user?.role === 'student' && (
-          <Link
-            href="/dashboard/secured"
-            className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-6 hover:border-zinc-600 transition-colors group"
-          >
-            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
-              <KeyRound className="w-6 h-6 text-indigo-400" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-white">Your secured spaces</p>
-              <p className="text-sm text-zinc-400 mt-0.5">Confirm move-in or request a refund on rooms you locked with a deposit</p>
-            </div>
-            <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
-          </Link>
-        )}
-
-        {/* Secured rooms awaiting move-in — landlords/agents */}
-        {user?.role !== 'student' && user?.role !== 'admin' && securedCount > 0 && (
-          <Link
-            href="/dashboard/secured"
-            className="flex items-center gap-4 bg-indigo-600/10 border border-indigo-500/30 rounded-2xl p-5 mb-6 hover:border-indigo-400 transition-colors group"
-          >
-            <div className="relative w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
-              <KeyRound className="w-6 h-6 text-indigo-400" />
-              <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-indigo-500 text-white text-xs font-bold flex items-center justify-center">{securedCount}</span>
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-white">{securedCount} room{securedCount === 1 ? '' : 's'} secured — awaiting move-in</p>
-              <p className="text-sm text-zinc-400 mt-0.5">A student paid a deposit. View their contact and arrange move-in.</p>
-            </div>
-            <ArrowRight className="w-5 h-5 text-indigo-400 shrink-0 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        )}
-
-        {/* Payout setup CTA — landlords/agents */}
-        {user?.role !== 'student' && user?.role !== 'admin' && (
-          <Link
-            href="/dashboard/payout"
-            className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-6 hover:border-zinc-600 transition-colors group"
-          >
-            <div className="w-12 h-12 bg-indigo-600/20 rounded-xl flex items-center justify-center shrink-0">
-              <Landmark className="w-6 h-6 text-indigo-400" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold text-white">Set up your payout account</p>
-              <p className="text-sm text-zinc-400 mt-0.5">Add your bank details so released deposits reach you automatically when a tenant moves in</p>
-            </div>
-            <ArrowRight className="w-5 h-5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
-          </Link>
-        )}
-
-        {/* Listings table — landlords/agents only */}
-        {user?.role !== 'student' && (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl">
-            <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
-              <h2 className="font-semibold text-white">Your listings</h2>
-              <Link href="/dashboard/listings" className="text-sm text-indigo-400 hover:text-indigo-300">View all</Link>
-            </div>
-
-            {loading ? (
-              <div className="p-6 space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="skeleton h-12 rounded-xl" />
-                ))}
-              </div>
-            ) : myListings.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="w-16 h-16 bg-zinc-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <Plus className="w-8 h-8 text-zinc-600" />
+          <div className="grid gap-5 xl:grid-cols-[1.4fr_0.9fr]">
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900">
+              <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
+                <div>
+                  <h2 className="text-base font-semibold text-white">Inspection queue</h2>
+                  <p className="mt-1 text-xs text-zinc-500">Rooms you are actively checking.</p>
                 </div>
-                <p className="text-zinc-500 text-sm mb-4">No listings yet. Create your first listing to get started.</p>
-                <Link
-                  href="/dashboard/listings/new"
-                  className="inline-flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors"
-                >
-                  <Plus className="w-4 h-4" />
-                  Create listing
-                </Link>
+                <Link href="/dashboard/viewings" className="text-xs font-semibold text-indigo-300 hover:text-indigo-200">View all</Link>
               </div>
-            ) : (
-              <motion.div
-                initial="hidden"
-                animate="show"
-                variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}
-                className="divide-y divide-zinc-800"
-              >
-                {myListings.map((listing) => (
-                  <motion.div
-                    key={listing._id}
-                    variants={{ hidden: { opacity: 0, x: -16 }, show: { opacity: 1, x: 0 } }}
-                    transition={{ duration: 0.35 }}
-                    className="px-6 py-4 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-white truncate">{listing.title}</p>
-                      <p className="text-xs text-zinc-500 mt-0.5">{TYPE_LABELS[listing.property_type]} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr</p>
+
+              {loading ? (
+                <div className="space-y-3 p-5">
+                  {[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-zinc-800" />)}
+                </div>
+              ) : upcomingViewings.length === 0 ? (
+                <div className="p-8 text-center">
+                  <CalendarDays className="mx-auto h-10 w-10 text-zinc-700" />
+                  <p className="mt-3 text-sm font-medium text-white">No viewings booked yet</p>
+                  <p className="mt-1 text-sm text-zinc-500">Find a room you like, then book a safe inspection.</p>
+                  <Link href="/listings" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
+                    Browse rooms
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-800">
+                  {upcomingViewings.map((viewing) => (
+                    <div key={viewing._id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">{viewing.listing_id?.title || 'Viewing request'}</p>
+                        <p className="mt-1 text-xs text-zinc-500">{formatDate(viewing.requested_date)}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={cx('rounded-full px-2 py-1 text-[11px] font-semibold', viewing.status === 'confirmed' ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-300')}>
+                          {viewing.status}
+                        </span>
+                        {viewing.can_review && viewing.listing_id?._id && (
+                          <Link href={`/listings/${viewing.listing_id._id}?review=1`} className="rounded-lg border border-indigo-500/30 px-3 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/10">
+                            Review
+                          </Link>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4 shrink-0 text-xs text-zinc-500">
-                      <span>{listing.views} views</span>
-                      <span>{listing.inquiries} inquiries</span>
-                      <span className={`px-2 py-0.5 rounded-full font-medium ${
-                        listing.status === 'active' ? 'bg-green-500/20 text-green-400' :
-                        listing.status === 'pending' ? 'bg-amber-500/20 text-amber-400' :
-                        'bg-zinc-700 text-zinc-400'
-                      }`}>
-                        {listing.status}
-                      </span>
-                      {listing.status === 'pending' ? (
-                        <PayNowButton listingId={listing._id} />
-                      ) : (
-                        <Link href={`/listings/${listing._id}`} className="text-indigo-400 hover:text-indigo-300">View</Link>
-                      )}
-                      <Link href={`/dashboard/listings/${listing._id}/edit`} className="text-zinc-400 hover:text-white transition-colors">Edit</Link>
-                    </div>
-                  </motion.div>
-                ))}
-              </motion.div>
-            )}
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <aside className="space-y-3">
+              <ActionRow href="/listings?direct_owner_only=true" icon={Home} title="No-agent rooms" body="Skip agency fees where direct-owner listings exist." tone="emerald" />
+              <ActionRow href="/dashboard/saved" icon={Bookmark} title="Compare shortlist" body="Use saved rooms as your decision board." tone="indigo" />
+              <ActionRow href="/dashboard/secured" icon={KeyRound} title="Secured spaces" body="Confirm move-in or request refund from one place." tone="amber" />
+              <ActionRow href="/messages" icon={MessageSquare} title="Reply to listers" body="Keep negotiations inside Spacia for safety." />
+            </aside>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {verificationStatus !== 'verified' && !loading && (
+            <Link
+              href="/dashboard/verify"
+              className={cx(
+                'flex flex-col gap-3 rounded-xl border p-4 transition-colors hover:border-zinc-600 sm:flex-row sm:items-center',
+                verificationStatus === 'suspended'
+                  ? 'border-red-500/25 bg-red-500/10'
+                  : verificationStatus === 'pending'
+                  ? 'border-indigo-500/25 bg-indigo-500/10'
+                  : 'border-amber-500/25 bg-amber-500/10',
+              )}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-950/50">
+                {verificationStatus === 'suspended' ? <ShieldAlert className="h-5 w-5 text-red-300" /> : <ShieldCheck className="h-5 w-5 text-amber-300" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-white">
+                  {verificationStatus === 'pending'
+                    ? 'Verification under review'
+                    : verificationStatus === 'suspended'
+                    ? 'Verification needs resubmission'
+                    : 'Get verified to rank higher'}
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-zinc-400">
+                  Verified listers get a trust badge, stronger ranking, and fewer suspicious-student drop-offs.
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-zinc-500" />
+            </Link>
+          )}
+
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <MetricCard label="Trust score" value={`${insight.trustScore}%`} detail={`${insight.proofVerified.length}/${listings.length || 0} proof verified`} icon={ShieldCheck} tone="emerald" />
+            <MetricCard label="Live listings" value={insight.activeListings.length} detail={`${insight.pendingListings.length} pending payment`} icon={Home} tone="indigo" />
+            <MetricCard label="Demand" value={insight.totalInquiries} detail={`${insight.totalViews} listing views`} icon={TrendingUp} tone="blue" />
+            <MetricCard label="Viewings" value={viewings.length} detail={`${insight.pendingViewings.length} pending requests`} icon={CalendarDays} tone="amber" />
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-[1.35fr_0.9fr]">
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900">
+              <div className="flex flex-col gap-3 border-b border-zinc-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-semibold text-white">Listing pipeline</h2>
+                  <p className="mt-1 text-xs text-zinc-500">What needs attention before students trust it.</p>
+                </div>
+                <Link href="/dashboard/listings" className="text-xs font-semibold text-indigo-300 hover:text-indigo-200">Open listing desk</Link>
+              </div>
+
+              {loading ? (
+                <div className="space-y-3 p-5">
+                  {[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-zinc-800" />)}
+                </div>
+              ) : recentListings.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Plus className="mx-auto h-10 w-10 text-zinc-700" />
+                  <p className="mt-3 text-sm font-medium text-white">No listings yet</p>
+                  <p className="mt-1 text-sm text-zinc-500">Start with one room near campus and make it proof-backed.</p>
+                  <Link href="/dashboard/listings/new" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
+                    Create listing
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-800">
+                  {recentListings.map((listing) => (
+                    <div key={listing._id} className="grid gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusPill status={listing.status} />
+                          {listing.proof_verified && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">Proof verified</span>}
+                          {listing.has_360_tour && <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-300">360 ready</span>}
+                        </div>
+                        <p className="mt-2 truncate text-sm font-semibold text-white">{listing.title}</p>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          {TYPE_LABELS[listing.property_type] || listing.property_type} / {money(listing.price_per_year)}/yr / {freshnessLabel(listing.availability_confirmed_at)}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                        <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />{listing.views || 0}</span>
+                        <span className="inline-flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5" />{listing.inquiries || 0}</span>
+                        {listing.status === 'pending' ? <PayNowButton listingId={listing._id} /> : <Link href={`/listings/${listing._id}`} className="rounded-lg border border-zinc-800 px-3 py-1.5 font-semibold text-zinc-300 hover:text-white">View</Link>}
+                        <Link href={`/dashboard/listings/${listing._id}/edit`} className="rounded-lg border border-indigo-500/25 px-3 py-1.5 font-semibold text-indigo-300 hover:bg-indigo-500/10">Edit</Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <aside className="space-y-3">
+              {insight.staleListings.length > 0 && (
+                <ActionRow href="/dashboard/listings" icon={AlertTriangle} title={`${insight.staleListings.length} stale listing${insight.staleListings.length === 1 ? '' : 's'}`} body="Confirm availability before students stop seeing them." tone="amber" />
+              )}
+              {insight.heldReservations.length > 0 && (
+                <ActionRow href="/dashboard/secured" icon={KeyRound} title={`${insight.heldReservations.length} secured room${insight.heldReservations.length === 1 ? '' : 's'}`} body="Arrange move-in and release deposits properly." tone="indigo" />
+              )}
+              <ActionRow href="/dashboard/verify" icon={ShieldCheck} title="Trust checklist" body="Verification, proof, freshness, and 360 coverage." tone="emerald" />
+              <ActionRow href="/dashboard/payout" icon={Landmark} title="Payout readiness" body="Add bank details before deposits need release." />
+              <ActionRow href="/messages" icon={MessageSquare} title="Student replies" body={`${conversationCount} conversation${conversationCount === 1 ? '' : 's'} in your inbox.`} />
+            </aside>
+          </div>
+        </div>
+      )}
+    </DashboardShell>
   )
 }
 
