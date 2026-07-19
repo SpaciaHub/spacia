@@ -11,7 +11,6 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from 'lucide-react'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
@@ -24,8 +23,8 @@ const SORT_OPTIONS = [
   { label: 'Newest', value: 'newest' },
   { label: 'Lowest rent', value: 'price_asc' },
   { label: 'Highest rent', value: 'price_desc' },
-  { label: 'Lowest move-in cost', value: 'total_cost_asc' },
-  { label: 'Closest to campus', value: 'closest' },
+  { label: 'Lowest move-in', value: 'total_cost_asc' },
+  { label: 'Closest', value: 'closest' },
 ]
 
 const QUICK_GATES: Record<string, string[]> = {
@@ -42,10 +41,10 @@ function cx(...classes: Array<string | false | null | undefined>) {
 
 function CardSkeleton() {
   return (
-    <div className="grid overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 md:grid-cols-[220px_minmax(0,1fr)]">
-      <div className="h-52 animate-pulse bg-zinc-800 md:h-full" />
-      <div className="space-y-4 p-4">
-        <div className="h-4 w-24 animate-pulse rounded bg-zinc-800" />
+    <div className="grid overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 lg:grid-cols-[240px_minmax(0,1fr)_210px]">
+      <div className="h-44 animate-pulse bg-zinc-800 lg:h-full" />
+      <div className="space-y-3 p-4">
+        <div className="h-4 w-28 animate-pulse rounded bg-zinc-800" />
         <div className="h-5 w-3/4 animate-pulse rounded bg-zinc-800" />
         <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-800" />
         <div className="grid gap-2 sm:grid-cols-4">
@@ -53,6 +52,9 @@ function CardSkeleton() {
             <div key={item} className="h-9 animate-pulse rounded bg-zinc-800" />
           ))}
         </div>
+      </div>
+      <div className="hidden border-l border-zinc-800 p-4 lg:block">
+        <div className="h-20 animate-pulse rounded bg-zinc-800" />
       </div>
     </div>
   )
@@ -176,13 +178,18 @@ function ListingsContent() {
   return (
     <div className="min-h-screen bg-zinc-950">
       <section className="border-b border-zinc-800 bg-zinc-950">
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:py-5">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase text-indigo-300">Student housing search</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold uppercase text-indigo-300">Student housing search</p>
+                <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
+                  {loading ? 'Loading' : `${total} spaces`}
+                </span>
+              </div>
               <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">Find rooms near campus</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
-                Compare real move-in cost, distance, lister trust, and availability freshness before booking a viewing.
+              <p className="mt-1 max-w-3xl text-sm leading-6 text-zinc-500">
+                A wider search board for rent, total move-in cost, trust, distance, and fresh availability.
               </p>
             </div>
 
@@ -202,12 +209,12 @@ function ListingsContent() {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_220px]">
-            <label className="flex h-12 min-w-0 items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900 px-4 transition-colors focus-within:border-indigo-500/60">
+          <div className="mt-4 grid gap-2 lg:grid-cols-[minmax(0,1fr)_170px_170px_180px]">
+            <label className="flex h-11 min-w-0 items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900 px-4 transition-colors focus-within:border-indigo-500/60">
               <Search className="h-4 w-4 shrink-0 text-zinc-600" />
               <input
                 type="text"
-                placeholder="Search university, area, room type, or gate"
+                placeholder="Search school, area, room type, gate"
                 value={search}
                 onChange={(event) => handleSearch(event.target.value)}
                 className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-600"
@@ -222,7 +229,7 @@ function ListingsContent() {
             <select
               value={filters.university}
               onChange={(event) => patchFilters({ university: event.target.value, nearest_gate: '' })}
-              className="h-12 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-sm text-white outline-none transition-colors focus:border-indigo-500/60"
+              className="h-11 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-sm text-white outline-none transition-colors focus:border-indigo-500/60"
             >
               <option value="">All schools</option>
               <option value="UNILAG">UNILAG</option>
@@ -235,33 +242,46 @@ function ListingsContent() {
             <select
               value={sort}
               onChange={(event) => { setSort(event.target.value); setPage(1) }}
-              className="h-12 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-sm text-white outline-none transition-colors focus:border-indigo-500/60"
+              className="h-11 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-sm text-white outline-none transition-colors focus:border-indigo-500/60"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
+
+            <button
+              onClick={() => setShowFilters((current) => !current)}
+              className="relative inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-sm font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              More filters
+              {activeFilterCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={() => patchFilters({ verified_only: !filters.verified_only })}
               className={cx(
-                'inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
+                'inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
                 filters.verified_only
                   ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
                   : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-white',
               )}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              Verified listers
+              Verified
             </button>
             <button
               type="button"
               onClick={() => patchFilters({ direct_owner_only: !filters.direct_owner_only })}
               className={cx(
-                'inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
+                'inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
                 filters.direct_owner_only
                   ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
                   : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-white',
@@ -274,7 +294,7 @@ function ListingsContent() {
               type="button"
               onClick={() => patchFilters({ max_distance: filters.max_distance === '10' ? '' : '10' })}
               className={cx(
-                'inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
+                'inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
                 filters.max_distance === '10'
                   ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
                   : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-white',
@@ -284,177 +304,146 @@ function ListingsContent() {
               Under 10 min
             </button>
 
-            <button
-              onClick={() => setShowFilters((current) => !current)}
-              className="relative ml-auto inline-flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white lg:hidden"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Filters
-              {activeFilterCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] text-white">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
+            {quickGates.map((gate) => {
+              const active = filters.nearest_gate === gate
+              return (
+                <button
+                  key={gate}
+                  type="button"
+                  onClick={() => patchFilters({ nearest_gate: active ? '' : gate })}
+                  className={cx(
+                    'inline-flex shrink-0 rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
+                    active
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                      : 'border-zinc-800 bg-zinc-900 text-zinc-500 hover:border-zinc-700 hover:text-zinc-200',
+                  )}
+                >
+                  {gate}
+                </button>
+              )
+            })}
           </div>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-7xl gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:py-6">
-        <aside className="lg:hidden">
-          <AnimatePresence initial={false}>
-            {showFilters && (
-              <motion.div
-                key="filter-mobile"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22 }}
-                className="overflow-hidden"
-              >
-                <FilterPanel
-                  filters={filters}
-                  onChange={handleFilterChange}
-                  onPriceChange={handlePriceChange}
-                  onClear={clearFilters}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </aside>
+      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:py-5">
+        <AnimatePresence initial={false}>
+          {showFilters && (
+            <motion.div
+              key="filters"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="mb-4"
+            >
+              <FilterPanel
+                filters={filters}
+                onChange={handleFilterChange}
+                onPriceChange={handlePriceChange}
+                onClear={clearFilters}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <aside className="hidden lg:block">
-          <FilterPanel
-            filters={filters}
-            onChange={handleFilterChange}
-            onPriceChange={handlePriceChange}
-            onClear={clearFilters}
-          />
-        </aside>
-
-        <main className="min-w-0">
-          <div className="mb-4 flex flex-col gap-3 rounded-lg border border-zinc-800 bg-zinc-900 p-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-white">
-                {loading ? 'Loading rooms...' : `${total} available space${total === 1 ? '' : 's'}`}
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Sorted by {SORT_OPTIONS.find((option) => option.value === sort)?.label.toLowerCase() || 'best match'}
-                {activeFilterCount > 0 ? ` with ${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}` : ''}
-              </p>
-            </div>
-            {activeFilterCount > 0 && (
-              <button onClick={clearFilters} className="inline-flex items-center justify-center rounded-md border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white">
-                Clear filters
-              </button>
-            )}
+        <div className="mb-3 flex flex-col gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-white">
+              {loading ? 'Loading rooms...' : `${total} available space${total === 1 ? '' : 's'}`}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {SORT_OPTIONS.find((option) => option.value === sort)?.label || 'Best match'}
+              {activeFilterCount > 0 ? ` / ${activeFilterCount} filter${activeFilterCount === 1 ? '' : 's'}` : ''}
+            </p>
           </div>
-
-          {quickGates.length > 0 && (
-            <div className="mb-4 flex flex-wrap gap-2">
-              {quickGates.map((gate) => {
-                const active = filters.nearest_gate === gate
-                return (
-                  <button
-                    key={gate}
-                    type="button"
-                    onClick={() => patchFilters({ nearest_gate: active ? '' : gate })}
-                    className={cx(
-                      'rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors',
-                      active
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-500 hover:border-zinc-700 hover:text-zinc-200',
-                    )}
-                  >
-                    {gate}
-                  </button>
-                )
-              })}
-            </div>
+          {activeFilterCount > 0 && (
+            <button onClick={clearFilters} className="inline-flex items-center justify-center rounded-md border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white">
+              Clear filters
+            </button>
           )}
+        </div>
 
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="skeletons"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="space-y-3"
-              >
-                {Array.from({ length: 5 }).map((_, index) => <CardSkeleton key={index} />)}
-              </motion.div>
-            ) : listings.length === 0 ? (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-20 text-center"
-              >
-                <Sparkles className="mx-auto h-10 w-10 text-zinc-700" />
-                <p className="mt-4 text-sm font-semibold text-white">No matching rooms</p>
-                <p className="mt-1 text-sm text-zinc-500">Try clearing one filter or searching another campus area.</p>
-                <button onClick={clearFilters} className="mt-5 rounded-md bg-white px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200">
-                  Clear all filters
-                </button>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="results"
-                initial="hidden"
-                animate="show"
-                variants={{ hidden: {}, show: { transition: { staggerChildren: 0.035 } } }}
-                className="space-y-3"
-              >
-                {listings.map((listing) => (
-                  <motion.div
-                    key={listing._id}
-                    variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
-                    transition={{ duration: 0.28 }}
-                  >
-                    <ListingCard listing={listing} initialSaved={savedIds.includes(listing._id)} />
-                  </motion.div>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {pages > 1 && !loading && (
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <button
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                disabled={page === 1}
-                className="inline-flex items-center gap-2 rounded-md border border-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div
+              key="skeletons"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="space-y-3"
+            >
+              {Array.from({ length: 5 }).map((_, index) => <CardSkeleton key={index} />)}
+            </motion.div>
+          ) : listings.length === 0 ? (
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-20 text-center"
+            >
+              <p className="text-sm font-semibold text-white">No matching rooms</p>
+              <p className="mt-1 text-sm text-zinc-500">Try clearing one filter or searching another campus area.</p>
+              <button onClick={clearFilters} className="mt-5 rounded-md bg-white px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200">
+                Clear all filters
               </button>
-              {Array.from({ length: pages }, (_, index) => index + 1).map((pageNumber) => (
-                <button
-                  key={pageNumber}
-                  onClick={() => setPage(pageNumber)}
-                  className={cx(
-                    'h-10 w-10 rounded-md text-sm font-semibold transition-colors',
-                    pageNumber === page
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-white',
-                  )}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="results"
+              initial="hidden"
+              animate="show"
+              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.03 } } }}
+              className="space-y-3"
+            >
+              {listings.map((listing) => (
+                <motion.div
+                  key={listing._id}
+                  variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                  transition={{ duration: 0.24 }}
                 >
-                  {pageNumber}
-                </button>
+                  <ListingCard listing={listing} initialSaved={savedIds.includes(listing._id)} />
+                </motion.div>
               ))}
-              <button
-                onClick={() => setPage((current) => Math.min(pages, current + 1))}
-                disabled={page === pages}
-                className="inline-flex items-center gap-2 rounded-md border border-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            </motion.div>
           )}
-        </main>
+        </AnimatePresence>
+
+        {pages > 1 && !loading && (
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <button
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={page === 1}
+              className="inline-flex items-center gap-2 rounded-md border border-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </button>
+            {Array.from({ length: pages }, (_, index) => index + 1).map((pageNumber) => (
+              <button
+                key={pageNumber}
+                onClick={() => setPage(pageNumber)}
+                className={cx(
+                  'h-10 w-10 rounded-md text-sm font-semibold transition-colors',
+                  pageNumber === page
+                    ? 'bg-indigo-600 text-white'
+                    : 'border border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-white',
+                )}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              onClick={() => setPage((current) => Math.min(pages, current + 1))}
+              disabled={page === pages}
+              className="inline-flex items-center gap-2 rounded-md border border-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

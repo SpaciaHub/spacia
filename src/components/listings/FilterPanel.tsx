@@ -43,7 +43,7 @@ const PROPERTY_TYPES = [
   { label: 'Self-contain', value: 'self_contain' },
   { label: 'Mini flat', value: 'mini_flat' },
   { label: 'Flat', value: 'flat' },
-  { label: 'Shared room', value: 'shared_room' },
+  { label: 'Shared', value: 'shared_room' },
 ]
 
 const AMENITIES = ['Generator', 'WiFi', 'Running water', 'Security', 'Parking']
@@ -67,13 +67,8 @@ function cx(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ')
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="border-t border-zinc-800 pt-4 first:border-t-0 first:pt-0">
-      <h3 className="mb-3 text-xs font-semibold uppercase text-zinc-500">{title}</h3>
-      {children}
-    </section>
-  )
+function Label({ children }: { children: React.ReactNode }) {
+  return <p className="mb-2 text-[11px] font-semibold uppercase text-zinc-500">{children}</p>
 }
 
 export default function FilterPanel({ filters, onChange, onPriceChange, onClear }: Props) {
@@ -102,22 +97,23 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
   const gates = GATE_OPTIONS[filters.university] ?? [...new Set(Object.values(GATE_OPTIONS).flat())]
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4 lg:sticky lg:top-24">
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-white">Refine search</p>
-          <p className="mt-0.5 text-xs text-zinc-500">Campus, cost, trust, and room type.</p>
+          <p className="text-sm font-semibold text-white">More filters</p>
+          <p className="mt-0.5 text-xs text-zinc-500">Everything stays in one horizontal control strip.</p>
         </div>
         {hasActive && (
-          <button onClick={onClear} className="rounded-md border border-zinc-800 px-2.5 py-1.5 text-xs font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white">
-            Clear
+          <button onClick={onClear} className="inline-flex w-fit rounded-md border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white">
+            Clear all
           </button>
         )}
       </div>
 
-      <div className="space-y-4">
-        <Section title="Campus">
-          <div className="space-y-2">
+      <div className="grid gap-4 xl:grid-cols-[1.05fr_1.05fr_1.15fr_0.8fr_0.9fr]">
+        <section>
+          <Label>Campus</Label>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
             <select
               value={filters.university}
               onChange={(event) => onChange({ ...filters, university: event.target.value, nearest_gate: '' })}
@@ -141,9 +137,10 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
               ))}
             </select>
           </div>
-        </Section>
+        </section>
 
-        <Section title="Budget">
+        <section>
+          <Label>Budget</Label>
           <div className="grid grid-cols-2 gap-2">
             <input
               type="number"
@@ -162,30 +159,39 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
           </div>
           <input
             type="number"
-            placeholder="Max total move-in cost"
+            placeholder="Max move-in"
             value={filters.max_total_cost}
             onChange={(event) => onPriceChange({ ...filters, max_total_cost: event.target.value })}
             className={`${inputClass} mt-2`}
           />
-        </Section>
+        </section>
 
-        <Section title="Property Type">
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-            {PROPERTY_TYPES.map(({ label, value }) => (
-              <label key={value} className="flex cursor-pointer items-center gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700">
-                <input
-                  type="checkbox"
-                  checked={filters.property_types.includes(value)}
-                  onChange={() => toggleArray('property_types', value)}
-                  className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
-                />
-                {label}
-              </label>
-            ))}
+        <section>
+          <Label>Room Type</Label>
+          <div className="flex flex-wrap gap-2">
+            {PROPERTY_TYPES.map(({ label, value }) => {
+              const active = filters.property_types.includes(value)
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => toggleArray('property_types', value)}
+                  className={cx(
+                    'rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
+                    active
+                      ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
+                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white',
+                  )}
+                >
+                  {label}
+                </button>
+              )
+            })}
           </div>
-        </Section>
+        </section>
 
-        <Section title="Distance">
+        <section>
+          <Label>Distance</Label>
           <select
             value={filters.max_distance}
             onChange={(event) => onChange({ ...filters, max_distance: event.target.value })}
@@ -196,10 +202,7 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
             <option value="10">Under 10 mins</option>
             <option value="15">Under 15 mins</option>
           </select>
-        </Section>
-
-        <Section title="Gender Policy">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2">
             {GENDER_OPTIONS.map(({ label, value }) => {
               const active = filters.gender_policy === value
               return (
@@ -219,52 +222,55 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
               )
             })}
           </div>
-        </Section>
+        </section>
 
-        <Section title="Amenities">
+        <section>
+          <Label>Trust</Label>
           <div className="space-y-2">
-            {AMENITIES.map((amenity) => (
-              <label key={amenity} className="flex cursor-pointer items-center gap-2 text-sm text-zinc-300">
-                <input
-                  type="checkbox"
-                  checked={filters.amenities.includes(amenity)}
-                  onChange={() => toggleArray('amenities', amenity)}
-                  className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
-                />
-                {amenity}
-              </label>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Trust">
-          <div className="space-y-2">
-            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300">
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300">
               <input
                 type="checkbox"
                 checked={filters.verified_only}
                 onChange={(event) => onChange({ ...filters, verified_only: event.target.checked })}
-                className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
+                className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
               />
-              <span>
-                Verified listers
-                <span className="block text-xs text-zinc-600">Identity checked by Spacia.</span>
-              </span>
+              Verified listers
             </label>
-            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300">
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300">
               <input
                 type="checkbox"
                 checked={filters.direct_owner_only}
                 onChange={(event) => onChange({ ...filters, direct_owner_only: event.target.checked })}
-                className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
+                className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-indigo-500"
               />
-              <span>
-                No-agent/direct owner
-                <span className="block text-xs text-zinc-600">Prioritize lower fee listings.</span>
-              </span>
+              No-agent only
             </label>
           </div>
-        </Section>
+        </section>
+      </div>
+
+      <div className="mt-4 border-t border-zinc-800 pt-4">
+        <Label>Amenities</Label>
+        <div className="flex flex-wrap gap-2">
+          {AMENITIES.map((amenity) => {
+            const active = filters.amenities.includes(amenity)
+            return (
+              <button
+                key={amenity}
+                type="button"
+                onClick={() => toggleArray('amenities', amenity)}
+                className={cx(
+                  'rounded-md border px-3 py-2 text-xs font-semibold transition-colors',
+                  active
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white',
+                )}
+              >
+                {amenity}
+              </button>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
