@@ -3,10 +3,18 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck, Star, AlertTriangle } from 'lucide-react'
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Bookmark,
+  Camera,
+  Clock,
+  MapPin,
+  Route,
+  ShieldCheck,
+  Star,
+} from 'lucide-react'
 import { api } from '@/lib/api'
-import { TiltCard } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
 
 export interface ListingData {
@@ -76,64 +84,66 @@ const LISTER_LABELS: Record<string, string> = {
   agent: 'Agent',
 }
 
-function formatPrice(n: number) {
-  return n.toLocaleString('en-NG')
+function formatPrice(value: number) {
+  return value.toLocaleString('en-NG')
+}
+
+function money(value: number) {
+  return `NGN ${formatPrice(value)}`
 }
 
 function areaFromAddress(address: string) {
-  return address.split(',')[0] ?? address
+  const pieces = address.split(',').map((piece) => piece.trim()).filter(Boolean)
+  return pieces.slice(0, 2).join(', ') || address
 }
 
-function formatUpdatedAt(value?: string) {
-  if (!value) return 'Recently updated'
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
-  if (days <= 0) return 'Updated today'
-  if (days === 1) return 'Updated yesterday'
-  return `Updated ${days} days ago`
+function daysSince(value?: string) {
+  if (!value) return 99
+  return Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
 }
 
 function formatConfirmedAt(value?: string) {
-  if (!value) return 'Availability not confirmed'
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
+  const days = daysSince(value)
   if (days <= 0) return 'Confirmed today'
   if (days === 1) return 'Confirmed yesterday'
-  return `Confirmed ${days} days ago`
+  if (days < 8) return `Confirmed ${days} days ago`
+  return `Last confirmed ${days} days ago`
 }
 
-function freshnessLabel(value?: string) {
-  if (!value) return { label: 'Availability unconfirmed', tone: 'warn' }
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
-  if (days <= 0) return { label: 'Fresh today', tone: 'good' }
-  if (days <= 3) return { label: `Fresh ${days}d ago`, tone: 'good' }
-  if (days <= 7) return { label: `Checked ${days}d ago`, tone: 'ok' }
-  return { label: `Stale ${days}d ago`, tone: 'warn' }
+function freshnessChip(value?: string) {
+  const days = daysSince(value)
+  if (days <= 3) return { label: days <= 0 ? 'Fresh today' : `Fresh ${days}d`, className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' }
+  if (days <= 7) return { label: `Checked ${days}d`, className: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-300' }
+  return { label: `Stale ${days}d`, className: 'border-amber-500/25 bg-amber-500/10 text-amber-300' }
 }
 
 function inspectionScore(listing: ListingData, verified: boolean) {
   const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
-  const updatedDays = listing.availability_confirmed_at
-    ? Math.floor((Date.now() - new Date(listing.availability_confirmed_at).getTime()) / 86400000)
-    : listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 99
+  const freshEnough = daysSince(listing.availability_confirmed_at ?? listing.updatedAt) <= 14
 
-  return Math.min(100,
+  return Math.min(
+    100,
     (verified ? 20 : 0) +
-    (listing.total_move_in_cost ? 15 : 0) +
-    (listing.photos?.length >= 5 ? 15 : 0) +
-    ((listing.tour_photos?.length || listing.has_360_tour) ? 15 : 0) +
-    (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
-    (listing.nearest_gate ? 10 : 0) +
-    Math.min(15, proofCount * 3) +
-    (listing.proof_verified ? 10 : 0) +
-    (updatedDays <= 14 ? 10 : 0)
+      (listing.total_move_in_cost ? 15 : 0) +
+      (listing.photos?.length >= 5 ? 15 : 0) +
+      (listing.tour_photos?.length || listing.tour_url || listing.has_360_tour ? 15 : 0) +
+      (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
+      (listing.nearest_gate ? 10 : 0) +
+      Math.min(15, proofCount * 3) +
+      (listing.proof_verified ? 10 : 0) +
+      (freshEnough ? 10 : 0),
   )
 }
 
-function proofTone(rank?: ProofRank) {
-  const score = rank?.score ?? 0
-  if (score >= 85) return { border: 'border-emerald-400/50', text: 'text-emerald-300', bar: 'bg-emerald-400', glow: 'glow-emerald' }
-  if (score >= 70) return { border: 'border-indigo-400/45', text: 'text-indigo-300', bar: 'bg-indigo-400', glow: '' }
-  if (score >= 50) return { border: 'border-amber-400/45', text: 'text-amber-300', bar: 'bg-amber-400', glow: '' }
-  return { border: 'border-red-400/45', text: 'text-red-300', bar: 'bg-red-400', glow: '' }
+function proofStyles(score: number) {
+  if (score >= 85) return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+  if (score >= 70) return 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300'
+  if (score >= 50) return 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+  return 'border-red-500/30 bg-red-500/10 text-red-300'
+}
+
+function cx(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(' ')
 }
 
 export default function ListingCard({
@@ -145,197 +155,182 @@ export default function ListingCard({
 }) {
   const { user } = useAuth()
   const verified = listing.landlord_id?.verification_status === 'verified'
+  const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
   const totalMoveInCost = listing.total_move_in_cost ?? listing.price_per_year
-  const fallbackScore = inspectionScore(listing, verified)
   const proofRank = listing.proof_rank ?? {
-    score: fallbackScore,
-    tier: fallbackScore >= 85 ? 'High Trust' : fallbackScore >= 70 ? 'Strong' : fallbackScore >= 50 ? 'Needs Review' : 'Risky',
+    score: inspectionScore(listing, verified),
+    tier: inspectionScore(listing, verified) >= 85 ? 'High Trust' : inspectionScore(listing, verified) >= 70 ? 'Strong' : inspectionScore(listing, verified) >= 50 ? 'Needs Review' : 'Risky',
     reasons: [],
     warnings: [],
   } satisfies ProofRank
-  const proof = proofTone(proofRank)
+  const fresh = freshnessChip(listing.availability_confirmed_at)
   const hasTour = Boolean(listing.tour_photos?.length || listing.tour_url || listing.has_360_tour)
-  const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
-  const freshness = freshnessLabel(listing.availability_confirmed_at)
+  const noAgencyFee = (listing.agency_fee ?? 0) === 0
   const [saved, setSaved] = useState(initialSaved)
   const [saving, setSaving] = useState(false)
 
-  async function toggleSave(e: React.MouseEvent) {
-    e.preventDefault()
-    if (!user) return
-    if (saving) return
+  async function toggleSave() {
+    if (!user || saving) return
     setSaving(true)
     try {
       const { saved: nowSaved } = await api.saved.toggle(listing._id)
       setSaved(nowSaved)
-    } catch {}
-    finally { setSaving(false) }
+    } catch {
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -5, transition: { duration: 0.2 } }}
-    >
-    <TiltCard className="h-full" max={6}>
-    <Link href={`/listings/${listing._id}`} className="group block h-full min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-600 shadow-sm hover:shadow-lg hover:shadow-black/30">
-      <div className="relative h-48 bg-gradient-to-br from-zinc-700 to-zinc-800 sm:h-44">
-        {listing.photos?.[0] && (
-          <Image
-            src={listing.photos[0]}
-            alt={listing.title}
-            fill
-            sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover"
-          />
-        )}
-        <motion.div
-          initial={{ opacity: 0, x: -8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, delay: 0.1 }}
-          className={`absolute left-2 top-2 flex max-w-[calc(100%-3rem)] items-center gap-1 rounded-full border bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm sm:text-xs ${proof.border} ${proof.text} ${proof.glow}`}
-        >
-          <BadgeCheck className="h-3 w-3 shrink-0" />
-          <span className="truncate">ProofRank {proofRank.score} · {proofRank.tier}</span>
-        </motion.div>
-        {/* Animated score bar */}
-        <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-black/30">
-          <motion.div
-            className={`h-full origin-left ${proof.bar}`}
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: proofRank.score / 100 }}
-            transition={{ duration: 1.1, delay: 0.25, ease: [0.25, 1, 0.5, 1] }}
-          />
+    <article className="group grid overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-700 md:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="relative min-h-52 bg-zinc-800 md:min-h-full">
+        <Link href={`/listings/${listing._id}`} className="absolute inset-0">
+          {listing.photos?.[0] ? (
+            <Image
+              src={listing.photos[0]}
+              alt={listing.title}
+              fill
+              sizes="(min-width: 1024px) 220px, 100vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="h-full w-full bg-zinc-800" />
+          )}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-black/25" />
+        </Link>
+
+        <div className="absolute left-3 top-3 flex max-w-[calc(100%-4rem)] flex-wrap gap-1.5">
+          <span className={cx('inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold backdrop-blur', proofStyles(proofRank.score))}>
+            <BadgeCheck className="h-3 w-3" />
+            {proofRank.score}% trust
+          </span>
+          {hasTour && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-indigo-500/25 bg-zinc-950/80 px-2 py-1 text-[11px] font-semibold text-indigo-200 backdrop-blur">
+              <Camera className="h-3 w-3" />
+              360
+            </span>
+          )}
         </div>
+
         {user?.role === 'student' && (
-          <motion.button
+          <button
             onClick={toggleSave}
             disabled={saving}
             aria-label={saved ? 'Unsave listing' : 'Save listing'}
-            whileTap={{ scale: 0.85 }}
-            whileHover={{ scale: 1.1 }}
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/90 backdrop-blur-sm transition-colors hover:bg-zinc-800"
+            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-md border border-white/15 bg-zinc-950/80 text-zinc-300 backdrop-blur transition-colors hover:bg-zinc-900 hover:text-white disabled:opacity-60"
           >
-            <motion.span
-              animate={{ scale: saved ? [1, 1.35, 1] : 1 }}
-              transition={{ duration: 0.3 }}
-            >
-              <Bookmark
-                className={`h-3.5 w-3.5 transition-colors ${saved ? 'fill-indigo-400 text-indigo-400' : 'text-zinc-400'}`}
-              />
-            </motion.span>
-          </motion.button>
+            <Bookmark className={cx('h-4 w-4', saved && 'fill-indigo-300 text-indigo-300')} />
+          </button>
         )}
-        <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-2">
-          {hasTour && (
-            <div className="flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm sm:text-xs">
-              <Camera className="h-3 w-3 text-indigo-400" />
-              3D Tour
-            </div>
-          )}
-          {(listing.agency_fee ?? 0) === 0 && (
-            <div className="rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm sm:text-xs">
+
+        <div className="absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5">
+          {noAgencyFee && (
+            <span className="rounded-md bg-emerald-400 px-2 py-1 text-[11px] font-bold text-zinc-950">
               No agency fee
-            </div>
+            </span>
           )}
           {listing.visited_by_spacia && (
-            <div className="rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm sm:text-xs">
-              Visited by Spacia
-            </div>
+            <span className="rounded-md bg-white px-2 py-1 text-[11px] font-bold text-zinc-950">
+              Spacia visited
+            </span>
           )}
           {listing.is_demo && (
-            <div className="rounded-full border border-amber-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-amber-300 backdrop-blur-sm sm:text-xs">
-              Pilot demo
-            </div>
+            <span className="rounded-md bg-amber-300 px-2 py-1 text-[11px] font-bold text-zinc-950">
+              Pilot
+            </span>
           )}
         </div>
       </div>
 
-      <div className="p-4">
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="min-w-0 text-xs font-medium text-zinc-500">{TYPE_LABELS[listing.property_type] ?? listing.property_type}</span>
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            {listing.lister_type && (
-              <span className="text-xs font-medium text-emerald-400">{LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</span>
-            )}
-            {verified && (
-              <span className="flex items-center gap-1 text-xs font-medium text-green-400">
-                <Shield className="h-3 w-3" />
-                Verified
+      <div className="flex min-w-0 flex-col gap-4 p-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_170px]">
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-zinc-500">{TYPE_LABELS[listing.property_type] ?? listing.property_type}</span>
+              {listing.lister_type && (
+                <span className="rounded-md bg-zinc-800 px-2 py-1 font-medium text-zinc-300">
+                  {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}
+                </span>
+              )}
+              {verified && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300">
+                  <ShieldCheck className="h-3 w-3" />
+                  Verified
+                </span>
+              )}
+              {listing.suspicious && (
+                <span className="font-semibold text-red-300">Needs review</span>
+              )}
+            </div>
+
+            <Link href={`/listings/${listing._id}`} className="block">
+              <h2 className="line-clamp-2 text-base font-semibold leading-6 text-white transition-colors group-hover:text-indigo-200">
+                {listing.title}
+              </h2>
+            </Link>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{areaFromAddress(listing.address)}</span>
               </span>
-            )}
-            {listing.suspicious && (
-              <span className="text-xs font-medium text-red-300">Needs review</span>
-            )}
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                {listing.distance_minutes} min walk
+              </span>
+              {listing.nearest_gate && (
+                <span className="inline-flex items-center gap-1">
+                  <Route className="h-3.5 w-3.5" />
+                  {listing.nearest_gate}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 lg:text-right">
+            <p className="text-xs font-medium text-zinc-500">Annual rent</p>
+            <p className="mt-1 text-lg font-bold text-white">{money(listing.price_per_year)}</p>
+            <p className="mt-2 text-xs font-semibold text-emerald-300">{money(totalMoveInCost)} move-in</p>
           </div>
         </div>
-        <p className="mb-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5 text-white">{listing.title}</p>
-        <p className="text-sm font-semibold text-white">
-          NGN {formatPrice(listing.price_per_year)} <span className="text-xs font-normal text-zinc-500">/ year</span>
-        </p>
-        <p className="mb-2 text-xs text-emerald-400">
-          NGN {formatPrice(totalMoveInCost)} total move-in
-        </p>
-        <div className="mb-3 grid grid-cols-2 gap-2 text-[11px]">
-          <span className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 font-medium ${
-            freshness.tone === 'good'
-              ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
-              : freshness.tone === 'ok'
-              ? 'border-indigo-500/25 bg-indigo-500/5 text-indigo-300'
-              : 'border-amber-500/25 bg-amber-500/5 text-amber-300'
-          }`}>
-            <Clock className="h-3 w-3" />
-            {freshness.label}
+
+        <div className="grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
+          <span className={cx('inline-flex items-center gap-1 rounded-md border px-2.5 py-2 font-medium', fresh.className)}>
+            <Clock className="h-3.5 w-3.5" />
+            {fresh.label}
           </span>
-          <span className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1 font-medium ${
+          <span className={cx(
+            'inline-flex items-center gap-1 rounded-md border px-2.5 py-2 font-medium',
             (trust?.unresolved_reports ?? 0) === 0
-              ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300'
-              : 'border-red-500/25 bg-red-500/5 text-red-300'
-          }`}>
-            <AlertTriangle className="h-3 w-3" />
-            {(trust?.unresolved_reports ?? 0) === 0 ? '0 open reports' : `${trust?.unresolved_reports} open reports`}
+              ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+              : 'border-red-500/25 bg-red-500/10 text-red-300',
+          )}>
+            <AlertTriangle className="h-3.5 w-3.5" />
+            {(trust?.unresolved_reports ?? 0) === 0 ? '0 open reports' : `${trust?.unresolved_reports} reports`}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-2 font-medium text-zinc-400">
+            <Star className="h-3.5 w-3.5 text-amber-300" />
+            {trust?.rating ? `${trust.rating}/5 rating` : 'No ratings yet'}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-2 font-medium text-zinc-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-indigo-300" />
+            {trust?.trust_score ?? proofRank.score}% lister trust
           </span>
         </div>
-        {trust && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
-            <span className="inline-flex items-center gap-1">
-              <Star className="h-3 w-3 text-amber-400" />
-              {trust.rating ? `${trust.rating}/5` : 'No ratings yet'}
-            </span>
-            <span>{trust.confirmed_viewings} confirmed viewing{trust.confirmed_viewings === 1 ? '' : 's'}</span>
-            <span>{trust.trust_score}% lister trust</span>
-          </div>
-        )}
-        {(proofRank.reasons[0] || proofRank.warnings[0]) && (
-          <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-[11px] leading-4 text-zinc-400">
-            {proofRank.reasons[0] ?? proofRank.warnings[0]}
+
+        <div className="flex flex-col gap-3 border-t border-zinc-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs leading-5 text-zinc-500">
+            {formatConfirmedAt(listing.availability_confirmed_at)}
+            {listing.transport_cost ? ` / ${money(listing.transport_cost)} transport` : ''}
           </p>
-        )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
-          <span className="flex min-w-0 items-center gap-1">
-            <MapPin className="h-3 w-3 shrink-0" />
-            <span className="truncate">{areaFromAddress(listing.address)}</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            {listing.distance_minutes} min walk
-          </span>
+          <Link
+            href={`/listings/${listing._id}`}
+            className="inline-flex items-center justify-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+          >
+            View details
+          </Link>
         </div>
-        {(listing.nearest_gate || listing.transport_cost) && (
-          <p className="mt-2 text-xs leading-5 text-indigo-300">
-            {listing.nearest_gate ? `${listing.nearest_gate}` : 'Campus route'}
-            {listing.transport_cost ? ` - NGN ${formatPrice(listing.transport_cost)} transport` : ''}
-          </p>
-        )}
-        <p className="mt-2 text-[11px] leading-4 text-zinc-600">
-          {formatConfirmedAt(listing.availability_confirmed_at)} - {formatUpdatedAt(listing.updatedAt)}
-        </p>
       </div>
-    </Link>
-    </TiltCard>
-    </motion.div>
+    </article>
   )
 }
