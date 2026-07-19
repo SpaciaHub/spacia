@@ -110,7 +110,7 @@ export async function getListings(req: Request, res: Response) {
     const skip = (Number(page) - 1) * Number(limit)
 
     const listings = await Listing.find(filter)
-      .populate('landlord_id', 'full_name verification_status avatar_url')
+      .populate('landlord_id', 'full_name verification_status avatar_url phone')
       .sort(sortMap[sort as string] || sortMap.newest)
       .skip(skip)
       .limit(Number(limit))
