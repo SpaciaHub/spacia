@@ -182,8 +182,8 @@ export default function ListingCard({
   }
 
   return (
-    <article className="group grid overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-700 lg:grid-cols-[240px_minmax(0,1fr)_220px]">
-      <div className="relative h-48 bg-zinc-800 lg:h-full">
+    <article className="group grid overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-700 md:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="relative min-h-52 bg-zinc-800 md:min-h-full">
         <Link href={`/listings/${listing._id}`} className="absolute inset-0">
           {listing.photos?.[0] ? (
             <Image
@@ -242,47 +242,55 @@ export default function ListingCard({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col justify-between gap-4 p-4">
-        <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-medium text-zinc-500">{TYPE_LABELS[listing.property_type] ?? listing.property_type}</span>
-            {listing.lister_type && (
-              <span className="rounded-md bg-zinc-800 px-2 py-1 font-medium text-zinc-300">
-                {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}
+      <div className="flex min-w-0 flex-col gap-4 p-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_170px]">
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-zinc-500">{TYPE_LABELS[listing.property_type] ?? listing.property_type}</span>
+              {listing.lister_type && (
+                <span className="rounded-md bg-zinc-800 px-2 py-1 font-medium text-zinc-300">
+                  {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}
+                </span>
+              )}
+              {verified && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300">
+                  <ShieldCheck className="h-3 w-3" />
+                  Verified
+                </span>
+              )}
+              {listing.suspicious && (
+                <span className="font-semibold text-red-300">Needs review</span>
+              )}
+            </div>
+
+            <Link href={`/listings/${listing._id}`} className="block">
+              <h2 className="line-clamp-2 text-base font-semibold leading-6 text-white transition-colors group-hover:text-indigo-200">
+                {listing.title}
+              </h2>
+            </Link>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{areaFromAddress(listing.address)}</span>
               </span>
-            )}
-            {verified && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300">
-                <ShieldCheck className="h-3 w-3" />
-                Verified
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                {listing.distance_minutes} min walk
               </span>
-            )}
-            {listing.suspicious && (
-              <span className="font-semibold text-red-300">Needs review</span>
-            )}
+              {listing.nearest_gate && (
+                <span className="inline-flex items-center gap-1">
+                  <Route className="h-3.5 w-3.5" />
+                  {listing.nearest_gate}
+                </span>
+              )}
+            </div>
           </div>
 
-          <Link href={`/listings/${listing._id}`} className="block">
-            <h2 className="line-clamp-2 text-base font-semibold leading-6 text-white transition-colors group-hover:text-indigo-200">
-              {listing.title}
-            </h2>
-          </Link>
-
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{areaFromAddress(listing.address)}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              {listing.distance_minutes} min walk
-            </span>
-            {listing.nearest_gate && (
-              <span className="inline-flex items-center gap-1">
-                <Route className="h-3.5 w-3.5" />
-                {listing.nearest_gate}
-              </span>
-            )}
+          <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 lg:text-right">
+            <p className="text-xs font-medium text-zinc-500">Annual rent</p>
+            <p className="mt-1 text-lg font-bold text-white">{money(listing.price_per_year)}</p>
+            <p className="mt-2 text-xs font-semibold text-emerald-300">{money(totalMoveInCost)} move-in</p>
           </div>
         </div>
 
@@ -310,28 +318,11 @@ export default function ListingCard({
           </span>
         </div>
 
-        <p className="text-xs leading-5 text-zinc-500">
-          {formatConfirmedAt(listing.availability_confirmed_at)}
-          {listing.transport_cost ? ` / ${money(listing.transport_cost)} transport` : ''}
-        </p>
-      </div>
-
-      <aside className="flex flex-col justify-between gap-4 border-t border-zinc-800 bg-zinc-950 p-4 lg:border-l lg:border-t-0">
-        <div>
-          <p className="text-xs font-medium text-zinc-500">Annual rent</p>
-          <p className="mt-1 text-xl font-bold text-white">{money(listing.price_per_year)}</p>
-          <p className="mt-2 text-xs font-semibold text-emerald-300">{money(totalMoveInCost)} move-in</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-          <button
-            type="button"
-            onClick={toggleSave}
-            disabled={!user || saving}
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-zinc-800 px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
-          >
-            <Bookmark className={cx('h-4 w-4', saved && 'fill-indigo-300 text-indigo-300')} />
-            {saved ? 'Saved' : 'Save'}
-          </button>
+        <div className="flex flex-col gap-3 border-t border-zinc-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs leading-5 text-zinc-500">
+            {formatConfirmedAt(listing.availability_confirmed_at)}
+            {listing.transport_cost ? ` / ${money(listing.transport_cost)} transport` : ''}
+          </p>
           <Link
             href={`/listings/${listing._id}`}
             className="inline-flex items-center justify-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
@@ -339,7 +330,7 @@ export default function ListingCard({
             View details
           </Link>
         </div>
-      </aside>
+      </div>
     </article>
   )
 }
