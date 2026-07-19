@@ -35,16 +35,12 @@ export interface ListingData {
   nearest_gate?: string
   transport_cost?: number
   route_note?: string
-  bathroom_type?: string
-  furnishing?: string
-  rooms_available?: number
-  amenities?: string[]
   room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   has_360_tour: boolean
   tour_photos?: string[]
   tour_url?: string
   photos: string[]
-  landlord_id?: { full_name?: string; verification_status?: string; avatar_url?: string; phone?: string; trust_summary?: ListerTrustSummary }
+  landlord_id?: { verification_status?: string; trust_summary?: ListerTrustSummary }
   updatedAt?: string
   availability_confirmed_at?: string
   proof_verified?: boolean
