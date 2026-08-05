@@ -4,9 +4,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck, Star, AlertTriangle } from 'lucide-react'
+import { MapPin, Clock, Shield, Camera, Bookmark, Star, AlertTriangle } from 'lucide-react'
 import { api } from '@/lib/api'
-import { TiltCard } from '@/components/motion/Interactions'
+import StampBadge from '@/components/listings/StampBadge'
 import { useAuth } from '@/context/AuthContext'
 
 export interface ListingData {
@@ -130,10 +130,16 @@ function inspectionScore(listing: ListingData, verified: boolean) {
 
 function proofTone(rank?: ProofRank) {
   const score = rank?.score ?? 0
-  if (score >= 85) return { border: 'border-emerald-400/50', text: 'text-emerald-300', bar: 'bg-emerald-400', glow: 'glow-emerald' }
-  if (score >= 70) return { border: 'border-indigo-400/45', text: 'text-indigo-300', bar: 'bg-indigo-400', glow: '' }
-  if (score >= 50) return { border: 'border-amber-400/45', text: 'text-amber-300', bar: 'bg-amber-400', glow: '' }
-  return { border: 'border-red-400/45', text: 'text-red-300', bar: 'bg-red-400', glow: '' }
+  if (score >= 85) return { border: 'border-emerald-400/50', text: 'text-emerald-300' }
+  if (score >= 70) return { border: 'border-indigo-400/45', text: 'text-indigo-300' }
+  if (score >= 50) return { border: 'border-amber-400/45', text: 'text-amber-300' }
+  return { border: 'border-red-400/45', text: 'text-red-300' }
+}
+
+function handlePhotoMove(e: React.MouseEvent<HTMLDivElement>) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`)
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`)
 }
 
 export default function ListingCard({
@@ -174,15 +180,25 @@ export default function ListingCard({
 
   return (
     <motion.div
+      layout
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -5, transition: { duration: 0.2 } }}
     >
-    <TiltCard className="h-full" max={6}>
-    <Link href={`/listings/${listing._id}`} className="group block h-full min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition-colors hover:border-zinc-600 shadow-sm hover:shadow-lg hover:shadow-black/30">
-      <div className="relative h-48 bg-gradient-to-br from-zinc-700 to-zinc-800 sm:h-44">
+    <Link
+      href={`/listings/${listing._id}`}
+      className="group block h-full min-w-0 overflow-hidden rounded-md border shadow-sm backdrop-blur-xl transition-[transform,filter] duration-300 hover:-translate-y-1.5 hover:brightness-[1.06] hover:saturate-[1.08]"
+      style={{
+        borderColor: 'var(--loupe-mount-border)',
+        background: 'var(--loupe-mount-bg)',
+        boxShadow: 'var(--loupe-mount-shadow)',
+      }}
+    >
+      <div
+        onMouseMove={handlePhotoMove}
+        className="group/photo relative h-48 bg-gradient-to-br from-zinc-700 to-zinc-800 sm:h-44"
+      >
         {listing.photos?.[0] && (
           <Image
             src={listing.photos[0]}
@@ -192,24 +208,23 @@ export default function ListingCard({
             className="object-cover"
           />
         )}
-        <motion.div
-          initial={{ opacity: 0, x: -8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, delay: 0.1 }}
-          className={`absolute left-2 top-2 flex max-w-[calc(100%-3rem)] items-center gap-1 rounded-full border bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm sm:text-xs ${proof.border} ${proof.text} ${proof.glow}`}
-        >
-          <BadgeCheck className="h-3 w-3 shrink-0" />
-          <span className="truncate">ProofRank {proofRank.score} · {proofRank.tier}</span>
-        </motion.div>
-        {/* Animated score bar */}
-        <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-black/30">
-          <motion.div
-            className={`h-full origin-left ${proof.bar}`}
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: proofRank.score / 100 }}
-            transition={{ duration: 1.1, delay: 0.25, ease: [0.25, 1, 0.5, 1] }}
-          />
-        </div>
+        {/* Loupe glass-shine — light catching the slide as you inspect it */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 opacity-0 mix-blend-overlay transition-opacity duration-200 group-hover/photo:opacity-100"
+          style={{
+            background: 'radial-gradient(130px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.35), transparent 62%)',
+          }}
+        />
+
+        <StampBadge
+          score={proofRank.score}
+          tier={proofRank.tier}
+          text={proof.text}
+          border={proof.border}
+          className="absolute left-2 top-2 z-20"
+        />
+
         {user?.role === 'student' && (
           <motion.button
             onClick={toggleSave}
@@ -217,46 +232,60 @@ export default function ListingCard({
             aria-label={saved ? 'Unsave listing' : 'Save listing'}
             whileTap={{ scale: 0.85 }}
             whileHover={{ scale: 1.1 }}
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/90 backdrop-blur-sm transition-colors hover:bg-zinc-800"
+            className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/90 backdrop-blur-sm transition-colors hover:bg-zinc-800"
           >
             <motion.span
               animate={{ scale: saved ? [1, 1.35, 1] : 1 }}
               transition={{ duration: 0.3 }}
             >
               <Bookmark
-                className={`h-3.5 w-3.5 transition-colors ${saved ? 'fill-indigo-400 text-indigo-400' : 'text-zinc-400'}`}
+                className={`h-3.5 w-3.5 transition-colors ${saved ? 'fill-[#c9a15a] text-[#c9a15a]' : 'text-zinc-400'}`}
               />
             </motion.span>
           </motion.button>
         )}
-        <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-2">
+        <div className="absolute bottom-2 left-2 right-2 z-20 flex flex-wrap gap-2">
           {hasTour && (
-            <div className="flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm sm:text-xs">
+            <div
+              className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm"
+              style={{ background: 'var(--loupe-label-bg)', borderColor: 'var(--loupe-mount-border)', color: 'var(--loupe-ink)' }}
+            >
               <Camera className="h-3 w-3 text-indigo-400" />
               3D Tour
             </div>
           )}
           {(listing.agency_fee ?? 0) === 0 && (
-            <div className="rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm sm:text-xs">
+            <div
+              className="rounded-full border border-emerald-400/40 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300 backdrop-blur-sm"
+              style={{ background: 'var(--loupe-label-bg)' }}
+            >
               No agency fee
             </div>
           )}
           {listing.visited_by_spacia && (
-            <div className="rounded-full border border-emerald-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-sm sm:text-xs">
+            <div
+              className="rounded-full border border-emerald-400/40 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300 backdrop-blur-sm"
+              style={{ background: 'var(--loupe-label-bg)' }}
+            >
               Visited by Spacia
             </div>
           )}
           {listing.is_demo && (
-            <div className="rounded-full border border-amber-400/40 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-semibold text-amber-300 backdrop-blur-sm sm:text-xs">
+            <div
+              className="rounded-full border border-amber-400/40 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm"
+              style={{ background: 'var(--loupe-label-bg)' }}
+            >
               Pilot demo
             </div>
           )}
         </div>
       </div>
 
-      <div className="p-4">
+      <div className="p-4" style={{ background: 'var(--loupe-label-bg)' }}>
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="min-w-0 text-xs font-medium text-zinc-500">{TYPE_LABELS[listing.property_type] ?? listing.property_type}</span>
+          <span className="min-w-0 font-mono text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--loupe-ink-secondary)' }}>
+            {TYPE_LABELS[listing.property_type] ?? listing.property_type}
+          </span>
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {listing.lister_type && (
               <span className="text-xs font-medium text-emerald-400">{LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</span>
@@ -272,11 +301,13 @@ export default function ListingCard({
             )}
           </div>
         </div>
-        <p className="mb-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5 text-white">{listing.title}</p>
-        <p className="text-sm font-semibold text-white">
-          NGN {formatPrice(listing.price_per_year)} <span className="text-xs font-normal text-zinc-500">/ year</span>
+        <p className="mb-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5" style={{ color: 'var(--loupe-ink)' }}>
+          {listing.title}
         </p>
-        <p className="mb-2 text-xs text-emerald-400">
+        <p className="font-mono text-sm font-semibold tabular-nums" style={{ color: 'var(--loupe-ink)' }}>
+          NGN {formatPrice(listing.price_per_year)} <span className="text-xs font-normal" style={{ color: 'var(--loupe-ink-secondary)' }}>/ year</span>
+        </p>
+        <p className="mb-2 font-mono text-xs tabular-nums text-emerald-400">
           NGN {formatPrice(totalMoveInCost)} total move-in
         </p>
         <div className="mb-3 grid grid-cols-2 gap-2 text-[11px]">
@@ -300,7 +331,7 @@ export default function ListingCard({
           </span>
         </div>
         {trust && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]" style={{ color: 'var(--loupe-ink-secondary)' }}>
             <span className="inline-flex items-center gap-1">
               <Star className="h-3 w-3 text-amber-400" />
               {trust.rating ? `${trust.rating}/5` : 'No ratings yet'}
@@ -310,32 +341,34 @@ export default function ListingCard({
           </div>
         )}
         {(proofRank.reasons[0] || proofRank.warnings[0]) && (
-          <p className="mb-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-[11px] leading-4 text-zinc-400">
+          <p
+            className="mb-3 rounded-md border px-3 py-2 text-[11px] leading-4"
+            style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-bg)', color: 'var(--loupe-ink-secondary)' }}
+          >
             {proofRank.reasons[0] ?? proofRank.warnings[0]}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: 'var(--loupe-ink-secondary)' }}>
           <span className="flex min-w-0 items-center gap-1">
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{areaFromAddress(listing.address)}</span>
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 font-mono tabular-nums">
             <Clock className="h-3 w-3" />
             {listing.distance_minutes} min walk
           </span>
         </div>
         {(listing.nearest_gate || listing.transport_cost) && (
-          <p className="mt-2 text-xs leading-5 text-indigo-300">
+          <p className="mt-2 font-mono text-xs leading-5 tabular-nums text-indigo-300">
             {listing.nearest_gate ? `${listing.nearest_gate}` : 'Campus route'}
             {listing.transport_cost ? ` - NGN ${formatPrice(listing.transport_cost)} transport` : ''}
           </p>
         )}
-        <p className="mt-2 text-[11px] leading-4 text-zinc-600">
+        <p className="mt-2 text-[11px] leading-4" style={{ color: 'var(--loupe-ink-tertiary)' }}>
           {formatConfirmedAt(listing.availability_confirmed_at)} - {formatUpdatedAt(listing.updatedAt)}
         </p>
       </div>
     </Link>
-    </TiltCard>
     </motion.div>
   )
 }

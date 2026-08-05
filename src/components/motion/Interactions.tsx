@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import {
   motion,
@@ -213,4 +213,29 @@ export function GradientText({ children, className = '' }: { children: React.Rea
       {children}
     </motion.span>
   )
+}
+
+/* Digit-roll counter — used where a value changes in place (e.g. a results
+   count after a filter change) so it reads as "adjusting an instrument"
+   rather than a hard cut. */
+export function AnimatedNumber({ value, className = '' }: { value: number; className?: string }) {
+  const reduce = useReducedMotion()
+  const spring = useSpring(value, { stiffness: 140, damping: 22, mass: 0.6 })
+  const [display, setDisplay] = useState(value)
+
+  useEffect(() => {
+    if (reduce) {
+      setDisplay(value)
+      return
+    }
+    spring.set(value)
+  }, [value, spring, reduce])
+
+  useEffect(() => {
+    if (reduce) return
+    const unsub = spring.on('change', (v) => setDisplay(Math.round(v)))
+    return unsub
+  }, [spring, reduce])
+
+  return <span className={className}>{display}</span>
 }

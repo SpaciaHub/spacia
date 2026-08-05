@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useId } from 'react'
+import { motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import {
   Bookmark,
   CalendarDays,
-  ChevronRight,
   Home,
   KeyRound,
   Landmark,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
+import LoupeSurface from '@/components/effects/LoupeSurface'
 
 interface DashboardShellProps {
   title: string
@@ -33,10 +35,6 @@ interface DashboardNavItem {
   label: string
   icon: LucideIcon
   exact?: boolean
-}
-
-function cx(...classes: Array<string | false | null | undefined>) {
-  return classes.filter(Boolean).join(' ')
 }
 
 function roleLabel(role?: string) {
@@ -58,6 +56,7 @@ export default function DashboardShell({
   const { user } = useAuth()
   const isStudent = user?.role === 'student'
   const isAdmin = user?.role === 'admin'
+  const tabId = `dashboard-tab-${useId()}`
 
   const navItems: DashboardNavItem[] = isAdmin
     ? [
@@ -89,8 +88,10 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white">
-      <div className="border-b border-zinc-800 bg-zinc-950/95 lg:hidden">
+    <div className="relative min-h-screen" style={{ color: 'var(--loupe-ink)' }}>
+      <LoupeSurface />
+
+      <div className="border-b lg:hidden" style={{ borderColor: 'var(--loupe-rail-border)', background: 'var(--loupe-rail-bg)' }}>
         <div className="flex gap-2 overflow-x-auto px-4 py-3">
           {navItems.slice(0, 7).map((item) => {
             const Icon = item.icon
@@ -99,12 +100,12 @@ export default function DashboardShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={cx(
-                  'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-colors',
+                className="relative inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 font-mono text-[11px] font-medium uppercase tracking-wider transition-colors"
+                style={
                   active
-                    ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
-                    : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-white',
-                )}
+                    ? { borderColor: 'var(--loupe-stamp)', color: 'var(--loupe-stamp)' }
+                    : { borderColor: 'var(--loupe-mount-border)', color: 'var(--loupe-ink-secondary)' }
+                }
               >
                 <Icon className="h-3.5 w-3.5" />
                 {item.label}
@@ -114,22 +115,27 @@ export default function DashboardShell({
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-[1480px] gap-0 lg:px-6">
-        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] w-72 shrink-0 border-r border-zinc-800 bg-zinc-950 py-6 pr-5 lg:block">
-          <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+      <div className="relative mx-auto flex max-w-[1480px] gap-0 lg:px-6">
+        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] w-72 shrink-0 py-6 pr-5 lg:block">
+          <div
+            className="mb-6 rounded-md border p-4 backdrop-blur-xl"
+            style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-mount-bg)' }}
+          >
             <SpaciaLogo size="sm" />
-            <div className="mt-4 flex items-center gap-3 border-t border-zinc-800 pt-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
+            <div className="mt-4 flex items-center gap-3 border-t pt-4" style={{ borderColor: 'var(--loupe-mount-border)' }}>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-indigo-600 text-sm font-bold text-white">
                 {user?.full_name?.[0]?.toUpperCase() || <UserCircle className="h-5 w-5" />}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{user?.full_name || 'Spacia user'}</p>
-                <p className="truncate text-xs text-zinc-500">{roleLabel(user?.role)}</p>
+                <p className="truncate text-sm font-semibold" style={{ color: 'var(--loupe-ink)' }}>{user?.full_name || 'Spacia user'}</p>
+                <p className="truncate font-mono text-[10px] uppercase tracking-wider" style={{ color: 'var(--loupe-ink-secondary)' }}>{roleLabel(user?.role)}</p>
               </div>
             </div>
           </div>
 
-          <nav className="space-y-1">
+          {/* Paper tab rail — a fanned stack made of stacked bordered tabs
+              with a shared-layout "lift" mark behind whichever is active. */}
+          <nav className="space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon
               const active = isActive(item)
@@ -137,52 +143,71 @@ export default function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={cx(
-                    'group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                  className="group relative flex items-center gap-3 rounded-r-md rounded-l-sm border-y border-r border-l-2 px-3 py-2.5 text-sm font-medium transition-colors"
+                  style={
                     active
-                      ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-950/30'
-                      : 'text-zinc-400 hover:bg-zinc-900 hover:text-white',
-                  )}
+                      ? { borderColor: 'var(--loupe-mount-border)', borderLeftColor: 'var(--loupe-stamp)', color: 'var(--loupe-ink)' }
+                      : { borderColor: 'transparent', color: 'var(--loupe-ink-secondary)' }
+                  }
                 >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  <ChevronRight className={cx('h-4 w-4 shrink-0 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover:opacity-60')} />
+                  {active && (
+                    <motion.span
+                      layoutId={tabId}
+                      className="absolute inset-0 -z-10 rounded-r-md"
+                      style={{ background: 'var(--loupe-mount-bg)', boxShadow: 'var(--loupe-mount-shadow)' }}
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    />
+                  )}
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </Link>
               )
             })}
           </nav>
 
-          <div className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-            <p className="text-xs font-semibold uppercase text-emerald-300">Trust layer</p>
-            <p className="mt-2 text-sm leading-5 text-zinc-300">
+          <div
+            className="mt-6 rounded-md border p-4"
+            style={{ borderColor: 'color-mix(in srgb, var(--loupe-stamp) 30%, transparent)', background: 'color-mix(in srgb, var(--loupe-stamp) 8%, transparent)' }}
+          >
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--loupe-stamp)' }}>Trust layer</p>
+            <p className="mt-2 text-sm leading-5" style={{ color: 'var(--loupe-ink-secondary)' }}>
               Keep listings fresh, proof-backed, and easy to inspect. That is the Spacia edge.
             </p>
           </div>
         </aside>
 
         <section className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          <div className="mb-6 flex flex-col gap-4 border-b border-zinc-800 pb-5 xl:flex-row xl:items-end xl:justify-between">
+          <div className="mb-6 flex flex-col gap-4 border-b pb-5 xl:flex-row xl:items-end xl:justify-between" style={{ borderColor: 'var(--loupe-mount-border)' }}>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-semibold uppercase text-indigo-300">{eyebrow}</p>
-                <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--loupe-stamp)' }}>{eyebrow}</p>
+                <span
+                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider"
+                  style={{ background: 'var(--loupe-mount-bg)', color: 'var(--loupe-ink-secondary)' }}
+                >
                   {roleLabel(user?.role)}
                 </span>
               </div>
-              <h1 className="mt-2 text-2xl font-bold tracking-normal text-white sm:text-3xl">{title}</h1>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">{description}</p>
+              <h1 className="mt-2 text-2xl font-bold tracking-normal sm:text-3xl" style={{ color: 'var(--loupe-ink)' }}>{title}</h1>
+              <p className="mt-2 max-w-3xl text-sm leading-6" style={{ color: 'var(--loupe-ink-secondary)' }}>{description}</p>
             </div>
             <div className="flex flex-wrap gap-2">{actions}</div>
           </div>
 
-          <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <Link href="/listings" className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 px-3 py-1.5 transition-colors hover:border-zinc-700 hover:text-white">
+          <div className="mb-5 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--loupe-ink-secondary)' }}>
+            <Link
+              href="/listings"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors hover:brightness-110"
+              style={{ borderColor: 'var(--loupe-mount-border)' }}
+            >
               <Search className="h-3.5 w-3.5" />
               Browse marketplace
             </Link>
-            <Link href="/messages" className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 px-3 py-1.5 transition-colors hover:border-zinc-700 hover:text-white">
+            <Link
+              href="/messages"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors hover:brightness-110"
+              style={{ borderColor: 'var(--loupe-mount-border)' }}
+            >
               <MessageSquare className="h-3.5 w-3.5" />
               Open messages
             </Link>
