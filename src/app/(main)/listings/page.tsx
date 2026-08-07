@@ -3,12 +3,9 @@
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import ListingCard, { ListingData } from '@/components/listings/ListingCard'
 import FilterPanel, { Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
-import LoupeSurface from '@/components/effects/LoupeSurface'
-import DustMotes from '@/components/effects/DustMotes'
-import { AnimatedNumber } from '@/components/motion/Interactions'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 
@@ -31,16 +28,13 @@ const QUICK_GATES: Record<string, string[]> = {
 
 function CardSkeleton() {
   return (
-    <div
-      className="loupe-mount-loading overflow-hidden rounded-md border"
-      style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-mount-bg)' }}
-    >
-      <div className="h-48 sm:h-44" style={{ background: 'var(--loupe-bg)' }} />
-      <div className="space-y-2.5 p-4">
-        <div className="h-3 w-1/3 rounded" style={{ background: 'var(--loupe-bg)' }} />
-        <div className="h-4 w-2/3 rounded" style={{ background: 'var(--loupe-bg)' }} />
-        <div className="h-3 w-1/2 rounded" style={{ background: 'var(--loupe-bg)' }} />
-        <div className="mt-3 h-3 w-1/4 rounded" style={{ background: 'var(--loupe-bg)' }} />
+    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
+      <div className="skeleton h-48 rounded-none sm:h-44" />
+      <div className="p-4 space-y-2.5">
+        <div className="skeleton h-3 w-1/3" />
+        <div className="skeleton h-4 w-2/3" />
+        <div className="skeleton h-3 w-1/2" />
+        <div className="skeleton h-3 w-1/4 mt-3" />
       </div>
     </div>
   )
@@ -153,52 +147,37 @@ function ListingsContent() {
     : ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba', 'Agbowo']
 
   return (
-    <div className="relative min-h-screen">
-      <LoupeSurface />
-      <div
-        className="relative overflow-hidden border-b px-4 py-4 sm:px-6"
-        style={{ borderColor: 'var(--loupe-rail-border)', background: 'var(--loupe-rail-bg)' }}
-      >
-        <div className="absolute inset-0">
-          <DustMotes />
-        </div>
-        <div className="relative mx-auto max-w-7xl">
+    <div className="min-h-screen bg-zinc-950">
+      <div className="border-b border-zinc-800 bg-zinc-900 px-4 py-4 sm:px-6">
+        <div className="mx-auto max-w-7xl">
           <motion.div
             className="mb-4"
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--loupe-ink-secondary)' }}>
-              The light table
-            </p>
-            <h1 className="mt-1 text-xl font-semibold sm:text-2xl" style={{ color: 'var(--loupe-ink)' }}>Find student rooms</h1>
-            <p className="mt-1 text-sm" style={{ color: 'var(--loupe-ink-secondary)' }}>Browse verified spaces, real fees, and campus distance before you call anyone.</p>
+            <h1 className="text-xl font-semibold text-white sm:text-2xl">Find student rooms</h1>
+            <p className="mt-1 text-sm text-zinc-500">Browse verified spaces, real fees, and campus distance before you call anyone.</p>
           </motion.div>
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div
-            className="flex min-w-0 items-center gap-3 rounded-md border px-4 py-3"
-            style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-bg)' }}
-          >
-            <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--loupe-ink-secondary)' }} />
+          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3">
+            <Search className="w-4 h-4 text-zinc-500 shrink-0" />
             <input
               type="text"
-              placeholder="SEARCH THE ARCHIVE — university, area, room type"
+              placeholder="Search university, area, or room type"
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-[11px] placeholder:uppercase placeholder:tracking-wider"
-              style={{ color: 'var(--loupe-ink)' }}
+              className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-zinc-500 outline-none"
             />
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="relative flex w-full items-center justify-center gap-2 rounded-md border px-4 py-3 text-sm font-medium transition-colors sm:w-auto lg:hidden"
-            style={{ borderColor: 'var(--loupe-mount-border)', color: 'var(--loupe-ink)' }}
+            className="relative flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800 sm:w-auto lg:hidden"
           >
             <SlidersHorizontal className="w-4 h-4" />
-            Open control rail
+            Filters
             {activeFilterCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--loupe-stamp)] text-[10px] text-white">
+              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-indigo-600 text-white text-[10px] rounded-full flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -242,12 +221,8 @@ function ListingsContent() {
 
         <div className="min-w-0 flex-1">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-mono text-sm" style={{ color: 'var(--loupe-ink-secondary)' }}>
-              {loading ? 'Loading…' : (
-                <>
-                  <AnimatedNumber value={total} className="tabular-nums" /> listing{total !== 1 ? 's' : ''} found
-                </>
-              )}
+            <p className="text-sm text-zinc-500">
+              {loading ? 'Loading…' : `${total} listing${total !== 1 ? 's' : ''} found`}
               {activeFilterCount > 0 && !loading && (
                 <button onClick={clearFilters} className="ml-2 text-indigo-400 hover:text-indigo-300">
                   Clear filters
@@ -257,8 +232,7 @@ function ListingsContent() {
             <select
               value={sort}
               onChange={(e) => { setSort(e.target.value); setPage(1) }}
-              className="h-11 w-full rounded-md border px-3 font-mono text-sm leading-10 outline-none transition-colors focus:ring-2 focus:ring-indigo-500/30 sm:w-[210px]"
-              style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-bg)', color: 'var(--loupe-ink)' }}
+              className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm leading-10 text-zinc-300 outline-none transition-colors hover:border-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 sm:w-[210px]"
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -275,12 +249,11 @@ function ListingsContent() {
                     key={gate}
                     type="button"
                     onClick={() => handleFilterChange({ ...filters, nearest_gate: active ? '' : gate })}
-                    className="shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors"
-                    style={
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                       active
-                        ? { borderColor: 'var(--loupe-stamp)', background: 'color-mix(in srgb, var(--loupe-stamp) 15%, transparent)', color: 'var(--loupe-stamp)' }
-                        : { borderColor: 'var(--loupe-mount-border)', color: 'var(--loupe-ink-secondary)' }
-                    }
+                        ? 'border-indigo-500 bg-indigo-600/20 text-indigo-300'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                    }`}
                   >
                     {gate}
                   </button>
@@ -306,15 +279,9 @@ function ListingsContent() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="relative overflow-hidden rounded-md border py-24 text-center"
-              style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-mount-bg)' }}
+              className="text-center py-24"
             >
-              <div className="absolute inset-0">
-                <DustMotes />
-              </div>
-              <p className="relative font-mono text-sm uppercase tracking-wider" style={{ color: 'var(--loupe-ink-secondary)' }}>
-                No frames on this roll — adjust your filters.
-              </p>
+              <p className="text-zinc-500 text-sm">No listings found. Try adjusting your filters.</p>
             </motion.div>
           ) : (
             <>
@@ -338,30 +305,22 @@ function ListingsContent() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.3 }}
-                  className="mt-8 flex flex-wrap items-center justify-center gap-2 rounded-full border px-3 py-2"
-                  style={{ borderColor: 'var(--loupe-rail-border)', background: 'var(--loupe-rail-bg)' }}
+                  className="mt-8 flex flex-wrap items-center justify-center gap-2"
                 >
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    aria-label="Previous page"
-                    className="flex h-8 w-8 items-center justify-center rounded-full transition-colors disabled:opacity-30"
-                    style={{ color: 'var(--loupe-ink-secondary)' }}
+                    className="px-4 py-2 rounded-lg text-sm border border-zinc-700 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    Previous
                   </button>
                   {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
                     <button
                       key={p}
                       onClick={() => setPage(p)}
-                      aria-label={`Page ${p}`}
-                      aria-current={p === page ? 'page' : undefined}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border font-mono text-[11px] font-medium transition-all"
-                      style={
-                        p === page
-                          ? { borderColor: 'var(--loupe-stamp)', background: 'var(--loupe-stamp)', color: '#fff', boxShadow: '0 0 0 3px color-mix(in srgb, var(--loupe-stamp) 25%, transparent)' }
-                          : { borderColor: 'var(--loupe-mount-border)', color: 'var(--loupe-ink-secondary)' }
-                      }
+                      className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
+                        p === page ? 'bg-indigo-600 text-white' : 'border border-zinc-700 text-zinc-400 hover:bg-zinc-800'
+                      }`}
                     >
                       {p}
                     </button>
@@ -369,11 +328,9 @@ function ListingsContent() {
                   <button
                     onClick={() => setPage((p) => Math.min(pages, p + 1))}
                     disabled={page === pages}
-                    aria-label="Next page"
-                    className="flex h-8 w-8 items-center justify-center rounded-full transition-colors disabled:opacity-30"
-                    style={{ color: 'var(--loupe-ink-secondary)' }}
+                    className="px-4 py-2 rounded-lg text-sm border border-zinc-700 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    Next
                   </button>
                 </motion.div>
               )}
@@ -388,7 +345,7 @@ function ListingsContent() {
 
 export default function ListingsPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen" style={{ background: 'var(--loupe-bg)' }} />}>
+    <Suspense fallback={<div className="min-h-screen bg-zinc-950" />}>
       <ListingsContent />
     </Suspense>
   )

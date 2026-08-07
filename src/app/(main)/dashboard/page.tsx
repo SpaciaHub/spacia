@@ -20,7 +20,6 @@ import {
 } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
-import LightGauge from '@/components/dashboard/LightGauge'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
 
@@ -135,6 +134,40 @@ function PayNowButton({ listingId }: { listingId: string }) {
   )
 }
 
+function MetricCard({
+  label,
+  value,
+  detail,
+  icon: Icon,
+  tone = 'indigo',
+}: {
+  label: string
+  value: string | number
+  detail: string
+  icon: React.ElementType
+  tone?: 'indigo' | 'emerald' | 'amber' | 'blue'
+}) {
+  const tones = {
+    indigo: 'bg-indigo-500/10 text-indigo-300 ring-indigo-500/20',
+    emerald: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/20',
+    amber: 'bg-amber-500/10 text-amber-300 ring-amber-500/20',
+    blue: 'bg-blue-500/10 text-blue-300 ring-blue-500/20',
+  }
+
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-zinc-500">{label}</span>
+        <span className={cx('flex h-9 w-9 items-center justify-center rounded-lg ring-1', tones[tone])}>
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+      <p className="text-2xl font-bold text-white">{value}</p>
+      <p className="mt-1 text-xs leading-5 text-zinc-500">{detail}</p>
+    </div>
+  )
+}
+
 function ActionRow({
   href,
   icon: Icon,
@@ -149,24 +182,20 @@ function ActionRow({
   tone?: 'zinc' | 'amber' | 'emerald' | 'indigo'
 }) {
   const tones = {
-    zinc: 'bg-[var(--loupe-bg)] text-[var(--loupe-ink-secondary)]',
+    zinc: 'bg-zinc-800 text-zinc-300',
     amber: 'bg-amber-500/10 text-amber-300',
     emerald: 'bg-emerald-500/10 text-emerald-300',
     indigo: 'bg-indigo-500/10 text-indigo-300',
   }
 
   return (
-    <Link
-      href={href}
-      className="group flex items-center gap-3 rounded-md border p-4 backdrop-blur-xl transition-colors hover:brightness-110"
-      style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-mount-bg)' }}
-    >
-      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-md', tones[tone])}>
+    <Link href={href} className="group flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-zinc-700">
+      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg', tones[tone])}>
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold" style={{ color: 'var(--loupe-ink)' }}>{title}</span>
-        <span className="mt-0.5 block text-xs leading-5" style={{ color: 'var(--loupe-ink-secondary)' }}>{body}</span>
+        <span className="block text-sm font-semibold text-white">{title}</span>
+        <span className="mt-0.5 block text-xs leading-5 text-zinc-500">{body}</span>
       </span>
       <ArrowRight className="h-4 w-4 shrink-0 text-zinc-600 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
     </Link>
@@ -314,44 +343,43 @@ function DashboardContent() {
       {isStudent ? (
         <div className="space-y-6">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <LightGauge label="Saved rooms" value={savedCount} max={20} detail="Shortlist ready for comparison" icon={Bookmark} tone="indigo" />
-            <LightGauge label="Viewings" value={viewings.length} max={20} detail={`${insight.confirmedViewings.length} confirmed inspections`} icon={CalendarDays} tone="blue" />
-            <LightGauge label="Messages" value={conversationCount} max={30} detail="Conversations with listers" icon={MessageSquare} tone="emerald" />
-            <LightGauge label="Secured" value={insight.heldReservations.length} max={10} detail="Deposits currently holding a space" icon={KeyRound} tone="amber" />
+            <MetricCard label="Saved rooms" value={savedCount} detail="Shortlist ready for comparison" icon={Bookmark} tone="indigo" />
+            <MetricCard label="Viewings" value={viewings.length} detail={`${insight.confirmedViewings.length} confirmed inspections`} icon={CalendarDays} tone="blue" />
+            <MetricCard label="Messages" value={conversationCount} detail="Conversations with listers" icon={MessageSquare} tone="emerald" />
+            <MetricCard label="Secured" value={insight.heldReservations.length} detail="Deposits currently holding a space" icon={KeyRound} tone="amber" />
           </div>
 
           <div className="grid gap-5 xl:grid-cols-[1.4fr_0.9fr]">
-            <section className="rounded-md border backdrop-blur-xl" style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-mount-bg)' }}>
-              <div className="flex items-center justify-between gap-3 border-b px-5 py-4" style={{ borderColor: 'var(--loupe-mount-border)' }}>
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900">
+              <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
                 <div>
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--loupe-ink-secondary)' }}>Roll 01</p>
-                  <h2 className="text-base font-semibold" style={{ color: 'var(--loupe-ink)' }}>Inspection queue</h2>
-                  <p className="mt-1 text-xs" style={{ color: 'var(--loupe-ink-secondary)' }}>Rooms you are actively checking.</p>
+                  <h2 className="text-base font-semibold text-white">Inspection queue</h2>
+                  <p className="mt-1 text-xs text-zinc-500">Rooms you are actively checking.</p>
                 </div>
                 <Link href="/dashboard/viewings" className="text-xs font-semibold text-indigo-300 hover:text-indigo-200">View all</Link>
               </div>
 
               {loading ? (
                 <div className="space-y-3 p-5">
-                  {[1, 2, 3].map((item) => <div key={item} className="loupe-mount-loading h-16 rounded-md" style={{ background: 'var(--loupe-bg)' }} />)}
+                  {[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-zinc-800" />)}
                 </div>
               ) : upcomingViewings.length === 0 ? (
                 <div className="p-8 text-center">
-                  <CalendarDays className="mx-auto h-10 w-10" style={{ color: 'var(--loupe-ink-tertiary)' }} />
-                  <p className="mt-3 text-sm font-medium" style={{ color: 'var(--loupe-ink)' }}>No viewings booked yet</p>
-                  <p className="mt-1 text-sm" style={{ color: 'var(--loupe-ink-secondary)' }}>Find a room you like, then book a safe inspection.</p>
-                  <Link href="/listings" className="mt-5 inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
+                  <CalendarDays className="mx-auto h-10 w-10 text-zinc-700" />
+                  <p className="mt-3 text-sm font-medium text-white">No viewings booked yet</p>
+                  <p className="mt-1 text-sm text-zinc-500">Find a room you like, then book a safe inspection.</p>
+                  <Link href="/listings" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
                     Browse rooms
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               ) : (
-                <div className="divide-y" style={{ borderColor: 'var(--loupe-mount-border)' }}>
+                <div className="divide-y divide-zinc-800">
                   {upcomingViewings.map((viewing) => (
                     <div key={viewing._id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold" style={{ color: 'var(--loupe-ink)' }}>{viewing.listing_id?.title || 'Viewing request'}</p>
-                        <p className="mt-1 text-xs" style={{ color: 'var(--loupe-ink-secondary)' }}>{formatDate(viewing.requested_date)}</p>
+                        <p className="truncate text-sm font-semibold text-white">{viewing.listing_id?.title || 'Viewing request'}</p>
+                        <p className="mt-1 text-xs text-zinc-500">{formatDate(viewing.requested_date)}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className={cx('rounded-full px-2 py-1 text-[11px] font-semibold', viewing.status === 'confirmed' ? 'bg-emerald-500/10 text-emerald-300' : 'bg-amber-500/10 text-amber-300')}>
@@ -411,39 +439,38 @@ function DashboardContent() {
           )}
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <LightGauge label="Trust score" value={insight.trustScore} max={100} suffix="%" detail={`${insight.proofVerified.length}/${listings.length || 0} proof verified`} icon={ShieldCheck} tone="emerald" />
-            <LightGauge label="Live listings" value={insight.activeListings.length} max={20} detail={`${insight.pendingListings.length} pending payment`} icon={Home} tone="indigo" />
-            <LightGauge label="Demand" value={insight.totalInquiries} max={50} detail={`${insight.totalViews} listing views`} icon={TrendingUp} tone="blue" />
-            <LightGauge label="Viewings" value={viewings.length} max={20} detail={`${insight.pendingViewings.length} pending requests`} icon={CalendarDays} tone="amber" />
+            <MetricCard label="Trust score" value={`${insight.trustScore}%`} detail={`${insight.proofVerified.length}/${listings.length || 0} proof verified`} icon={ShieldCheck} tone="emerald" />
+            <MetricCard label="Live listings" value={insight.activeListings.length} detail={`${insight.pendingListings.length} pending payment`} icon={Home} tone="indigo" />
+            <MetricCard label="Demand" value={insight.totalInquiries} detail={`${insight.totalViews} listing views`} icon={TrendingUp} tone="blue" />
+            <MetricCard label="Viewings" value={viewings.length} detail={`${insight.pendingViewings.length} pending requests`} icon={CalendarDays} tone="amber" />
           </div>
 
           <div className="grid gap-5 xl:grid-cols-[1.35fr_0.9fr]">
-            <section className="rounded-md border backdrop-blur-xl" style={{ borderColor: 'var(--loupe-mount-border)', background: 'var(--loupe-mount-bg)' }}>
-              <div className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: 'var(--loupe-mount-border)' }}>
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900">
+              <div className="flex flex-col gap-3 border-b border-zinc-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--loupe-ink-secondary)' }}>Roll 02</p>
-                  <h2 className="text-base font-semibold" style={{ color: 'var(--loupe-ink)' }}>Listing pipeline</h2>
-                  <p className="mt-1 text-xs" style={{ color: 'var(--loupe-ink-secondary)' }}>What needs attention before students trust it.</p>
+                  <h2 className="text-base font-semibold text-white">Listing pipeline</h2>
+                  <p className="mt-1 text-xs text-zinc-500">What needs attention before students trust it.</p>
                 </div>
                 <Link href="/dashboard/listings" className="text-xs font-semibold text-indigo-300 hover:text-indigo-200">Open listing desk</Link>
               </div>
 
               {loading ? (
                 <div className="space-y-3 p-5">
-                  {[1, 2, 3].map((item) => <div key={item} className="loupe-mount-loading h-16 rounded-md" style={{ background: 'var(--loupe-bg)' }} />)}
+                  {[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-zinc-800" />)}
                 </div>
               ) : recentListings.length === 0 ? (
                 <div className="p-8 text-center">
-                  <Plus className="mx-auto h-10 w-10" style={{ color: 'var(--loupe-ink-tertiary)' }} />
-                  <p className="mt-3 text-sm font-medium" style={{ color: 'var(--loupe-ink)' }}>No listings yet</p>
-                  <p className="mt-1 text-sm" style={{ color: 'var(--loupe-ink-secondary)' }}>Start with one room near campus and make it proof-backed.</p>
-                  <Link href="/dashboard/listings/new" className="mt-5 inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
+                  <Plus className="mx-auto h-10 w-10 text-zinc-700" />
+                  <p className="mt-3 text-sm font-medium text-white">No listings yet</p>
+                  <p className="mt-1 text-sm text-zinc-500">Start with one room near campus and make it proof-backed.</p>
+                  <Link href="/dashboard/listings/new" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
                     Create listing
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               ) : (
-                <div className="divide-y" style={{ borderColor: 'var(--loupe-mount-border)' }}>
+                <div className="divide-y divide-zinc-800">
                   {recentListings.map((listing) => (
                     <div key={listing._id} className="grid gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                       <div className="min-w-0">
@@ -452,12 +479,12 @@ function DashboardContent() {
                           {listing.proof_verified && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">Proof verified</span>}
                           {listing.has_360_tour && <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-300">360 ready</span>}
                         </div>
-                        <p className="mt-2 truncate text-sm font-semibold" style={{ color: 'var(--loupe-ink)' }}>{listing.title}</p>
-                        <p className="mt-1 font-mono text-xs tabular-nums" style={{ color: 'var(--loupe-ink-secondary)' }}>
+                        <p className="mt-2 truncate text-sm font-semibold text-white">{listing.title}</p>
+                        <p className="mt-1 text-xs text-zinc-500">
                           {TYPE_LABELS[listing.property_type] || listing.property_type} / {money(listing.price_per_year)}/yr / {freshnessLabel(listing.availability_confirmed_at)}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--loupe-ink-secondary)' }}>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                         <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />{listing.views || 0}</span>
                         <span className="inline-flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5" />{listing.inquiries || 0}</span>
                         {listing.status === 'pending' ? <PayNowButton listingId={listing._id} /> : <Link href={`/listings/${listing._id}`} className="rounded-lg border border-zinc-800 px-3 py-1.5 font-semibold text-zinc-300 hover:text-white">View</Link>}
