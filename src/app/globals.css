@@ -8,16 +8,100 @@
   --color-spacia-trust: #10b981;
   --color-spacia-warning: #f59e0b;
   --color-spacia-danger: #ef4444;
+
+  /* Editorial tokens (landing page). Values switch with the theme below. */
+  --color-paper: var(--sp-paper);
+  --color-paper-2: var(--sp-paper-2);
+  --color-ink: var(--sp-ink);
+  --color-ink-muted: var(--sp-ink-muted);
+  --color-campus: var(--sp-campus);
+  --color-campus-fill: var(--sp-campus-fill);
+  --color-on-campus: var(--sp-on-campus);
+  --color-keke: var(--sp-keke);
+  --color-line: var(--sp-line);
+  --font-display: var(--font-landing-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: var(--font-landing-serif), ui-serif, Georgia, serif;
+  --font-label: var(--font-landing-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-hand: var(--font-landing-hand), 'Comic Sans MS', cursive;
+}
+
+/* Dark is the app default (no class on <html>). */
+:root {
+  --sp-paper: #151412;
+  --sp-paper-2: #1d1c19;
+  --sp-ink: #ece8df;
+  --sp-ink-muted: #a29d91;
+  --sp-campus: #7cc49e;
+  --sp-campus-fill: #2e7d57;
+  --sp-on-campus: #ffffff;
+  --sp-keke: #f2c230;
+  --sp-line: rgb(236 232 223 / 0.14);
+  --sp-grain-blend: overlay;
+  --sp-grain-opacity: 0.09;
+}
+
+html.light {
+  --sp-paper: #f3f0e9;
+  --sp-paper-2: #e9e4d9;
+  --sp-ink: #141412;
+  --sp-ink-muted: #5c5850;
+  --sp-campus: #1e5a3e;
+  --sp-campus-fill: #1e5a3e;
+  --sp-on-campus: #ffffff;
+  --sp-keke: #e8b51c;
+  --sp-line: rgb(20 20 18 / 0.14);
+  --sp-grain-blend: multiply;
+  --sp-grain-opacity: 0.06;
+}
+
+/* Paper grain over a whole surface, and film grain on photographs. */
+.paper-grain {
+  position: relative;
+  isolation: isolate;
+}
+
+.paper-grain::after,
+.photo-grain::after {
+  content: '';
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.paper-grain::after {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  opacity: var(--sp-grain-opacity);
+  mix-blend-mode: var(--sp-grain-blend);
+}
+
+.photo-grain::after {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+}
+
+/* Torn top edge for paper artifacts. */
+.torn-top {
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 10 L0 4 L3 1 L6 5 L9 2 L12 6 L15 1 L18 4 L21 2 L24 5 L24 10 Z'/%3E%3C/svg%3E");
+  mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 10 L0 4 L3 1 L6 5 L9 2 L12 6 L15 1 L18 4 L21 2 L24 5 L24 10 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% calc(100% - 9px), 24px 10px;
+  mask-size: 100% calc(100% - 9px), 24px 10px;
+  -webkit-mask-position: 0 9px, 0 0;
+  mask-position: 0 9px, 0 0;
+  -webkit-mask-repeat: no-repeat, repeat-x;
+  mask-repeat: no-repeat, repeat-x;
 }
 
 html {
   scroll-behavior: smooth;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
   font-family: var(--font-main);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 @media (max-width: 640px) {

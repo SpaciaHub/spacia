@@ -1,0 +1,39 @@
+/* Moment: near-black, off-white ink, one hot orange signal. Light follows the theme toggle. */
+.mo-root {
+  --sp-paper: #121211;
+  --sp-paper-2: #1c1c1a;
+  --sp-ink: #f1efe8;
+  --sp-ink-muted: #8e8b83;
+  --sp-campus: #8fd3ae;
+  --sp-campus-fill: #ff5a2c;
+  --sp-on-campus: #121211;
+  --sp-keke: #f2c230;
+  --sp-line: rgb(241 239 232 / 0.14);
+  --mo-signal: #ff5a2c;
+  --mo-on-signal: #121211;
+  color-scheme: dark;
+}
+html.light .mo-root {
+  --sp-paper: #f1efe8;
+  --sp-paper-2: #e6e3da;
+  --sp-ink: #121211;
+  --sp-ink-muted: #5f5c55;
+  --sp-campus: #1e5a3e;
+  --sp-campus-fill: #ff5a2c;
+  --sp-on-campus: #121211;
+  --sp-line: rgb(18 18 17 / 0.14);
+  --mo-signal: #e8481b;
+  --mo-on-signal: #121211;
+  color-scheme: light;
+}
+
+.mo-root ::selection { background: var(--mo-signal); color: var(--mo-on-signal); }
+
+@keyframes mo-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.mo-marquee { animation: mo-marquee 38s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .mo-marquee { animation: none; }
+}

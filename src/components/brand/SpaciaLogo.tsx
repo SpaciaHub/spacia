@@ -5,6 +5,7 @@ interface SpaciaLogoProps {
   size?: 'sm' | 'md' | 'lg'
   showWordmark?: boolean
   animate?: boolean
+  tone?: 'default' | 'editorial'
   className?: string
 }
 
@@ -24,6 +25,21 @@ const sizeMap = {
     word: 'text-3xl',
     dot: 'h-3 w-3',
   },
+}
+
+function EditorialLogoContent({ size = 'md', showWordmark = true }: Pick<SpaciaLogoProps, 'size' | 'showWordmark'>) {
+  const styles = sizeMap[size]
+
+  return (
+    <span className="inline-flex items-center gap-2 text-ink">
+      <svg viewBox="0 0 48 48" className={`${styles.mark} shrink-0`} aria-hidden="true">
+        <path d="M24 8.5 38.5 17v14L24 39.5 9.5 31V17L24 8.5Z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
+        <path d="M16.5 24h15c2.9 0 5.2 2.3 5.2 5.2v.4c0 3-2.4 5.4-5.4 5.4H18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+        <path d="M31.5 24h-15c-2.9 0-5.2-2.3-5.2-5.2v-.4c0-3 2.4-5.4 5.4-5.4H30" fill="none" stroke="var(--color-campus)" strokeWidth="2.8" strokeLinecap="round" />
+      </svg>
+      {showWordmark && <span className={`${styles.word} font-display font-semibold tracking-[-0.04em]`}>Spacia</span>}
+    </span>
+  )
 }
 
 function LogoContent({ size = 'md', showWordmark = true, animate = false }: Pick<SpaciaLogoProps, 'size' | 'showWordmark' | 'animate'>) {
@@ -70,10 +86,14 @@ function LogoContent({ size = 'md', showWordmark = true, animate = false }: Pick
   )
 }
 
-export default function SpaciaLogo({ href = '/', size = 'md', showWordmark = true, animate = false, className = '' }: SpaciaLogoProps) {
+export default function SpaciaLogo({ href = '/', size = 'md', showWordmark = true, animate = false, tone = 'default', className = '' }: SpaciaLogoProps) {
   return (
     <Link href={href} className={`inline-flex items-center transition-opacity hover:opacity-90 ${className}`} aria-label="Spacia home">
-      <LogoContent size={size} showWordmark={showWordmark} animate={animate} />
+      {tone === 'editorial' ? (
+        <EditorialLogoContent size={size} showWordmark={showWordmark} />
+      ) : (
+        <LogoContent size={size} showWordmark={showWordmark} animate={animate} />
+      )}
     </Link>
   )
 }

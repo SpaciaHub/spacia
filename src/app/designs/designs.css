@@ -1,0 +1,77 @@
+/*
+  Palettes for the alternate landing designs. Each root re-points the shared
+  editorial tokens (--sp-*), so token classes like bg-paper and text-ink take
+  the variant's colours without touching the current landing page.
+*/
+
+/* Viewfinder: cinematic, always dark. */
+.vf-root {
+  --sp-paper: #0b0c0b;
+  --sp-paper-2: #141614;
+  --sp-ink: #f2f1ec;
+  --sp-ink-muted: #9a9c96;
+  --sp-campus: #8fd3ae;
+  --sp-campus-fill: #e9f5ee;
+  --sp-on-campus: #0b0c0b;
+  --sp-keke: #f2c230;
+  --sp-line: rgb(242 241 236 / 0.14);
+  color-scheme: dark;
+}
+
+/* Wayfinder: transit signage. Light by default here, dark follows the toggle. */
+.wf-root {
+  --sp-paper: #111211;
+  --sp-paper-2: #1a1b1a;
+  --sp-ink: #f4f4f0;
+  --sp-ink-muted: #a4a59f;
+  --sp-campus: #5cc08c;
+  --sp-campus-fill: #1e7a4c;
+  --sp-on-campus: #ffffff;
+  --sp-keke: #f5c518;
+  --sp-line: rgb(244 244 240 / 0.16);
+  --wf-board: #0a0a0a;
+  --wf-on-keke: #111211;
+}
+html.light .wf-root {
+  --sp-paper: #f4f4f0;
+  --sp-paper-2: #e8e8e2;
+  --sp-ink: #111211;
+  --sp-ink-muted: #5b5c57;
+  --sp-campus: #1e5a3e;
+  --sp-campus-fill: #1e5a3e;
+  --sp-on-campus: #ffffff;
+  --sp-keke: #f5c518;
+  --sp-line: rgb(17 18 17 / 0.16);
+  --wf-board: #111211;
+}
+
+/* Open House: warm and friendly. */
+.oh-root {
+  --sp-paper: #17130f;
+  --sp-paper-2: #221c16;
+  --sp-ink: #f6efe5;
+  --sp-ink-muted: #b3a797;
+  --sp-campus: #86cfa6;
+  --sp-campus-fill: #2f7a54;
+  --sp-on-campus: #ffffff;
+  --sp-keke: #f2c230;
+  --sp-line: rgb(246 239 229 / 0.13);
+  --oh-clay: #e9906c;
+  --oh-card: #241e18;
+}
+html.light .oh-root {
+  --sp-paper: #fbf7f1;
+  --sp-paper-2: #f2eadf;
+  --sp-ink: #1f1b16;
+  --sp-ink-muted: #6b6257;
+  --sp-campus: #1e5a3e;
+  --sp-campus-fill: #1e5a3e;
+  --sp-on-campus: #ffffff;
+  --sp-keke: #e8b51c;
+  --sp-line: rgb(31 27 22 / 0.12);
+  --oh-clay: #c9603b;
+  --oh-card: #ffffff;
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

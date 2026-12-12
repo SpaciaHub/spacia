@@ -1,0 +1,21 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g clip-path="url(#markClip)">
+    <rect width="512" height="512" rx="128" fill="#18181B"/>
+    <path d="M0 0H512V512H0V0Z" fill="url(#markGradient)" opacity="0.72"/>
+  </g>
+  <rect x="4" y="4" width="504" height="504" rx="124" stroke="#818CF8" stroke-opacity="0.35" stroke-width="8"/>
+  <path d="M256 94L410.5 184V333L256 418L101.5 333V184L256 94Z" stroke="white" stroke-width="34" stroke-linejoin="round"/>
+  <path d="M176 256H336C367 256 392 281 392 312V316C392 348 366 374 334 374H192" stroke="#C7D2FE" stroke-width="36" stroke-linecap="round"/>
+  <path d="M336 256H176C145 256 120 231 120 200V196C120 164 146 138 178 138H320" stroke="#6EE7B7" stroke-width="36" stroke-linecap="round"/>
+  <circle cx="420" cy="92" r="36" fill="#34D399" stroke="#09090B" stroke-width="18"/>
+  <defs>
+    <clipPath id="markClip">
+      <rect width="512" height="512" rx="128"/>
+    </clipPath>
+    <linearGradient id="markGradient" x1="36" y1="36" x2="476" y2="476" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366F1" stop-opacity="0.55"/>
+      <stop offset="0.52" stop-color="#8B5CF6" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0.42"/>
+    </linearGradient>
+  </defs>
+</svg>
