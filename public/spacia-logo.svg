@@ -1,0 +1,27 @@
+<svg width="720" height="180" viewBox="0 0 720 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="720" height="180" rx="32" fill="#09090B"/>
+  <g transform="translate(48 34)">
+    <g clip-path="url(#wordmarkClip)">
+      <rect width="112" height="112" rx="28" fill="#18181B"/>
+      <path d="M0 0H112V112H0V0Z" fill="url(#markGradient)" opacity="0.72"/>
+    </g>
+    <rect x="0.75" y="0.75" width="110.5" height="110.5" rx="27.25" stroke="#818CF8" stroke-opacity="0.35" stroke-width="1.5"/>
+    <path d="M56 20.5L89.8 40.2V72.8L56 91.5L22.2 72.8V40.2L56 20.5Z" stroke="white" stroke-width="7.5" stroke-linejoin="round"/>
+    <path d="M38.5 56H73.5C80.3 56 85.7 61.4 85.7 68.2V69.1C85.7 76.1 80.1 81.7 73.1 81.7H42" stroke="#C7D2FE" stroke-width="8" stroke-linecap="round"/>
+    <path d="M73.5 56H38.5C31.7 56 26.3 50.6 26.3 43.8V42.9C26.3 35.9 31.9 30.3 38.9 30.3H70" stroke="#6EE7B7" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="92" cy="20" r="8" fill="#34D399" stroke="#09090B" stroke-width="4"/>
+  </g>
+  <text x="192" y="112" fill="white" font-family="Inter, Arial, sans-serif" font-size="72" font-weight="900" letter-spacing="0">
+    Spa<tspan fill="#A5B4FC">cia</tspan>
+  </text>
+  <defs>
+    <clipPath id="wordmarkClip">
+      <rect width="112" height="112" rx="28"/>
+    </clipPath>
+    <linearGradient id="markGradient" x1="8" y1="8" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366F1" stop-opacity="0.55"/>
+      <stop offset="0.52" stop-color="#8B5CF6" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0.42"/>
+    </linearGradient>
+  </defs>
+</svg>

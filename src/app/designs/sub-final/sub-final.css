@@ -1,0 +1,49 @@
+/* Sub-final: Moment's near-black and orange signal, with map colours for the walk section. Light follows the theme toggle. */
+.sf-root {
+  --sp-paper: #121211;
+  --sp-paper-2: #1a1a18;
+  --sp-ink: #f1efe8;
+  --sp-ink-muted: #8e8b83;
+  --sp-campus: #8fd3ae;
+  --sp-campus-fill: #ff5a2c;
+  --sp-on-campus: #121211;
+  --sp-keke: #f2c230;
+  --sp-line: rgb(241 239 232 / 0.14);
+  --mo-signal: #ff5a2c;
+  --mo-on-signal: #121211;
+  --sf-map: #0f110f;
+  --sf-map-grid: #232723;
+  --sf-map-road: #343a33;
+  --sf-map-ink: #f1efe8;
+  --sf-map-muted: #8e8b83;
+  --sf-campus: #163524;
+  --sf-campus-edge: #2f6b4a;
+  --sf-campus-ink: #8fd3ae;
+  color-scheme: dark;
+}
+html.light .sf-root {
+  --sp-paper: #f1efe8;
+  --sp-paper-2: #e6e3da;
+  --sp-ink: #121211;
+  --sp-ink-muted: #5f5c55;
+  --sp-campus: #1e5a3e;
+  --sp-campus-fill: #ff5a2c;
+  --sp-on-campus: #121211;
+  --sp-line: rgb(18 18 17 / 0.14);
+  --mo-signal: #e8481b;
+  --mo-on-signal: #121211;
+  --sf-map: #e9e6dd;
+  --sf-map-grid: #d6d2c6;
+  --sf-map-road: #c3beb0;
+  --sf-map-ink: #121211;
+  --sf-map-muted: #5f5c55;
+  --sf-campus: #cfe3d6;
+  --sf-campus-edge: #7fb096;
+  --sf-campus-ink: #1e5a3e;
+  color-scheme: light;
+}
+
+.sf-root ::selection { background: var(--mo-signal); color: var(--mo-on-signal); }
+
+/* Scroll-linked sections measure against the page. A positioned <html> keeps Framer Motion's offset maths exact (and silences its dev warning). */
+html:has(.sf-root) { position: relative; }
