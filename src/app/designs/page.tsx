@@ -1,12 +1,12 @@
 import Link from 'next/link'
 
 const DESIGNS = [
-  { href: '/', name: 'Current: Editorial', note: 'Paper and ink, floor plan to photo, cost receipt.' },
+  { href: '/designs/original', name: 'Original: Editorial', note: 'The previous homepage. Paper and ink, floor plan to photo, cost receipt.' },
   { href: '/designs/viewfinder', name: 'A. Viewfinder', note: 'Cinematic and dark. The room fills the screen; switch between photos, 360°, plan and map.' },
   { href: '/designs/wayfinder', name: 'B. Wayfinder', note: 'Transit signage. A walking map, a rooms board, a fare table and school lines.' },
   { href: '/designs/open-house', name: 'C. Open House', note: 'Warm and friendly. A real listing on a phone is the hero; written for students and parents.' },
   { href: '/designs/moment', name: 'D. Moment', note: 'Bold and dark. A 3D spiral of real rooms you can spin, one orange accent, and a room you can inspect four ways.' },
-  { href: '/designs/sub-final', name: 'E. Sub-final', note: 'The parts you kept: the Moment room spiral, the Open House phone between two rooms, the Viewfinder walk to campus, and the move-in receipt.' },
+  { href: '/designs/sub-final', name: 'E. Sub-final (now the homepage)', note: 'The parts you kept: the Moment room spiral, the Open House phone between two rooms, the Viewfinder walk to campus, and the move-in receipt.' },
 ]
 
 // Index of landing page directions to compare. Not linked from the site.
