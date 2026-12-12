@@ -78,7 +78,7 @@ export default function SignupPage() {
           transition={{ duration: 0.4, delay: 0.15 }}
           className="mb-8"
         >
-          <SpaciaLogo size="md" />
+          <SpaciaLogo size="md" tone="editorial" />
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Create your account</h1>
           <p className="text-zinc-400 text-sm">Join thousands of students and landlords</p>
         </motion.div>

@@ -33,7 +33,7 @@ export default function PrivacyPage() {
     <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-300 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">
         <Link href="/" className="inline-flex">
-          <SpaciaLogo size="md" />
+          <SpaciaLogo size="md" tone="editorial" />
         </Link>
 
         <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 sm:p-8">

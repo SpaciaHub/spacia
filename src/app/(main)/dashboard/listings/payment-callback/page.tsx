@@ -92,7 +92,7 @@ export default function PaymentCallbackPage() {
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-10 w-full max-w-md">
         <div className="mb-6 text-center">
-          <SpaciaLogo size="md" />
+          <SpaciaLogo size="md" tone="editorial" />
         </div>
         <Suspense fallback={
           <div className="flex flex-col items-center gap-4">

@@ -105,7 +105,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 w-full max-w-md">
         <div className="mb-8">
-          <SpaciaLogo size="md" />
+          <SpaciaLogo size="md" tone="editorial" />
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Choose a new password</h1>
           <p className="text-zinc-400 text-sm">Make it strong and memorable.</p>
         </div>

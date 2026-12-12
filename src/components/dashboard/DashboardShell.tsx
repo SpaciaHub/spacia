@@ -13,12 +13,10 @@ import {
   LayoutDashboard,
   MessageSquare,
   Plus,
-  Search,
   ShieldCheck,
   UserCircle,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
-import SpaciaLogo from '@/components/brand/SpaciaLogo'
 
 interface DashboardShellProps {
   title: string
@@ -89,24 +87,21 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white">
-      <div className="border-b border-zinc-800 bg-zinc-950/95 lg:hidden">
-        <div className="flex gap-2 overflow-x-auto px-4 py-3">
+    <div className="min-h-screen">
+      <div className="border-b border-line lg:hidden">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
           {navItems.slice(0, 7).map((item) => {
-            const Icon = item.icon
             const active = isActive(item)
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? 'page' : undefined}
                 className={cx(
-                  'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-colors',
-                  active
-                    ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-200'
-                    : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-white',
+                  'inline-flex shrink-0 items-center rounded-full border px-3.5 py-1.5 font-label text-[10px] uppercase tracking-[0.12em] transition-colors',
+                  active ? 'border-[var(--mo-signal)] bg-[var(--mo-signal)] text-[var(--mo-on-signal)]' : 'border-line text-ink-muted hover:border-ink hover:text-ink',
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
                 {item.label}
               </Link>
             )
@@ -114,78 +109,54 @@ export default function DashboardShell({
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-[1480px] gap-0 lg:px-6">
-        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] w-72 shrink-0 border-r border-zinc-800 bg-zinc-950 py-6 pr-5 lg:block">
-          <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
-            <SpaciaLogo size="sm" />
-            <div className="mt-4 flex items-center gap-3 border-t border-zinc-800 pt-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
-                {user?.full_name?.[0]?.toUpperCase() || <UserCircle className="h-5 w-5" />}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{user?.full_name || 'Spacia user'}</p>
-                <p className="truncate text-xs text-zinc-500">{roleLabel(user?.role)}</p>
-              </div>
+      <div className="mx-auto flex max-w-[1600px] lg:px-10">
+        <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-64 shrink-0 overflow-y-auto border-r border-line py-10 pr-8 lg:block">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--mo-signal)] text-sm font-bold text-[var(--mo-on-signal)]">
+              {user?.full_name?.[0]?.toUpperCase() || <UserCircle className="h-5 w-5" />}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-semibold tracking-[-0.01em] text-ink">{user?.full_name || 'Spacia user'}</p>
+              <p className="truncate font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">{roleLabel(user?.role)}</p>
             </div>
           </div>
 
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const active = isActive(item)
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cx(
-                    'group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                    active
-                      ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-950/30'
-                      : 'text-zinc-400 hover:bg-zinc-900 hover:text-white',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  <ChevronRight className={cx('h-4 w-4 shrink-0 transition-opacity', active ? 'opacity-100' : 'opacity-0 group-hover:opacity-60')} />
-                </Link>
-              )
-            })}
+          <nav aria-label="Dashboard" className="mt-10">
+            <ul className="border-t border-line">
+              {navItems.map((item, index) => {
+                const Icon = item.icon
+                const active = isActive(item)
+                return (
+                  <li key={item.href} className="border-b border-line">
+                    <Link
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={cx('group flex items-center gap-3 py-3 text-[15px] transition-colors', active ? 'text-ink' : 'text-ink-muted hover:text-ink')}
+                    >
+                      <span className={cx('w-6 font-label text-[10px]', active ? 'text-[var(--mo-signal)]' : 'text-ink-muted')}>{String(index + 1).padStart(2, '0')}</span>
+                      <Icon className={cx('h-4 w-4 shrink-0', active ? 'text-[var(--mo-signal)]' : '')} aria-hidden="true" />
+                      <span className={cx('truncate', active && 'font-semibold')}>{item.label}</span>
+                      <ChevronRight className={cx('ml-auto h-4 w-4 shrink-0 transition-opacity', active ? 'text-[var(--mo-signal)] opacity-100' : 'opacity-0 group-hover:opacity-60')} aria-hidden="true" />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
           </nav>
 
-          <div className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-            <p className="text-xs font-semibold uppercase text-emerald-300">Trust layer</p>
-            <p className="mt-2 text-sm leading-5 text-zinc-300">
-              Keep listings fresh, proof-backed, and easy to inspect. That is the Spacia edge.
-            </p>
-          </div>
+          <p className="mt-10 font-hand text-2xl leading-tight text-[var(--mo-signal)] -rotate-2">fresh, proof-backed, easy to inspect.</p>
         </aside>
 
-        <section className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          <div className="mb-6 flex flex-col gap-4 border-b border-zinc-800 pb-5 xl:flex-row xl:items-end xl:justify-between">
+        <section className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:py-12 lg:pl-12 lg:pr-0">
+          <div className="mb-10 flex flex-col gap-6 border-b border-line pb-8 xl:flex-row xl:items-end xl:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-semibold uppercase text-indigo-300">{eyebrow}</p>
-                <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-500">
-                  {roleLabel(user?.role)}
-                </span>
-              </div>
-              <h1 className="mt-2 text-2xl font-bold tracking-normal text-white sm:text-3xl">{title}</h1>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">{description}</p>
+              <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+                <span className="text-[var(--mo-signal)]">[●]</span> {eyebrow} · {roleLabel(user?.role)}
+              </p>
+              <h1 className="mt-4 text-[clamp(2.4rem,4.6vw,4.25rem)] font-semibold leading-[0.95] tracking-[-0.05em] text-ink">{title}</h1>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-ink-muted">{description}</p>
             </div>
             <div className="flex flex-wrap gap-2">{actions}</div>
-          </div>
-
-          <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-            <Link href="/listings" className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 px-3 py-1.5 transition-colors hover:border-zinc-700 hover:text-white">
-              <Search className="h-3.5 w-3.5" />
-              Browse marketplace
-            </Link>
-            <Link href="/messages" className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 px-3 py-1.5 transition-colors hover:border-zinc-700 hover:text-white">
-              <MessageSquare className="h-3.5 w-3.5" />
-              Open messages
-            </Link>
           </div>
 
           {children}

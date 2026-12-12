@@ -57,7 +57,7 @@ export default function LoginPage() {
           transition={{ duration: 0.4, delay: 0.15 }}
           className="mb-8"
         >
-          <SpaciaLogo size="md" />
+          <SpaciaLogo size="md" tone="editorial" />
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Welcome back</h1>
           <p className="text-zinc-400 text-sm">Log in to your account</p>
         </motion.div>

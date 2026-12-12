@@ -13,7 +13,7 @@ import { useSearchSubmit } from '../shared/useSearchSubmit'
 import { SF_SECTIONS, tag } from './content'
 
 // ⌘K / Ctrl+K search palette: type a school, area or gate, or pick a school.
-function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const submit = useSearchSubmit()

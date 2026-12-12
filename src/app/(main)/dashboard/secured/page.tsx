@@ -180,7 +180,7 @@ function ListerView() {
       if (res.payout_status === 'paid' || res.reservation?.payout_status === 'paid') {
         setNotice(`Payout sent — ${naira(res.reservation?.landlord_amount ?? 0)} has been released to your bank account.`)
       } else {
-        setError('Payout still did not go through. Check that Transfers are enabled on your Paystack account and your balance is funded.')
+        setError('Payout still did not go through. Please try again shortly, or contact Spacia support if it keeps failing.')
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry payout')

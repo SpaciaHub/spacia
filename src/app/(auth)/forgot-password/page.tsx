@@ -29,7 +29,7 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 w-full max-w-md">
         <div className="mb-8">
-          <SpaciaLogo size="md" />
+          <SpaciaLogo size="md" tone="editorial" />
           <h1 className="text-2xl font-bold text-white mt-6 mb-1">Reset your password</h1>
           <p className="text-zinc-400 text-sm">
             Enter your email and we&apos;ll send you a link to reset your password.

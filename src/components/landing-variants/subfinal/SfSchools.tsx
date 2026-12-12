@@ -20,7 +20,7 @@ const SCHOOL_PHOTOS: Record<SchoolSlug, string> = {
 const entries = Object.entries(SCHOOLS) as [SchoolSlug, (typeof SCHOOLS)[SchoolSlug]][]
 
 // The main landing's school index, with this page's orange signal in place of green.
-export default function SfSchools() {
+export default function SfSchools({ tag = '[05]', as = 'h2' }: { tag?: string; as?: 'h1' | 'h2' } = {}) {
   const [active, setActive] = useState<SchoolSlug | null>(null)
 
   return (
@@ -28,8 +28,10 @@ export default function SfSchools() {
       <div className="mx-auto max-w-[1440px] px-4 py-20 sm:px-6 lg:px-10 lg:py-28">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-x-10">
           <div className="lg:col-span-5">
-            <p className="font-label text-[11px] uppercase tracking-[0.08em] text-ink-muted"><span className="text-[var(--mo-signal)]">[05]</span> School guides</p>
+            <p className="font-label text-[11px] uppercase tracking-[0.08em] text-ink-muted"><span className="text-[var(--mo-signal)]">{tag}</span> School guides</p>
             <RevealLines
+              as={as}
+              immediate={as === 'h1'}
               className="mt-4 font-display text-[clamp(2.5rem,4.6vw,4.75rem)] font-medium leading-[0.95] tracking-[-0.04em] text-ink"
               lines={[<span key="em">Start with <Em>your</Em></span>, 'school.']}
             />

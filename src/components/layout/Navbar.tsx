@@ -15,6 +15,9 @@ export default function Navbar() {
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
 
+  // The listings pages bring their own header in the homepage's style.
+  const ownHeader = pathname === '/listings' || pathname.startsWith('/listings/')
+
   function handleLogout() {
     logout()
     router.push('/')
@@ -42,6 +45,8 @@ export default function Navbar() {
     if (href === '/dashboard') return pathname === '/dashboard'
     return pathname === href || pathname.startsWith(`${href}/`)
   }
+
+  if (ownHeader) return null
 
   return (
     <>

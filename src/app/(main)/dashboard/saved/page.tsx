@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { Bookmark, Check, Scale, X } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
-import ListingCard, { ListingData } from '@/components/listings/ListingCard'
+import type { ListingData } from '@/components/listings/ListingCard'
+import SfListingCard from '@/components/listings/sf/SfListingCard'
 import { api } from '@/lib/api'
 
 interface ComparableListing extends ListingData {
@@ -166,14 +167,14 @@ function SavedContent() {
             )}
 
             <p className="mb-4 text-sm text-zinc-500">{selectedIds.length}/3 selected for comparison</p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {listings.map((listing) => {
+            <div className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              {listings.map((listing, index) => {
                 const selected = selectedIds.includes(listing._id)
                 const disabled = !selected && selectedIds.length >= 3
 
                 return (
-                  <div key={listing._id} className={`rounded-2xl border transition-colors ${selected ? 'border-indigo-500 bg-indigo-500/10' : 'border-transparent'}`}>
-                    <ListingCard listing={listing} initialSaved={true} />
+                  <div key={listing._id} className={`rounded-[22px] p-2 ring-1 transition-colors ${selected ? 'ring-[var(--mo-signal)]' : 'ring-transparent'}`}>
+                    <SfListingCard listing={listing} index={index} initialSaved={true} />
                     <div className="px-2 pb-2 pt-2">
                       <button
                         onClick={() => toggleCompare(listing._id)}

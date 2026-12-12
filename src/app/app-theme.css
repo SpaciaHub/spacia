@@ -1,0 +1,154 @@
+/*
+  App pages in the homepage's look.
+  Tailwind v4 colours are CSS variables, so the app's zinc greys and indigo/violet accent are re-pointed
+  at the homepage's paper, ink and orange signal. Layouts add `sf-root sf-app` plus the homepage fonts.
+  Light mode inverts the grey scale; the old slate light-mode overrides in globals.css are restated here
+  with these colours so they lose.
+*/
+.sf-app {
+  --color-zinc-950: #121211;
+  --color-zinc-900: #1a1a18;
+  --color-zinc-800: #2a2925;
+  --color-zinc-700: #3b3a35;
+  --color-zinc-600: #5c5a53;
+  --color-zinc-500: #8e8b83;
+  --color-zinc-400: #aeaba2;
+  --color-zinc-300: #d2cfc6;
+  --color-zinc-200: #e4e1d8;
+  --color-zinc-100: #f1efe8;
+  --color-zinc-50: #f8f6f1;
+  --color-indigo-50: #fff3ee;
+  --color-indigo-100: #ffe2d6;
+  --color-indigo-200: #ffc2ad;
+  --color-indigo-300: #ff9e7f;
+  --color-indigo-400: #ff7a52;
+  --color-indigo-500: #ff6a3d;
+  --color-indigo-600: #ff5a2c;
+  --color-indigo-700: #e8481b;
+  --color-indigo-800: #b9370f;
+  --color-indigo-900: #7a250b;
+  --color-indigo-950: #3d1306;
+  --color-violet-50: #fff3ee;
+  --color-violet-100: #ffe2d6;
+  --color-violet-200: #ffc2ad;
+  --color-violet-300: #ff9e7f;
+  --color-violet-400: #ff7a52;
+  --color-violet-500: #ff6a3d;
+  --color-violet-600: #ff5a2c;
+  --color-violet-700: #e8481b;
+  --color-violet-800: #b9370f;
+  --color-violet-900: #7a250b;
+  --color-violet-950: #3d1306;
+  --color-white: #f1efe8;
+  --ls-good: #8fd3ae;
+  --ls-warn: #f2c230;
+  --ls-bad: #ff6b5e;
+  --ls-photo: #1f1e1b;
+  font-family: var(--font-display);
+  color: var(--sp-ink);
+}
+html.light .sf-app {
+  --color-zinc-950: #f1efe8;
+  --color-zinc-900: #faf8f3;
+  --color-zinc-800: #e6e3da;
+  --color-zinc-700: #d6d2c7;
+  --color-zinc-600: #a9a59b;
+  --color-zinc-500: #6b675f;
+  --color-zinc-400: #4f4c46;
+  --color-zinc-300: #2e2d29;
+  --color-zinc-200: #1f1e1b;
+  --color-zinc-100: #121211;
+  --color-zinc-50: #0b0b0a;
+  --color-indigo-200: #c2410c;
+  --color-indigo-300: #d4400f;
+  --color-indigo-400: #e8481b;
+  --ls-good: #1e6b46;
+  --ls-warn: #9a6a00;
+  --ls-bad: #c2321f;
+  --ls-photo: #dcd8cc;
+}
+
+body:has(.sf-app) { background: #121211; color: #f1efe8; }
+html.light body:has(.sf-app) { background: #f1efe8; color: #121211; }
+.sf-app ::selection { background: var(--mo-signal); color: var(--mo-on-signal); }
+
+/* Restate globals.css light-mode overrides with this palette (more specific, so these win). */
+html.light .sf-app .bg-zinc-950,
+html.light .sf-app .bg-zinc-950\/50,
+html.light .sf-app .bg-zinc-950\/60,
+html.light .sf-app .bg-zinc-950\/65,
+html.light .sf-app .bg-zinc-950\/70,
+html.light .sf-app .bg-zinc-950\/75,
+html.light .sf-app .bg-zinc-950\/85,
+html.light .sf-app .bg-zinc-950\/90,
+html.light .sf-app .bg-zinc-950\/95,
+html.light .sf-app .bg-zinc-950\/98 { background-color: var(--color-zinc-950) !important; }
+html.light .sf-app .bg-zinc-900,
+html.light .sf-app .bg-zinc-900\/70,
+html.light .sf-app .bg-zinc-900\/80,
+html.light .sf-app .bg-zinc-900\/90,
+html.light .sf-app .bg-zinc-900\/95 { background-color: var(--color-zinc-900) !important; }
+html.light .sf-app .bg-zinc-800,
+html.light .sf-app .bg-zinc-800\/50 { background-color: var(--color-zinc-800) !important; }
+html.light .sf-app .bg-zinc-700 { background-color: var(--color-zinc-700) !important; }
+html.light .sf-app .bg-black { background-color: var(--color-zinc-950) !important; }
+html.light .sf-app :is(.border-zinc-800, .border-zinc-700, .border-zinc-600) { border-color: rgb(18 18 17 / 0.14) !important; }
+html.light .sf-app :is(.text-white, .text-zinc-100, .text-zinc-200, .text-zinc-300) { color: #121211 !important; }
+html.light .sf-app .text-zinc-400 { color: #4f4c46 !important; }
+html.light .sf-app :is(.text-zinc-500, .text-zinc-600) { color: #6b675f !important; }
+html.light .sf-app :is(.text-indigo-200, .text-indigo-300, .text-indigo-400) { color: #d4400f !important; }
+html.light .sf-app .placeholder-zinc-500::placeholder { color: #8a867d !important; }
+
+/* Orange buttons carry dark text, like the homepage, and are pills. */
+.sf-app :is(.bg-indigo-600, .bg-indigo-500, .bg-violet-600),
+html.light .sf-app :is(.bg-indigo-600, .bg-indigo-500, .bg-violet-600) { color: #121211 !important; }
+.sf-app :is(button, a):is(.bg-indigo-600, .bg-indigo-500):is(.rounded-lg, .rounded-xl, .rounded-2xl) { border-radius: 9999px; }
+.sf-app button:is(.border-zinc-700, .border-zinc-600):is(.rounded-lg, .rounded-xl) { border-radius: 9999px; }
+
+/* Type: tight display headings, mono for small uppercase labels. */
+.sf-app h1:is(.text-xl, .text-2xl, .text-3xl) {
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.sf-app :is(h2, h3) { letter-spacing: -0.02em; }
+.sf-app :is(h2, h3).font-bold { font-weight: 600; }
+.sf-app :is(p, span, div, dt, th, label, a, button).uppercase {
+  font-family: var(--font-label);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+.sf-app .font-mono { font-family: var(--font-label); }
+
+/* Hairline cards: softer corners, no heavy shadows. */
+.sf-app .shadow-2xl, .sf-app .shadow-xl { box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.45); }
+html.light .sf-app :is(.shadow-2xl, .shadow-xl, .shadow-lg) { box-shadow: 0 24px 50px -28px rgb(18 18 17 / 0.25); }
+
+/* Fields */
+.sf-app :is(input, textarea, select):focus { --tw-ring-color: var(--mo-signal); }
+.sf-app select option { background: var(--color-zinc-900); color: var(--sp-ink); }
+.sf-app input[type='checkbox'], .sf-app input[type='radio'] { accent-color: var(--mo-signal); }
+
+/* Skeletons */
+.sf-app .skeleton {
+  background: linear-gradient(90deg, var(--color-zinc-900) 25%, var(--color-zinc-800) 50%, var(--color-zinc-900) 75%);
+  background-size: 300% 100%;
+}
+
+.sf-app .no-scrollbar { scrollbar-width: none; }
+.sf-app .no-scrollbar::-webkit-scrollbar { display: none; }
+
+
+/* Sign-in pages: drop the old glows and the card box around the form, so the form sits on the paper. */
+.sf-auth .pointer-events-none.absolute.inset-0:has(> [class*='blur-']) { display: none; }
+.sf-auth-main > div > :is(.bg-zinc-900, .bg-zinc-900\/80).rounded-2xl,
+html.light .sf-auth-main > div > :is(.bg-zinc-900, .bg-zinc-900\/80).rounded-2xl {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.sf-auth-main h1 { font-size: clamp(2.4rem, 4vw, 3.5rem) !important; }
+
+/* Page titles: drop the small icon tile beside a page h1, so the big headline leads like on the homepage. */
+.sf-app div:has(> div > h1:is(.text-2xl, .text-3xl)) > div:first-child:is(.rounded-xl, .rounded-lg, .rounded-2xl):has(> svg):not(:has(h1)) { display: none; }

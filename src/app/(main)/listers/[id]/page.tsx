@@ -4,7 +4,8 @@ import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, BadgeCheck, BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronLeft, Circle, Home, Shield, Star } from 'lucide-react'
 import { api } from '@/lib/api'
-import ListingCard, { ListingData } from '@/components/listings/ListingCard'
+import type { ListingData } from '@/components/listings/ListingCard'
+import SfListingCard from '@/components/listings/sf/SfListingCard'
 
 interface TrustSummary {
   rating: number | null
@@ -195,8 +196,8 @@ export default function ListerProfilePage({ params }: { params: Promise<{ id: st
               <p className="text-sm text-zinc-400">This lister has no active listings right now.</p>
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {listings.map((listing) => <ListingCard key={listing._id} listing={listing} />)}
+            <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+              {listings.map((listing, i) => <SfListingCard key={listing._id} listing={listing} index={i} />)}
             </div>
           )}
         </section>

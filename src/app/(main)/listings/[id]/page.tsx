@@ -1,15 +1,20 @@
 'use client'
 
-import { use, useEffect, useState, Suspense } from 'react'
+import { use, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, Clock, Wifi, Zap, Droplets, Shield, Camera, ChevronLeft, Car, Lock, Star, X, CalendarDays, Flag, BadgeCheck, CheckCircle2, Circle, AlertTriangle, Bot } from 'lucide-react'
+import { ArrowLeft, Bookmark, CalendarDays, Car, Check, Droplets, Flag, Lock, MessageCircle, Phone, Shield, Star, Wifi, X, Zap } from 'lucide-react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
-import { GradientText } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
 import dynamic from 'next/dynamic'
+
+import RevealLines from '@/components/landing/RevealLines'
+import SfMediaStage from '@/components/listings/sf/SfMediaStage'
+import SfFeeReceipt from '@/components/listings/sf/SfFeeReceipt'
+import SfListingCard from '@/components/listings/sf/SfListingCard'
+import type { ListingData } from '@/components/listings/ListingCard'
+import { TONE_COLOR, areaFromAddress, freshness as freshnessOf, naira, proofRankOf, proofTone as rankTone, type Tone } from '@/components/listings/sf/listing-utils'
 
 const PanoViewer = dynamic(() => import('@/components/listings/PanoViewer'), { ssr: false })
 
@@ -118,6 +123,12 @@ const TYPE_LABELS: Record<string, string> = {
   shared_room: 'Shared room',
 }
 
+function whatsappHref(phone: string, title: string) {
+  let digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = `234${digits.slice(1)}`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi, I found "${title}" on Spacia. Is it still available?`)}`
+}
+
 const GENDER_LABELS: Record<string, string> = {
   mixed: 'Mixed tenants',
   female_only: 'Female only',
@@ -145,23 +156,6 @@ const SUB_RATINGS = [
   { key: 'value_rating', label: 'Value' },
   { key: 'safety_rating', label: 'Safety' },
 ] as const
-
-function formatConfirmedAt(value?: string) {
-  if (!value) return 'Availability not confirmed'
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
-  if (days <= 0) return 'Confirmed available today'
-  if (days === 1) return 'Confirmed available yesterday'
-  return `Confirmed available ${days} days ago`
-}
-
-function freshnessLabel(value?: string) {
-  if (!value) return { label: 'Availability has not been confirmed', tone: 'warn' }
-  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86400000)
-  if (days <= 0) return { label: 'Fresh today', tone: 'good' }
-  if (days <= 3) return { label: `Fresh ${days} days ago`, tone: 'good' }
-  if (days <= 7) return { label: `Checked ${days} days ago`, tone: 'ok' }
-  return { label: `Stale: checked ${days} days ago`, tone: 'warn' }
-}
 
 function normalizeTourUrl(value?: string) {
   if (!value) return ''
@@ -195,61 +189,15 @@ function normalizeTourUrl(value?: string) {
   }
 }
 
-function inspectionScore(listing: Listing, verified: boolean) {
-  const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
-  const updatedDays = listing.availability_confirmed_at
-    ? Math.floor((Date.now() - new Date(listing.availability_confirmed_at).getTime()) / 86400000)
-    : listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 99
-
-  return Math.min(100,
-    (verified ? 20 : 0) +
-    (listing.total_move_in_cost ? 15 : 0) +
-    (listing.photos?.length >= 5 ? 15 : 0) +
-    ((listing.tour_photos?.length || listing.has_360_tour) ? 15 : 0) +
-    (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
-    (listing.nearest_gate ? 10 : 0) +
-    Math.min(15, proofCount * 3) +
-    (listing.proof_verified ? 10 : 0) +
-    (updatedDays <= 14 ? 10 : 0)
-  )
-}
-
-function proofTone(rank?: ProofRank) {
-  const score = rank?.score ?? 0
-  if (score >= 85) return {
-    border: 'border-emerald-500/25',
-    bg: 'bg-emerald-500/5',
-    text: 'text-emerald-300',
-    bar: 'bg-emerald-400',
-  }
-  if (score >= 70) return {
-    border: 'border-indigo-500/25',
-    bg: 'bg-indigo-500/5',
-    text: 'text-indigo-300',
-    bar: 'bg-indigo-400',
-  }
-  if (score >= 50) return {
-    border: 'border-amber-500/25',
-    bg: 'bg-amber-500/5',
-    text: 'text-amber-300',
-    bar: 'bg-amber-400',
-  }
-  return {
-    border: 'border-red-500/25',
-    bg: 'bg-red-500/5',
-    text: 'text-red-300',
-    bar: 'bg-red-400',
-  }
-}
-
 function StarRow({ value, onChange, size = 5 }: { value: number; onChange?: (v: number) => void; size?: number }) {
   return (
     <div className="flex gap-0.5">
       {Array.from({ length: size }, (_, i) => i + 1).map((n) => (
         <Star
           key={n}
-          className={`w-4 h-4 ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-zinc-600'} ${onChange ? 'cursor-pointer' : ''}`}
+          className={`h-4 w-4 ${n <= value ? 'fill-[var(--mo-signal)] text-[var(--mo-signal)]' : 'text-ink-muted/50'} ${onChange ? 'cursor-pointer' : ''}`}
           onClick={() => onChange?.(n)}
+          aria-hidden={!onChange}
         />
       ))}
     </div>
@@ -264,7 +212,6 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   const [listing, setListing] = useState<Listing | null>(null)
   const [loading, setLoading] = useState(true)
-  const [activePhoto, setActivePhoto] = useState(0)
   const [showTour, setShowTour] = useState(false)
 
   // Contact
@@ -272,7 +219,13 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [sending, setSending] = useState(false)
   const [safetyAccepted, setSafetyAccepted] = useState(false)
   const [showSafetyGate, setShowSafetyGate] = useState(false)
-  const [pendingSafetyAction, setPendingSafetyAction] = useState<'message' | 'viewing' | null>(null)
+  const [pendingSafetyAction, setPendingSafetyAction] = useState<'message' | 'viewing' | 'whatsapp' | null>(null)
+
+  // Saved + similar rooms
+  const [saved, setSaved] = useState(false)
+  const [savingSave, setSavingSave] = useState(false)
+  const [similar, setSimilar] = useState<ListingData[]>([])
+  const [showMessage, setShowMessage] = useState(false)
 
   // Viewing request
   const [showViewingForm, setShowViewingForm] = useState(false)
@@ -319,6 +272,50 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       setAvgRating(result.avg)
     }).catch(() => {})
   }, [id])
+
+  useEffect(() => {
+    if (user?.role !== 'student') return
+    api.saved.getIds().then(({ ids }) => setSaved(ids.includes(id))).catch(() => {})
+  }, [user, id])
+
+  // Similar rooms: same school, this one left out.
+  const university = listing?.nearest_university
+  useEffect(() => {
+    if (!university) return
+    api.listings.getAll({ university, sort: 'verified', page: '1' })
+      .then((data) => {
+        const result = data as { listings: ListingData[] }
+        setSimilar(result.listings.filter((l) => l._id !== id).slice(0, 3))
+      })
+      .catch(() => {})
+  }, [university, id])
+
+  async function toggleSave() {
+    if (!user) { router.push('/login'); return }
+    if (user.role !== 'student' || savingSave) return
+    setSavingSave(true)
+    try {
+      const { saved: now } = await api.saved.toggle(id)
+      setSaved(now)
+    } catch {}
+    finally { setSavingSave(false) }
+  }
+
+  function startWhatsApp() {
+    if (!user) { router.push('/login'); return }
+    if (!safetyAccepted) {
+      setPendingSafetyAction('whatsapp')
+      setShowSafetyGate(true)
+      return
+    }
+    openWhatsApp()
+  }
+
+  function openWhatsApp() {
+    const phone = listing?.landlord_id?.phone
+    if (!phone || !listing) return
+    window.open(whatsappHref(phone, listing.title), '_blank', 'noopener,noreferrer')
+  }
 
   useEffect(() => {
     if (searchParams.get('review') === '1') setShowReviewForm(true)
@@ -398,6 +395,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     if (action === 'viewing') {
       setShowViewingForm(true)
     }
+
+    if (action === 'whatsapp') {
+      openWhatsApp()
+    }
   }
 
   async function handleReviewSubmit(e: React.FormEvent) {
@@ -464,39 +465,16 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950">
-        <div className="border-b border-zinc-800 px-4 py-4 bg-zinc-900 sm:px-6">
-          <div className="h-5 w-32 animate-pulse rounded bg-zinc-800" />
-        </div>
-        <div className="max-w-5xl mx-auto px-4 py-6 animate-pulse sm:px-6 sm:py-8">
-          <div className="mb-8 h-56 rounded-2xl bg-zinc-800 sm:h-80" />
-          <div className="flex flex-col gap-8 lg:flex-row">
-            <div className="min-w-0 flex-1">
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div className="w-full max-w-xl">
-                  <div className="mb-3 h-5 w-28 rounded-full bg-zinc-800" />
-                  <div className="mb-3 h-8 w-3/4 rounded bg-zinc-800" />
-                  <div className="h-4 w-full rounded bg-zinc-800" />
-                </div>
-                <div className="h-10 w-28 shrink-0 rounded bg-zinc-800" />
-              </div>
-              <div className="grid grid-cols-2 gap-3 border-t border-zinc-800 py-4 sm:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <div key={index} className="h-20 rounded-xl border border-zinc-800 bg-zinc-900" />
-                ))}
-              </div>
-              <div className="space-y-3 border-t border-zinc-800 py-6">
-                <div className="h-5 w-32 rounded bg-zinc-800" />
-                <div className="h-4 w-5/6 rounded bg-zinc-800" />
-                <div className="h-4 w-2/3 rounded bg-zinc-800" />
-              </div>
-            </div>
-            <div className="hidden w-80 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 lg:block">
-              <div className="mb-4 h-5 w-40 rounded bg-zinc-800" />
-              <div className="mb-3 h-28 rounded-lg bg-zinc-800" />
-              <div className="h-11 rounded-xl bg-zinc-800" />
-            </div>
+      <div className="mx-auto max-w-[1600px] px-4 pb-24 pt-6 sm:px-6 lg:px-10" aria-busy="true">
+        <div className="ls-skeleton h-4 w-40 rounded" />
+        <div className="ls-skeleton mt-6 aspect-[4/3.4] rounded-[24px] sm:aspect-[16/9] lg:aspect-auto lg:h-[min(64vh,700px)]" />
+        <div className="mt-12 grid gap-10 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="ls-skeleton h-3 w-48 rounded" />
+            <div className="ls-skeleton h-14 w-4/5 rounded" />
+            <div className="ls-skeleton h-4 w-2/3 rounded" />
           </div>
+          <div className="ls-skeleton h-72 rounded-[20px] lg:col-span-4 lg:col-start-9" />
         </div>
       </div>
     )
@@ -504,9 +482,11 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   if (!listing) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center gap-4">
-        <p className="text-zinc-400">Listing not found.</p>
-        <Link href="/listings" className="text-indigo-400 hover:text-indigo-300 text-sm">Browse listings</Link>
+      <div className="mx-auto flex min-h-[70vh] max-w-[1600px] flex-col justify-center px-4 sm:px-6 lg:px-10">
+        <p className="-rotate-2 font-hand text-3xl text-[var(--mo-signal)]">gone already?</p>
+        <h1 className="mt-3 text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-[0.95] tracking-[-0.05em]">This room isn&apos;t listed.</h1>
+        <p className="mt-3 max-w-md text-ink-muted">It may have been taken or removed by the lister.</p>
+        <Link href="/listings" className="mt-8 w-fit rounded-full bg-[var(--mo-signal)] px-5 py-2.5 text-sm font-semibold text-[var(--mo-on-signal)]">Browse rooms</Link>
       </div>
     )
   }
@@ -539,52 +519,164 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     { label: 'Service charge', value: listing.service_charge ?? 0 },
     { label: 'Other fees', value: listing.other_fees ?? 0 },
   ]
-  const fallbackScore = inspectionScore(listing, verified)
-  const proofRank = listing.proof_rank ?? {
-    score: fallbackScore,
-    tier: fallbackScore >= 85 ? 'High Trust' : fallbackScore >= 70 ? 'Strong' : fallbackScore >= 50 ? 'Needs Review' : 'Risky',
-    reasons: [],
-    warnings: [],
-  } satisfies ProofRank
-  const proofToneClasses = proofTone(proofRank)
+  const proofRank = proofRankOf(listing, verified)
+  const proofRankTone = rankTone(proofRank.score)
   const trust = listing.landlord_id?.trust_summary ?? listing.trust_summary
-  const freshness = freshnessLabel(listing.availability_confirmed_at)
-  const riskFlags = [
+  const fresh = freshnessOf(listing.availability_confirmed_at)
+  const riskFlags: { label: string; tone: Tone }[] = [
     verified
       ? { label: 'Verified lister', tone: 'good' }
       : { label: 'Unverified lister', tone: 'warn' },
     (trust?.unresolved_reports ?? 0) === 0
       ? { label: '0 open reports', tone: 'good' }
       : { label: `${trust?.unresolved_reports} open report${trust?.unresolved_reports === 1 ? '' : 's'}`, tone: 'bad' },
-    freshness.tone === 'warn'
+    fresh.tone === 'warn'
       ? { label: 'Availability needs caution', tone: 'warn' }
-      : { label: freshness.label, tone: 'good' },
+      : { label: fresh.label, tone: 'good' },
     listing.proof_verified
       ? { label: 'Room proof verified', tone: 'good' }
       : { label: 'Room proof not admin-verified', tone: 'warn' },
     (listing.agency_fee ?? 0) === 0
       ? { label: 'No agency fee listed', tone: 'good' }
-      : { label: `Agency fee: NGN ${(listing.agency_fee ?? 0).toLocaleString('en-NG')}`, tone: 'warn' },
+      : { label: `Agency fee: ${naira(listing.agency_fee ?? 0)}`, tone: 'warn' },
   ]
   const severeRisk = riskFlags.some((flag) => flag.tone === 'bad')
   const cautionCount = riskFlags.filter((flag) => flag.tone === 'warn').length
   const riskLevel = listing.status === 'flagged' || severeRisk ? 'Needs caution' : cautionCount >= 2 ? 'Review carefully' : 'Lower risk'
+  const riskTone: Tone = riskLevel === 'Lower risk' ? 'good' : riskLevel === 'Review carefully' ? 'warn' : 'bad'
   const proofRows = [
-    { key: 'bedroom', label: 'Bedroom shown' },
-    { key: 'bathroom', label: 'Bathroom shown' },
-    { key: 'kitchen', label: 'Kitchen shown' },
-    { key: 'entrance', label: 'Compound / entrance shown' },
-    { key: 'water_source', label: 'Water source shown' },
-    { key: 'meter', label: 'Meter / power setup shown' },
+    { key: 'bedroom', label: 'Bedroom' },
+    { key: 'bathroom', label: 'Bathroom' },
+    { key: 'kitchen', label: 'Kitchen' },
+    { key: 'entrance', label: 'Compound / entrance' },
+    { key: 'water_source', label: 'Water source' },
+    { key: 'meter', label: 'Meter / power' },
   ] as const
+  const area = areaFromAddress(listing.address)
+  const gate = listing.nearest_gate || `${listing.nearest_university} campus`
+  const phone = listing.landlord_id?.phone
+  const typeLabel = TYPE_LABELS[listing.property_type] ?? listing.property_type
+  const facts = [
+    { label: 'Walk', value: `${listing.distance_minutes} min`, sub: `to ${gate}` },
+    { label: 'Bathroom', value: listing.bathroom_type === 'private' ? 'Private' : 'Shared' },
+    { label: 'Furnishing', value: listing.furnishing.replace('_', '-'), cap: true },
+    { label: 'Tenants', value: GENDER_LABELS[listing.gender_policy] ?? listing.gender_policy },
+    { label: 'Rooms left', value: String(listing.rooms_available) },
+    ...(listing.min_stay_months ? [{ label: 'Min stay', value: `${listing.min_stay_months} mo` }] : []),
+  ]
+  let section = 0
+  const tag = () => `[${String(++section).padStart(2, '0')}]`
+
+  const actionPanel = isOwner ? (
+    <div>
+      <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">●</span> Your listing</p>
+      <p className="mt-3 text-ink-muted">Students use this page to message you and request viewings.</p>
+      <Link href={`/dashboard/listings/${listing._id}/edit`} className="mt-5 block rounded-full bg-[var(--mo-signal)] py-3 text-center text-sm font-semibold text-[var(--mo-on-signal)] hover:opacity-90">Edit listing</Link>
+      <Link href="/dashboard/viewings" className="mt-2 block rounded-full border border-line py-3 text-center text-sm font-medium text-ink hover:border-ink">View requests</Link>
+    </div>
+  ) : (
+    <div>
+      {/* Viewing */}
+      {viewingSuccess ? (
+        <div className="flex items-center gap-3 rounded-full border border-line px-4 py-3 text-sm" style={{ color: 'var(--ls-good)' }}>
+          <Check className="h-4 w-4" aria-hidden="true" /> Viewing request sent. Track it in Viewings.
+        </div>
+      ) : showViewingForm ? (
+        <form onSubmit={handleViewingRequest} className="space-y-3">
+          <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">●</span> Request a viewing</p>
+          <label className="block">
+            <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">Preferred date</span>
+            <input type="date" required min={new Date().toISOString().split('T')[0]} value={viewingDate} onChange={(e) => setViewingDate(e.target.value)} className="ls-box mt-1 [color-scheme:inherit]" />
+          </label>
+          <textarea rows={2} placeholder="A note for the lister (optional)" value={viewingMsg} onChange={(e) => setViewingMsg(e.target.value)} className="ls-box resize-none" />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 rounded-full border border-line py-2.5 text-sm text-ink hover:border-ink">Cancel</button>
+            <button type="submit" disabled={submittingViewing} className="flex-1 rounded-full bg-[var(--mo-signal)] py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] disabled:opacity-50">{submittingViewing ? 'Sending…' : 'Send request'}</button>
+          </div>
+        </form>
+      ) : canRequestViewing || !user ? (
+        <button type="button" onClick={startViewingRequest} className="flex w-full items-center justify-center gap-2 rounded-full bg-[var(--mo-signal)] py-3.5 text-[15px] font-semibold text-[var(--mo-on-signal)] transition hover:opacity-90">
+          <CalendarDays className="h-4 w-4" aria-hidden="true" /> Request a viewing
+        </button>
+      ) : (
+        <p className="text-sm text-ink-muted">Viewing requests are for student accounts.</p>
+      )}
+
+      <div className={`mt-2 grid gap-2 ${phone ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <button type="button" onClick={() => (user ? setShowMessage((v) => !v) : router.push('/login'))} aria-expanded={showMessage} className={`flex items-center justify-center gap-2 rounded-full border py-2.5 text-sm font-medium transition-colors ${showMessage ? 'border-ink bg-ink text-paper' : 'border-line text-ink hover:border-ink'}`}>
+          <MessageCircle className="h-4 w-4" aria-hidden="true" /> Message
+        </button>
+        {phone && (
+          <button type="button" onClick={startWhatsApp} className="flex items-center justify-center gap-2 rounded-full border border-line py-2.5 text-sm font-medium text-ink hover:border-ink">
+            <Phone className="h-4 w-4" aria-hidden="true" /> WhatsApp
+          </button>
+        )}
+        <button type="button" onClick={toggleSave} disabled={savingSave || (Boolean(user) && user?.role !== 'student')} aria-pressed={saved} className="flex items-center justify-center gap-2 rounded-full border border-line py-2.5 text-sm font-medium text-ink hover:border-ink disabled:opacity-40">
+          <Bookmark className={`h-4 w-4 ${saved ? 'fill-[var(--mo-signal)] text-[var(--mo-signal)]' : ''}`} aria-hidden="true" /> {saved ? 'Saved' : 'Save'}
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {showMessage && (
+          <motion.form
+            onSubmit={handleContact}
+            className="overflow-hidden"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="space-y-2 pt-3">
+              <textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Hi, is this room still available? I'd like to arrange a viewing." className="ls-box resize-none text-base sm:text-sm" />
+              <button type="submit" disabled={sending || !message.trim()} className="w-full rounded-full bg-ink py-2.5 text-sm font-semibold text-paper disabled:opacity-40">
+                {sending ? 'Sending…' : 'Send message'}
+              </button>
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
+
+      {/* Secure this space */}
+      {secureStatus === 'secured' ? (
+        <div className="mt-6 border-t border-line pt-5">
+          <p className="flex items-center gap-2 font-semibold" style={{ color: 'var(--ls-good)' }}><Check className="h-4 w-4" aria-hidden="true" /> Space secured</p>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">
+            {securingUnitLabel === 'this apartment' ? 'This apartment is' : 'A room is'} held for you. Your {naira(secureDeposit)} deposit goes to the landlord only after you confirm move-in, and comes back to you if the place is not as described.
+          </p>
+        </div>
+      ) : canSecure || secureStatus === 'taken' || secureStatus === 'verifying' ? (
+        <div className="mt-6 border-t border-line pt-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="flex items-center gap-2 font-semibold text-ink"><Lock className="h-4 w-4 text-[var(--mo-signal)]" aria-hidden="true" /> Secure this space</p>
+            <p className="font-label text-[11px] uppercase tracking-[0.08em] text-ink tabular-nums">{naira(secureDeposit)}</p>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">
+            Take {securingUnitLabel} off the market with a refundable deposit, 2% of the yearly rent. It counts toward your rent.
+          </p>
+          {secureStatus === 'taken' && <p className="mt-2 text-sm" style={{ color: 'var(--ls-warn)' }}>This space was just taken. Your deposit is being refunded.</p>}
+          {secureError && <p className="mt-2 text-sm" style={{ color: 'var(--ls-bad)' }}>{secureError}</p>}
+          {canSecure && (
+            <button type="button" onClick={handleSecure} disabled={securing || secureStatus === 'verifying'} className="mt-3 w-full rounded-full border border-ink py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper disabled:opacity-50">
+              {securing ? 'Starting…' : secureStatus === 'verifying' ? 'Confirming…' : 'Secure this space'}
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      <p className="mt-5 flex items-start gap-2 text-[13px] leading-5 text-ink-muted">
+        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: TONE_COLOR[riskTone] }} aria-hidden="true" />
+        <span><span className="text-ink">{riskLevel}.</span> Never pay outside Spacia before you inspect the room.</span>
+      </p>
+      {user && (
+        <button type="button" onClick={() => setShowReportModal(true)} className="mt-3 inline-flex items-center gap-1.5 font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted hover:text-ink">
+          <Flag className="h-3 w-3" aria-hidden="true" /> Report this listing
+        </button>
+      )}
+    </div>
+  )
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.35 }}
-      className="min-h-screen bg-zinc-950"
-    >
+    <div className="pb-28 lg:pb-0">
       {/* Uploaded 360° photos — PSV viewer */}
       <AnimatePresence>
       {showTour && tourPhotos.length > 0 && (
@@ -596,29 +688,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black flex flex-col"
+          className="fixed inset-0 z-[90] flex flex-col bg-[#0b0b0a] text-[#f1efe8]"
           style={{ height: '100dvh' }}
         >
-          <div className="flex items-center justify-between px-4 py-3 bg-zinc-900 border-b border-zinc-800">
-            <span className="text-sm font-medium text-white">{listing.title} — 3D Tour</span>
-            <div className="flex items-center gap-2">
-              <a
-                href={externalTourUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
-              >
-                Open tour
-              </a>
-              <button onClick={() => setShowTour(false)} className="p-1.5 rounded-full hover:bg-zinc-800 transition-colors">
-                <X className="w-4 h-4 text-zinc-400" />
+          <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <p className="min-w-0 truncate font-label text-[11px] uppercase tracking-[0.12em] text-[#8e8b83]"><span className="text-[var(--mo-signal)]">360°</span> · {listing.title}</p>
+            <div className="flex shrink-0 items-center gap-4">
+              <a href={externalTourUrl} target="_blank" rel="noreferrer" className="font-label text-[11px] uppercase tracking-[0.12em] hover:text-[var(--mo-signal)]">[Open tour]</a>
+              <button type="button" onClick={() => setShowTour(false)} className="inline-flex items-center gap-2 font-label text-[11px] uppercase tracking-[0.12em] hover:text-[var(--mo-signal)]">
+                <X className="h-4 w-4" aria-hidden="true" /> Close
               </button>
             </div>
           </div>
           <iframe
             src={externalTourUrl}
             title={`${listing.title} 3D Tour`}
-            className="flex-1 w-full"
+            className="w-full flex-1"
             allow="fullscreen; autoplay; xr-spatial-tracking; gyroscope; accelerometer"
             allowFullScreen
           />
@@ -626,696 +711,330 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       )}
       </AnimatePresence>
 
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="border-b border-zinc-800 px-4 py-4 bg-zinc-900 sm:px-6"
-      >
-        <Link href="/listings" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white transition-colors w-fit">
-          <ChevronLeft className="w-4 h-4" />
-          Back to listings
-        </Link>
-      </motion.div>
+      <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-10">
+        <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-4 py-5 font-label text-[11px] uppercase tracking-[0.12em] text-ink-muted">
+          <Link href={`/listings${listing.nearest_university ? `?university=${encodeURIComponent(listing.nearest_university)}` : ''}`} className="inline-flex items-center gap-2 hover:text-ink">
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All rooms
+          </Link>
+          <p className="hidden min-w-0 truncate sm:block">
+            {listing.nearest_university} <span className="text-[var(--mo-signal)]">/</span> {area} <span className="text-[var(--mo-signal)]">/</span> {typeLabel}
+          </p>
+        </nav>
 
-      <div className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
-        {/* Photo gallery */}
-        {listing.photos.length > 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.05 }}
-            className="mb-8"
-          >
-            <div className="relative rounded-2xl overflow-hidden h-56 bg-zinc-800 mb-2 sm:h-80">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activePhoto}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className="absolute inset-0"
-                >
-                  <Image
-                    src={listing.photos[activePhoto]}
-                    alt={listing.title}
-                    fill
-                    priority
-                    sizes="(min-width: 1024px) 960px, 100vw"
-                    className="object-cover"
-                  />
-                </motion.div>
-              </AnimatePresence>
-              {hasTour && (
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => setShowTour(true)}
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-zinc-900/95 backdrop-blur-sm rounded-full px-4 py-2 text-sm font-medium text-white flex items-center gap-2 border border-zinc-700 hover:bg-zinc-800 transition-colors shadow-lg"
-                >
-                  <Camera className="w-4 h-4 text-indigo-400" />
-                  3D Tour {tourPhotos.length > 1 ? `(${tourPhotos.length} rooms)` : ''}
-                </motion.button>
+        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}>
+          <SfMediaStage
+            title={listing.title}
+            photos={listing.photos}
+            hasTour={hasTour}
+            tourCount={tourPhotos.length}
+            onOpenTour={() => setShowTour(true)}
+            route={{ minutes: listing.distance_minutes, gate, university: listing.nearest_university, area }}
+          />
+        </motion.div>
+
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-10 lg:mt-14 lg:grid-cols-12">
+          {/* Title, price and facts */}
+          <header className="min-w-0 lg:col-span-7">
+            <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+              <span className="text-[var(--mo-signal)]">{typeLabel}</span> · {listing.nearest_university} · {area}
+            </p>
+            <RevealLines
+              as="h1"
+              immediate
+              delay={0.15}
+              className="mt-4 font-display text-[clamp(2.4rem,5vw,5rem)] font-semibold leading-[0.95] tracking-[-0.05em] text-ink"
+              lines={[listing.title]}
+            />
+            <p className="mt-4 text-ink-muted">{listing.address}</p>
+
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {verified && <Badge tone="good">Verified lister</Badge>}
+              {listing.lister_type && <Badge>{LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</Badge>}
+              {(listing.agency_fee ?? 0) === 0 && <Badge tone="good">No agency fee</Badge>}
+              {listing.proof_verified && <Badge tone="good">Proof verified</Badge>}
+              {listing.visited_by_spacia && <Badge tone="good">Visited by Spacia</Badge>}
+              {listing.is_demo && <Badge tone="warn">Pilot demo</Badge>}
+              {listing.suspicious && <Badge tone="bad">Needs review</Badge>}
+              {avgRating !== null && (
+                <li className="inline-flex items-center gap-2 px-1 text-sm text-ink-muted">
+                  <StarRow value={Math.round(avgRating)} /> {avgRating.toFixed(1)} · {reviews.length} review{reviews.length !== 1 ? 's' : ''}
+                </li>
               )}
-            </div>
-            {listing.photos.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {listing.photos.map((url, i) => (
-                  <motion.button
-                    key={url}
-                    onClick={() => setActivePhoto(i)}
-                    whileHover={{ scale: 1.06 }}
-                    whileTap={{ scale: 0.95 }}
-                    className={`relative shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors ${i === activePhoto ? 'border-indigo-500' : 'border-transparent'}`}
-                  >
-                    <Image src={url} alt="" fill sizes="80px" className="object-cover" />
-                  </motion.button>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        ) : (
-          <div className="relative rounded-2xl h-56 bg-zinc-800 flex items-center justify-center mb-8 sm:h-80">
-            {hasTour && (
-              <button
-                onClick={() => setShowTour(true)}
-                className="absolute top-3 left-3 bg-zinc-900/90 backdrop-blur-sm rounded-lg px-3 py-1.5 text-xs font-medium text-indigo-400 flex items-center gap-1.5 border border-zinc-700 hover:bg-zinc-800 transition-colors"
-              >
-                <Camera className="w-3 h-3" />
-                View 360° Tour
-              </button>
-            )}
-            <p className="text-zinc-600 text-sm">No photos yet</p>
-          </div>
-        )}
+            </ul>
 
-        <div className="flex flex-col gap-8 lg:flex-row">
-          {/* Main content */}
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-col items-start justify-between mb-4 gap-4 sm:flex-row">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 mb-2 flex-wrap">
-                  {verified && (
-                    <span className="bg-green-500/20 text-green-400 text-xs font-medium px-2 py-0.5 rounded-full flex items-center gap-1 border border-green-500/30">
-                      <Shield className="w-3 h-3" />
-                      Verified Landlord
-                    </span>
-                  )}
-                  <span className="bg-indigo-500/20 text-indigo-400 text-xs font-medium px-2 py-0.5 rounded-full border border-indigo-500/30">
-                    {TYPE_LABELS[listing.property_type] ?? listing.property_type}
-                  </span>
-                  {listing.lister_type && (
-                    <span className="bg-emerald-500/10 text-emerald-300 text-xs font-medium px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}
-                    </span>
-                  )}
-                  {(listing.agency_fee ?? 0) === 0 && (
-                    <span className="bg-emerald-500/10 text-emerald-300 text-xs font-medium px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      No agency fee
-                    </span>
-                  )}
-                  {listing.proof_verified && (
-                    <span className="bg-blue-500/10 text-blue-300 text-xs font-medium px-2 py-0.5 rounded-full border border-blue-500/30">
-                      Proof verified
-                    </span>
-                  )}
-                  {listing.visited_by_spacia && (
-                    <span className="bg-emerald-500/10 text-emerald-300 text-xs font-medium px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      Visited by Spacia
-                    </span>
-                  )}
-                  {listing.is_demo && (
-                    <span className="bg-amber-500/10 text-amber-300 text-xs font-medium px-2 py-0.5 rounded-full border border-amber-500/30">
-                      Pilot demo
-                    </span>
-                  )}
-                  {listing.suspicious && (
-                    <span className="bg-red-500/10 text-red-300 text-xs font-medium px-2 py-0.5 rounded-full border border-red-500/30">
-                      Needs review
-                    </span>
-                  )}
-                </div>
-                <h1 className="text-2xl font-bold text-white mb-1">{listing.title}</h1>
-                <div className="flex items-center gap-4 text-sm text-zinc-400 flex-wrap">
-                  <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{listing.address}</span>
-                  <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{listing.distance_minutes} min walk to {listing.nearest_university}</span>
-                  <span>{formatConfirmedAt(listing.availability_confirmed_at)}</span>
-                </div>
-                {avgRating !== null && (
-                  <div className="flex items-center gap-2 mt-2">
-                    <StarRow value={Math.round(avgRating)} />
-                    <span className="text-sm text-zinc-400">{avgRating.toFixed(1)} · {reviews.length} review{reviews.length !== 1 ? 's' : ''}</span>
-                  </div>
-                )}
-              </div>
-              <div className="shrink-0 text-left sm:text-right">
-                <p className="text-2xl font-bold"><GradientText>₦{listing.price_per_year.toLocaleString('en-NG')}</GradientText></p>
-                <p className="text-sm text-zinc-400">per year</p>
-                <p className="mt-2 text-sm font-semibold text-emerald-400">₦{totalMoveInCost.toLocaleString('en-NG')} move-in</p>
-              </div>
-            </div>
-
-            {(listing.status === 'flagged' || (trust?.unresolved_reports ?? 0) > 0) && (
-              <div className="mb-6 rounded-2xl border border-red-500/25 bg-red-500/10 p-4">
-                <div className="flex gap-3">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
-                  <div>
-                    <p className="text-sm font-semibold text-red-100">
-                      {listing.status === 'flagged' ? 'This listing is flagged for review' : 'This listing has an open report'}
-                    </p>
-                    <p className="mt-1 text-xs leading-5 text-red-100/75">
-                      Spacia recommends reviewing the lister profile and avoiding any payment until the issue is cleared.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {listing.is_demo && (
-              <div className="mb-6 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4">
-                <div className="flex gap-3">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-                  <div>
-                    <p className="text-sm font-semibold text-amber-100">Pilot demo listing</p>
-                    <p className="mt-1 text-xs leading-5 text-amber-100/75">
-                      This listing is being used to test the Spacia pilot experience. Confirm availability directly before visiting or paying anyone.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <div className={`rounded-2xl border p-4 ${proofToneClasses.border} ${proofToneClasses.bg}`}>
-                <div className={`mb-2 flex items-center gap-2 ${proofToneClasses.text}`}>
-                  <BadgeCheck className="h-4 w-4" />
-                  <span className="text-sm font-semibold">ProofRank</span>
-                </div>
-                <p className="text-3xl font-bold text-white">{proofRank.score}</p>
-                <p className={`mt-1 text-sm font-semibold ${proofToneClasses.text}`}>{proofRank.tier}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                  <div className={`h-full rounded-full ${proofToneClasses.bar}`} style={{ width: `${proofRank.score}%` }} />
-                </div>
-              </div>
-              <div className={`rounded-2xl border p-4 ${
-                freshness.tone === 'good'
-                  ? 'border-emerald-500/20 bg-emerald-500/5'
-                  : freshness.tone === 'ok'
-                  ? 'border-indigo-500/20 bg-indigo-500/5'
-                  : 'border-amber-500/20 bg-amber-500/5'
-              }`}>
-                <div className="mb-2 flex items-center gap-2 text-emerald-300">
-                  <Clock className="h-4 w-4" />
-                  <span className="text-sm font-semibold">No ghost listing</span>
-                </div>
-                <p className="text-sm font-semibold text-white">{freshness.label}</p>
-                <p className="mt-1 text-xs text-zinc-500">Listings that are not reconfirmed are automatically expired.</p>
-              </div>
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 md:col-span-2">
-                <div className="mb-2 flex items-center gap-2 text-indigo-300">
-                  <MapPin className="h-4 w-4" />
-                  <span className="text-sm font-semibold">Campus route</span>
-                </div>
-                <p className="text-sm text-white">
-                  {listing.nearest_gate || `${listing.nearest_university} campus`}
-                  {listing.transport_cost ? <span className="text-zinc-400"> · about ₦{listing.transport_cost.toLocaleString('en-NG')} transport</span> : null}
-                </p>
-                <p className="mt-2 text-xs leading-5 text-zinc-500">
-                  {listing.route_note || `${listing.distance_minutes} min walk from campus area.`}
-                </p>
-              </div>
-            </div>
-
-            <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <h2 className="font-semibold text-white">Why this ProofRank?</h2>
-                  <p className="mt-1 text-sm leading-5 text-zinc-500">
-                    Spacia scores listings using lister accountability, proof media, fee transparency, availability freshness, reports, and viewing history.
-                  </p>
-                </div>
-                <span className={`w-fit rounded-full border px-3 py-1 text-xs font-semibold ${proofToneClasses.border} ${proofToneClasses.bg} ${proofToneClasses.text}`}>
-                  {proofRank.score}/100
-                </span>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-emerald-300">Positive signals</p>
-                  <div className="space-y-2">
-                    {(proofRank.reasons.length ? proofRank.reasons : ['Basic listing details available']).map((reason) => (
-                      <div key={reason} className="flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-100">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                        {reason}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-300">Caution signals</p>
-                  <div className="space-y-2">
-                    {(proofRank.warnings.length ? proofRank.warnings : ['No major caution signals right now']).map((warning) => (
-                      <div key={warning} className="flex items-start gap-2 rounded-xl border border-amber-500/15 bg-amber-500/5 px-3 py-2 text-sm text-amber-100">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                        {warning}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-zinc-800 py-6">
-              <h2 className="font-semibold text-white mb-4">Move-in cost breakdown</h2>
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {feeRows.map((row) => (
-                    <div key={row.label} className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm">
-                      <span className="text-zinc-400">{row.label}</span>
-                      <span className="font-medium text-white">₦{row.value.toLocaleString('en-NG')}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 flex items-center justify-between border-t border-emerald-500/20 pt-4">
-                  <span className="text-sm font-semibold text-emerald-300">Total before move-in</span>
-                  <span className="text-xl font-bold text-white">₦{totalMoveInCost.toLocaleString('en-NG')}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick facts */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-4 border-t border-zinc-800">
-              {[
-                { label: 'Bathroom', value: listing.bathroom_type === 'private' ? 'Private' : 'Shared' },
-                { label: 'Furnishing', value: listing.furnishing.replace('_', '-') },
-                { label: 'Gender', value: GENDER_LABELS[listing.gender_policy] ?? listing.gender_policy },
-                { label: 'Rooms left', value: String(listing.rooms_available) },
-              ].map(({ label, value }) => (
-                <div key={label} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3 text-center">
-                  <p className="text-xs text-zinc-500 mb-1">{label}</p>
-                  <p className="text-sm font-medium text-white capitalize">{value}</p>
+            <dl className="mt-8 grid grid-cols-2 border-y border-line sm:grid-cols-3 xl:grid-cols-6">
+              {facts.map((f, i) => (
+                <div key={f.label} className={`py-4 pr-4 ${i % 2 === 1 ? 'pl-4 sm:pl-0' : ''} ${i > 0 ? 'xl:border-l xl:border-line xl:pl-4' : ''} ${i >= 2 ? 'border-t border-line sm:border-t-0' : ''} ${i >= 3 ? 'sm:border-t xl:border-t-0' : ''}`}>
+                  <dt className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">{f.label}</dt>
+                  <dd className={`mt-1.5 text-lg font-semibold tracking-[-0.02em] text-ink ${f.cap ? 'capitalize' : ''}`}>{f.value}</dd>
+                  {f.sub && <dd className="font-label text-[10px] uppercase tracking-[0.08em] text-ink-muted">{f.sub}</dd>}
                 </div>
               ))}
-            </div>
+            </dl>
 
-            {/* Amenities */}
-            {listing.amenities.length > 0 && (
-              <div className="border-t border-zinc-800 py-6">
-                <h2 className="font-semibold text-white mb-4">Amenities</h2>
-                <div className="grid grid-cols-2 gap-3">
-                  {listing.amenities.map((a) => {
-                    const Icon = AMENITY_ICONS[a] ?? Shield
-                    return (
-                      <div key={a} className="flex items-center gap-2 text-sm text-zinc-300">
-                        <Icon className="w-4 h-4 text-indigo-400" />
-                        {a}
-                      </div>
-                    )
-                  })}
+            {(listing.status === 'flagged' || (trust?.unresolved_reports ?? 0) > 0) && (
+              <Notice tone="bad" title={listing.status === 'flagged' ? 'This listing is flagged for review' : 'This listing has an open report'}>
+                Check the lister profile and avoid any payment until the issue is cleared.
+              </Notice>
+            )}
+            {listing.is_demo && (
+              <Notice tone="warn" title="Pilot demo listing">
+                Used to test the Spacia pilot. Confirm availability directly before visiting or paying anyone.
+              </Notice>
+            )}
+          </header>
+
+          {/* Sticky price and actions */}
+          <aside id="enquire" className="min-w-0 scroll-mt-24 lg:col-span-4 lg:col-start-9 lg:row-span-2">
+            <div className="lg:sticky lg:top-[92px]">
+              <div className="rounded-[20px] border border-line bg-paper-2/60 p-5 sm:p-6">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Rent per year</p>
+                  <p className="flex items-center gap-1.5 font-label text-[10px] uppercase tracking-[0.1em]" style={{ color: TONE_COLOR[fresh.tone] }}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" /> {fresh.label}
+                  </p>
+                </div>
+                <p className="mt-2 text-[clamp(2.4rem,3.6vw,3.25rem)] font-semibold leading-none tracking-[-0.05em] tabular-nums text-ink">{naira(listing.price_per_year)}</p>
+                <a href="#cost" className="mt-3 flex items-baseline gap-2 font-label text-[11px] uppercase tracking-[0.06em] text-ink-muted hover:text-ink">
+                  <span className="shrink-0">Total move-in</span>
+                  <span className="min-w-4 flex-1 translate-y-[-3px] border-b border-dotted border-current opacity-50" aria-hidden="true" />
+                  <span className="shrink-0 tabular-nums text-ink">{naira(totalMoveInCost)}</span>
+                </a>
+                <div className="mt-6">{actionPanel}</div>
+              </div>
+            </div>
+          </aside>
+
+          {/* Sections */}
+          <div className="min-w-0 lg:col-span-7">
+            <Section id="cost" tag={tag()} title={<>Every naira, <em className="font-editorial font-normal italic text-[var(--mo-signal)]">upfront</em>.</>}>
+              <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <p className="max-w-sm text-ink-muted">
+                  Rent and every fee the lister has declared, with the total you pay before you get the keys. Anything else asked for later is worth reporting.
+                </p>
+                <SfFeeReceipt title={listing.title} rows={feeRows} total={totalMoveInCost} />
+              </div>
+            </Section>
+
+            <Section id="walk" tag={tag()} title={<>The walk <em className="font-editorial font-normal italic text-[var(--mo-signal)]">to</em> {listing.nearest_university}.</>}>
+              <dl className="grid gap-px overflow-hidden rounded-[16px] border border-line bg-[var(--sp-line)] sm:grid-cols-3">
+                <Spec label="Nearest gate" value={gate} />
+                <Spec label="On foot" value={`${listing.distance_minutes} min`} />
+                <Spec label="Transport" value={listing.transport_cost ? `About ${naira(listing.transport_cost)}` : 'Walkable'} />
+              </dl>
+              {listing.route_note && <p className="mt-4 max-w-xl text-ink-muted">{listing.route_note}</p>}
+            </Section>
+
+            <Section id="proof" tag={tag()} title={<>What&apos;s <em className="font-editorial font-normal italic text-[var(--mo-signal)]">been</em> checked.</>}>
+              <div className="grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:gap-12">
+                <div>
+                  <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">ProofRank</p>
+                  <p className="mt-1 text-[5.5rem] font-semibold leading-[0.85] tracking-[-0.06em] tabular-nums text-ink">{proofRank.score}</p>
+                  <p className="mt-2 font-editorial text-2xl italic" style={{ color: proofRankTone === 'ok' ? 'var(--mo-signal)' : TONE_COLOR[proofRankTone] }}>{proofRank.tier}</p>
+                  <div className="mt-3 h-1 w-40 overflow-hidden rounded-full bg-[var(--sp-line)]">
+                    <motion.div className="h-full origin-left rounded-full bg-[var(--mo-signal)]" initial={{ scaleX: 0 }} whileInView={{ scaleX: proofRank.score / 100 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Shown in photos</p>
+                  <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+                    {proofRows.map((item) => {
+                      const shown = Boolean(listing.room_proof?.[item.key])
+                      return (
+                        <li key={item.key} className={`flex items-center gap-3 border-b border-line py-2.5 text-[15px] ${shown ? 'text-ink' : 'text-ink-muted line-through decoration-ink-muted/40'}`}>
+                          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${shown ? 'bg-[var(--mo-signal)] text-[var(--mo-on-signal)]' : 'border border-line'}`} aria-hidden="true">
+                            {shown && <Check className="h-3 w-3" strokeWidth={3} />}
+                          </span>
+                          {item.label}
+                          <span className="sr-only">{shown ? 'shown' : 'not shown'}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
               </div>
-            )}
 
-            <div className="border-t border-zinc-800 py-6">
-              <h2 className="font-semibold text-white mb-4">Room proof checklist</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {proofRows.map((item) => {
-                  const shown = Boolean(listing.room_proof?.[item.key])
-                  const Icon = shown ? CheckCircle2 : Circle
-                  return (
-                    <div key={item.key} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${shown ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-300' : 'border-zinc-800 bg-zinc-900 text-zinc-500'}`}>
-                      <Icon className="h-4 w-4" />
-                      {item.label}
-                    </div>
-                  )
-                })}
+              <div className="mt-8 grid gap-6 sm:grid-cols-2">
+                <SignalList title="In its favour" tone="good" items={proofRank.reasons.length ? proofRank.reasons : ['Basic listing details available']} />
+                <SignalList title="Worth checking" tone="warn" items={proofRank.warnings.length ? proofRank.warnings : ['No major caution signals right now']} />
               </div>
               {listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' && (
-                <div className={`mt-4 rounded-2xl border p-4 ${
-                  listing.ai_proof.status === 'pass'
-                    ? 'border-emerald-500/25 bg-emerald-500/5'
-                    : listing.ai_proof.status === 'fail'
-                    ? 'border-red-500/25 bg-red-500/5'
-                    : 'border-amber-500/25 bg-amber-500/5'
-                }`}>
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-950/70 text-indigo-300">
-                      <Bot className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white">AI Proof score: {listing.ai_proof.score}/100</p>
-                      <p className="mt-1 text-xs leading-5 text-zinc-400">{listing.ai_proof.summary}</p>
-                      {Boolean(listing.ai_proof.warnings?.length) && (
-                        <p className="mt-2 text-xs text-amber-200">
-                          Needs review: {listing.ai_proof.warnings?.slice(0, 2).join('; ')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                <p className="mt-6 border-t border-line pt-4 text-sm leading-6 text-ink-muted">
+                  <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink">Photo check {listing.ai_proof.score}/100</span>
+                  {listing.ai_proof.summary ? ` · ${listing.ai_proof.summary}` : ''}
+                  {Boolean(listing.ai_proof.warnings?.length) && (
+                    <span className="block" style={{ color: 'var(--ls-warn)' }}>Needs review: {listing.ai_proof.warnings?.slice(0, 2).join('; ')}</span>
+                  )}
+                </p>
               )}
-            </div>
+            </Section>
 
-            {/* House rules */}
-            {listing.house_rules && (
-              <div className="border-t border-zinc-800 py-6">
-                <h2 className="font-semibold text-white mb-3">House rules</h2>
-                <p className="text-zinc-400 text-sm leading-relaxed whitespace-pre-line">{listing.house_rules}</p>
-              </div>
+            {(listing.amenities.length > 0 || listing.house_rules) && (
+              <Section id="place" tag={tag()} title={<>The <em className="font-editorial font-normal italic text-[var(--mo-signal)]">place</em>.</>}>
+                {listing.amenities.length > 0 && (
+                  <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+                    {listing.amenities.map((a) => {
+                      const Icon = AMENITY_ICONS[a] ?? Shield
+                      return (
+                        <li key={a} className="flex items-center gap-3 border-b border-line py-3 text-[15px] text-ink">
+                          <Icon className="h-4 w-4 text-[var(--mo-signal)]" aria-hidden="true" />
+                          {a}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+                {listing.house_rules && (
+                  <div className="mt-8">
+                    <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">House rules</p>
+                    <p className="mt-3 max-w-2xl whitespace-pre-line leading-7 text-ink">{listing.house_rules}</p>
+                  </div>
+                )}
+              </Section>
             )}
 
-            {/* Landlord */}
-            <div className="border-t border-zinc-800 py-6">
-              <h2 className="font-semibold text-white mb-3">Lister accountability</h2>
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 bg-zinc-800 rounded-full flex items-center justify-center text-sm font-medium text-white">
-                      {listing.landlord_id?.full_name?.[0] ?? 'L'}
-                    </div>
-                    <div>
-                      <Link
-                        href={`/listers/${listing.landlord_id._id}`}
-                        className="text-sm font-medium text-white transition-colors hover:text-indigo-300"
-                      >
-                        {listing.landlord_id?.full_name}
-                      </Link>
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        {verified ? (
-                          <span className="text-xs text-green-400 flex items-center gap-1"><Shield className="w-3 h-3" />Verified lister</span>
-                        ) : (
-                          <span className="text-xs text-amber-300 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />Not verified yet</span>
-                        )}
-                        {listing.lister_type && <span className="text-xs text-zinc-500">{LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</span>}
-                      </div>
-                    </div>
-                  </div>
-                  {trust && (
-                    <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 px-4 py-3 text-left sm:text-right">
-                      <p className="text-xs text-indigo-300">Lister trust score</p>
-                      <p className="text-2xl font-bold text-white">{trust.trust_score}%</p>
-                    </div>
-                  )}
-                </div>
-
-                {trust && (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-4">
-                    <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-                      <p className="text-xs text-zinc-500">Rating</p>
-                      <p className="mt-1 text-sm font-semibold text-white">{trust.rating ? `${trust.rating}/5` : 'No ratings yet'}</p>
-                    </div>
-                    <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-                      <p className="text-xs text-zinc-500">Confirmed viewings</p>
-                      <p className="mt-1 text-sm font-semibold text-white">{trust.confirmed_viewings}</p>
-                    </div>
-                    <div className={`rounded-xl border p-3 ${(trust.unresolved_reports ?? 0) === 0 ? 'border-emerald-500/20 bg-emerald-500/5' : 'border-red-500/20 bg-red-500/5'}`}>
-                      <p className="text-xs text-zinc-500">Open reports</p>
-                      <p className={`mt-1 text-sm font-semibold ${(trust.unresolved_reports ?? 0) === 0 ? 'text-emerald-300' : 'text-red-300'}`}>{trust.unresolved_reports}</p>
-                    </div>
-                    <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-                      <p className="text-xs text-zinc-500">Active listings</p>
-                      <p className="mt-1 text-sm font-semibold text-white">{trust.active_listings}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Reviews */}
-            <div className="border-t border-zinc-800 py-6">
-              <div className="flex items-center justify-between mb-5">
-                <h2 className="font-semibold text-white">
-                  Reviews {reviews.length > 0 && <span className="text-zinc-500 font-normal text-sm">({reviews.length})</span>}
-                </h2>
-                {user?.role === 'student' && !alreadyReviewed && !showReviewForm && (
-                  <button
-                    onClick={() => setShowReviewForm(true)}
-                    className="text-sm text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
-                  >
-                    Write a review
-                  </button>
-                )}
-              </div>
-
-              {showReviewForm && (
-                <form onSubmit={handleReviewSubmit} className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 mb-6 space-y-4">
+            <Section id="lister" tag={tag()} title={<>Who&apos;s <em className="font-editorial font-normal italic text-[var(--mo-signal)]">behind</em> it.</>}>
+              <div className="flex flex-wrap items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-xl font-semibold text-paper">
+                    {listing.landlord_id?.full_name?.[0] ?? 'L'}
+                  </span>
                   <div>
-                    <p className="text-sm font-medium text-zinc-300 mb-2">Overall rating</p>
-                    <StarRow value={newReview.rating} onChange={(v) => setNewReview((r) => ({ ...r, rating: v }))} />
+                    <Link href={`/listers/${listing.landlord_id._id}`} className="text-xl font-semibold tracking-[-0.02em] text-ink decoration-[var(--mo-signal)] decoration-2 underline-offset-4 hover:underline">
+                      {listing.landlord_id?.full_name}
+                    </Link>
+                    <p className="mt-1 font-label text-[11px] uppercase tracking-[0.1em]" style={{ color: verified ? 'var(--ls-good)' : 'var(--ls-warn)' }}>
+                      {verified ? 'Verified' : 'Not verified yet'}
+                      {listing.lister_type && <span className="text-ink-muted"> · {LISTER_LABELS[listing.lister_type] ?? listing.lister_type}</span>}
+                    </p>
+                  </div>
+                </div>
+                {trust && (
+                  <p className="text-right">
+                    <span className="block font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Lister trust</span>
+                    <span className="text-4xl font-semibold tracking-[-0.04em] tabular-nums text-ink">{trust.trust_score}%</span>
+                  </p>
+                )}
+              </div>
+              {trust && (
+                <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[16px] border border-line bg-[var(--sp-line)] sm:grid-cols-4">
+                  <Spec label="Rating" value={trust.rating ? `${trust.rating}/5` : 'None yet'} />
+                  <Spec label="Viewings done" value={String(trust.confirmed_viewings)} />
+                  <Spec label="Open reports" value={String(trust.unresolved_reports)} tone={(trust.unresolved_reports ?? 0) === 0 ? 'good' : 'bad'} />
+                  <Spec label="Active listings" value={String(trust.active_listings)} />
+                </dl>
+              )}
+            </Section>
+
+            <Section id="reviews" tag={tag()} title={<>From <em className="font-editorial font-normal italic text-[var(--mo-signal)]">students</em>.</>} action={
+              user?.role === 'student' && !alreadyReviewed && !showReviewForm ? (
+                <button type="button" onClick={() => setShowReviewForm(true)} className="font-label text-[11px] uppercase tracking-[0.12em] text-[var(--mo-signal)] hover:underline">[Write a review]</button>
+              ) : null
+            }>
+              {showReviewForm && (
+                <form onSubmit={handleReviewSubmit} className="mb-8 space-y-5 rounded-[20px] border border-line p-5 sm:p-6">
+                  <div>
+                    <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Overall</p>
+                    <div className="mt-2"><StarRow value={newReview.rating} onChange={(v) => setNewReview((r) => ({ ...r, rating: v }))} /></div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     {SUB_RATINGS.map(({ key, label }) => (
                       <div key={key}>
-                        <p className="text-xs text-zinc-400 mb-1">{label}</p>
-                        <StarRow value={newReview[key]} onChange={(v) => setNewReview((r) => ({ ...r, [key]: v }))} />
+                        <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">{label}</p>
+                        <div className="mt-2"><StarRow value={newReview[key]} onChange={(v) => setNewReview((r) => ({ ...r, [key]: v }))} /></div>
                       </div>
                     ))}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300">
-                      <input
-                        type="checkbox"
-                        checked={newReview.room_matched_photos}
-                        onChange={(e) => setNewReview((r) => ({ ...r, room_matched_photos: e.target.checked }))}
-                        className="h-4 w-4 accent-indigo-500"
-                      />
-                      Room matched photos
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300">
-                      <input
-                        type="checkbox"
-                        checked={newReview.safe_area}
-                        onChange={(e) => setNewReview((r) => ({ ...r, safe_area: e.target.checked }))}
-                        className="h-4 w-4 accent-indigo-500"
-                      />
-                      Area felt safe
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-300">
-                      <input
-                        type="checkbox"
-                        checked={newReview.hidden_fees_reported}
-                        onChange={(e) => setNewReview((r) => ({ ...r, hidden_fees_reported: e.target.checked }))}
-                        className="h-4 w-4 accent-indigo-500"
-                      />
-                      Hidden fees requested
-                    </label>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-6">
+                    <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" className="ls-check" checked={newReview.room_matched_photos} onChange={(e) => setNewReview((r) => ({ ...r, room_matched_photos: e.target.checked }))} /> Room matched photos</label>
+                    <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" className="ls-check" checked={newReview.safe_area} onChange={(e) => setNewReview((r) => ({ ...r, safe_area: e.target.checked }))} /> Area felt safe</label>
+                    <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" className="ls-check" checked={newReview.hidden_fees_reported} onChange={(e) => setNewReview((r) => ({ ...r, hidden_fees_reported: e.target.checked }))} /> Hidden fees requested</label>
                   </div>
-                  <div>
-                    <textarea
-                      rows={3}
-                      placeholder="Share your experience with this property…"
-                      value={newReview.comment}
-                      onChange={(e) => setNewReview((r) => ({ ...r, comment: e.target.value }))}
-                      className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                    />
-                  </div>
-                  {reviewError && <p className="text-sm text-red-400">{reviewError}</p>}
+                  <textarea rows={3} placeholder="How was the room, the lister and the area?" value={newReview.comment} onChange={(e) => setNewReview((r) => ({ ...r, comment: e.target.value }))} className="ls-box resize-none" />
+                  {reviewError && <p className="text-sm" style={{ color: 'var(--ls-bad)' }}>{reviewError}</p>}
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => setShowReviewForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">
-                      Cancel
-                    </button>
-                    <button type="submit" disabled={submittingReview} className="flex-1 bg-indigo-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50">
-                      {submittingReview ? 'Submitting…' : 'Submit review'}
-                    </button>
+                    <button type="button" onClick={() => setShowReviewForm(false)} className="flex-1 rounded-full border border-line py-2.5 text-sm text-ink hover:border-ink">Cancel</button>
+                    <button type="submit" disabled={submittingReview} className="flex-1 rounded-full bg-[var(--mo-signal)] py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] disabled:opacity-50">{submittingReview ? 'Submitting…' : 'Submit review'}</button>
                   </div>
                 </form>
               )}
 
               {reviews.length === 0 ? (
-                <p className="text-zinc-500 text-sm">No reviews yet. Be the first to leave one.</p>
+                <p className="text-ink-muted">No reviews yet. Students who view this room can leave one.</p>
               ) : (
-                <div className="space-y-5">
+                <ul>
                   {reviews.map((r) => (
-                    <div key={r._id} className="border-b border-zinc-800 pb-5 last:border-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-medium text-white">
-                            {r.student_id.full_name[0]}
-                          </div>
-                          <span className="text-sm font-medium text-white">{r.student_id.full_name}</span>
-                        </div>
-                        <span className="text-xs text-zinc-500">{new Date(r.createdAt).toLocaleDateString('en-NG', { month: 'short', year: 'numeric' })}</span>
+                    <li key={r._id} className="border-t border-line py-6 first:border-t-0 first:pt-0">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <p className="font-semibold text-ink">{r.student_id.full_name}</p>
+                        <p className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">{new Date(r.createdAt).toLocaleDateString('en-NG', { month: 'short', year: 'numeric' })}</p>
                       </div>
-                      <StarRow value={r.rating} />
-                      <p className="text-sm text-zinc-400 mt-2 leading-relaxed">{r.comment}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] ${r.room_matched_photos === false ? 'bg-amber-500/10 text-amber-300' : 'bg-green-500/10 text-green-300'}`}>
-                          {r.room_matched_photos === false ? 'Photos did not match' : 'Room matched photos'}
-                        </span>
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] ${r.safe_area === false ? 'bg-red-500/10 text-red-300' : 'bg-green-500/10 text-green-300'}`}>
-                          {r.safe_area === false ? 'Safety concern' : 'Safe area'}
-                        </span>
-                        {r.hidden_fees_reported && (
-                          <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-[11px] text-red-300">
-                            Hidden fees reported
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex gap-4 mt-3">
+                      <div className="mt-2"><StarRow value={r.rating} /></div>
+                      <p className="mt-3 max-w-2xl leading-7 text-ink">{r.comment}</p>
+                      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-label text-[10px] uppercase tracking-[0.1em]">
+                        <span style={{ color: r.room_matched_photos === false ? 'var(--ls-warn)' : 'var(--ls-good)' }}>{r.room_matched_photos === false ? 'Photos did not match' : 'Matched photos'}</span>
+                        <span style={{ color: r.safe_area === false ? 'var(--ls-bad)' : 'var(--ls-good)' }}>{r.safe_area === false ? 'Safety concern' : 'Safe area'}</span>
+                        {r.hidden_fees_reported && <span style={{ color: 'var(--ls-bad)' }}>Hidden fees reported</span>}
                         {SUB_RATINGS.map(({ key, label }) => (
-                          <div key={key} className="text-xs text-zinc-500">
-                            {label}: <span className="text-amber-400">{r[key]}★</span>
-                          </div>
+                          <span key={key} className="text-ink-muted">{label} {r[key]}/5</span>
                         ))}
-                      </div>
-                    </div>
+                      </p>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
-          </div>
-
-          {/* Sidebar */}
-          <div className="w-full shrink-0 lg:w-80">
-            <div className="min-w-0 bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 sticky top-6">
-              {isOwner ? (
-                <>
-                  <h3 className="font-semibold text-white mb-2">This is your listing</h3>
-                  <p className="text-sm text-zinc-400 mb-4">
-                    Students will use this page to message you and request viewings.
-                  </p>
-                  <Link
-                    href={`/dashboard/listings/${listing._id}/edit`}
-                    className="block w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors text-center"
-                  >
-                    Edit listing
-                  </Link>
-                  <Link
-                    href="/dashboard/viewings"
-                    className="mt-3 block w-full border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center"
-                  >
-                    View requests
-                  </Link>
-                </>
-              ) : (
-                <>
-                  {secureStatus === 'secured' ? (
-                    <div className="mb-5 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                        <h3 className="font-semibold text-white">Space secured</h3>
-                      </div>
-                      <p className="text-xs leading-5 text-emerald-100/80">
-                        {securingUnitLabel === 'this apartment' ? 'This apartment is' : 'A room is'} now off the market and held for you. Your ₦{secureDeposit.toLocaleString('en-NG')} deposit is held safely by Spacia — released to the landlord only after you confirm you have moved in, and refunded if the place is not as described.
-                      </p>
-                    </div>
-                  ) : (canSecure || secureStatus === 'taken' || secureStatus === 'verifying') ? (
-                    <div className="mb-5 rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <Lock className="w-4 h-4 text-indigo-300" />
-                        <h3 className="font-semibold text-white">Secure this space</h3>
-                      </div>
-                      <p className="text-xs leading-5 text-zinc-400 mb-3">
-                        Securing takes <span className="text-white font-medium">{securingUnitLabel} off the market</span> and holds it for you — no one else can book it. You pay a <span className="text-white font-medium">₦{secureDeposit.toLocaleString('en-NG')} refundable deposit</span> (2% of the yearly rent), held safely by Spacia. It counts toward your rent, and you get it back if the place is not as described.
-                      </p>
-                      {secureStatus === 'taken' && (
-                        <p className="mb-2 text-xs text-amber-300">This space was just taken — your deposit is being refunded.</p>
-                      )}
-                      {secureError && <p className="mb-2 text-xs text-red-400">{secureError}</p>}
-                      {canSecure && (
-                        <button
-                          onClick={handleSecure}
-                          disabled={securing || secureStatus === 'verifying'}
-                          className="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
-                        >
-                          {securing ? 'Starting…' : secureStatus === 'verifying' ? 'Confirming payment…' : user ? 'Secure this space' : 'Log in to secure'}
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
-
-                  <h3 className="font-semibold text-white mb-4">Interested? Send a message</h3>
-                  <form onSubmit={handleContact} className="space-y-3">
-                    <textarea
-                      rows={4}
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Hi, I'm interested in this property and would like to arrange a viewing…"
-                      className="block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sending || !message.trim()}
-                      className="w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
-                    >
-                      {sending ? 'Sending…' : user ? 'Send message' : 'Log in to contact'}
-                    </button>
-                  </form>
-                  <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2">
-                    <p className="text-xs font-semibold text-amber-200">{riskLevel}</p>
-                    <p className="mt-1 text-[11px] leading-4 text-amber-100/70">
-                      Review the safety check before contacting. Do not pay outside Spacia before inspecting and confirming the room.
-                    </p>
-                  </div>
-
-                  {/* Request viewing */}
-                  <div className="mt-4 pt-4 border-t border-zinc-800">
-                    {viewingSuccess ? (
-                      <div className="flex items-center gap-2 text-green-400 text-sm justify-center py-1">
-                        <CalendarDays className="w-4 h-4" />
-                        Viewing request sent!
-                      </div>
-                    ) : showViewingForm ? (
-                      <form onSubmit={handleViewingRequest} className="space-y-3">
-                        <p className="text-sm font-medium text-white">Request a viewing</p>
-                        <div>
-                          <label className="text-xs text-zinc-400 mb-1 block">Preferred date</label>
-                          <input
-                            type="date"
-                            required
-                            min={new Date().toISOString().split('T')[0]}
-                            value={viewingDate}
-                            onChange={(e) => setViewingDate(e.target.value)}
-                            className="block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
-                          />
-                        </div>
-                        <textarea
-                          rows={2}
-                          placeholder="Any message for the landlord? (optional)"
-                          value={viewingMsg}
-                          onChange={(e) => setViewingMsg(e.target.value)}
-                          className="block w-full max-w-full min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                        />
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2 rounded-lg text-sm hover:bg-zinc-800 transition-colors">
-                            Cancel
-                          </button>
-                          <button type="submit" disabled={submittingViewing} className="flex-1 bg-zinc-700 text-white py-2 rounded-lg text-sm font-medium hover:bg-zinc-600 transition-colors disabled:opacity-50">
-                            {submittingViewing ? 'Sending…' : 'Request'}
-                          </button>
-                        </div>
-                      </form>
-                    ) : canRequestViewing || !user ? (
-                      <button
-                        onClick={startViewingRequest}
-                        className="w-full flex items-center justify-center gap-2 border border-zinc-700 text-zinc-300 py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors"
-                      >
-                        <CalendarDays className="w-4 h-4" />
-                        Request a viewing
-                      </button>
-                    ) : (
-                      <p className="text-center text-sm text-zinc-500">Viewing requests are only available to students.</p>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Report listing */}
-            {user && !isOwner && (
-              <div className="mt-3 text-center">
-                <button
-                  onClick={() => setShowReportModal(true)}
-                  className="text-xs text-zinc-600 hover:text-zinc-400 flex items-center gap-1 mx-auto transition-colors"
-                >
-                  <Flag className="w-3 h-3" />
-                  Report this listing
-                </button>
-              </div>
-            )}
+            </Section>
           </div>
         </div>
+
+        {similar.length > 0 && (
+          <section aria-labelledby="similar" className="mt-8 border-t border-line py-16 lg:py-24">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[+]</span> Also near {listing.nearest_university}</p>
+                <h2 id="similar" className="mt-3 text-[clamp(2.2rem,4.5vw,4rem)] font-semibold leading-[0.95] tracking-[-0.05em] text-ink">
+                  Similar <em className="font-editorial font-normal italic text-[var(--mo-signal)]">rooms</em>.
+                </h2>
+              </div>
+              <Link href={`/listings?university=${encodeURIComponent(listing.nearest_university)}`} className="font-label text-[11px] uppercase tracking-[0.12em] text-ink hover:text-[var(--mo-signal)]">[See all →]</Link>
+            </div>
+            <motion.div
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.15 }}
+              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}
+              className="mt-10 grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {similar.map((l, i) => <SfListingCard key={l._id} listing={l} index={i} />)}
+            </motion.div>
+          </section>
+        )}
       </div>
+
+      {/* Mobile enquiry bar */}
+      {!isOwner && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">{naira(listing.price_per_year)}<span className="text-xs font-normal text-ink-muted"> /yr</span></p>
+              <p className="mt-1 truncate font-label text-[10px] uppercase tracking-[0.08em] text-ink-muted">{naira(totalMoveInCost)} move-in</p>
+            </div>
+            <button type="button" onClick={toggleSave} aria-label={saved ? 'Remove from saved' : 'Save listing'} aria-pressed={saved} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-ink">
+              <Bookmark className={`h-4 w-4 ${saved ? 'fill-[var(--mo-signal)] text-[var(--mo-signal)]' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                startViewingRequest()
+                document.getElementById('enquire')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
+              className="shrink-0 rounded-full bg-[var(--mo-signal)] px-5 py-3 text-sm font-semibold text-[var(--mo-on-signal)]"
+            >
+              Request viewing
+            </button>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence>
       {showSafetyGate && (
@@ -1323,86 +1042,42 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:px-4"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 16 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="w-full max-w-lg rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl shadow-black/40"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="safety-title"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] border border-line bg-paper p-6 text-ink shadow-2xl sm:rounded-[24px]"
           >
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-300">Safety check</p>
-                <h3 className="mt-2 text-xl font-bold text-white">Review before you continue</h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  Spacia uses this check to reduce ghost listings, hidden fees, and unsafe lister interactions.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setShowSafetyGate(false); setPendingSafetyAction(null) }}
-                className="rounded-full border border-zinc-700 p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
-                aria-label="Close safety check"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="flex items-start justify-between gap-4">
+              <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[!]</span> Before you continue</p>
+              <button type="button" onClick={() => { setShowSafetyGate(false); setPendingSafetyAction(null) }} className="font-label text-[11px] uppercase tracking-[0.12em] text-ink-muted hover:text-ink" aria-label="Close safety check">[X]</button>
             </div>
-
-            <div className={`mb-4 rounded-2xl border p-4 ${
-              riskLevel === 'Lower risk'
-                ? 'border-emerald-500/25 bg-emerald-500/5'
-                : riskLevel === 'Review carefully'
-                ? 'border-amber-500/25 bg-amber-500/5'
-                : 'border-red-500/25 bg-red-500/5'
-            }`}>
-              <p className="text-sm font-semibold text-white">{riskLevel}</p>
-              <p className="mt-1 text-xs leading-5 text-zinc-400">
-                Total move-in shown: NGN {totalMoveInCost.toLocaleString('en-NG')}. Confirm this exact amount before paying anything.
-              </p>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
+            <h3 id="safety-title" className="mt-3 text-3xl font-semibold leading-[1] tracking-[-0.04em]">
+              <span style={{ color: TONE_COLOR[riskTone] }}>{riskLevel}</span>.
+            </h3>
+            <p className="mt-3 text-ink-muted">
+              Total move-in shown is <span className="font-semibold text-ink">{naira(totalMoveInCost)}</span>. Confirm this exact amount before paying anything.
+            </p>
+            <ul className="mt-5 border-t border-line">
               {riskFlags.map((flag) => (
-                <div
-                  key={flag.label}
-                  className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
-                    flag.tone === 'good'
-                      ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-200'
-                      : flag.tone === 'bad'
-                      ? 'border-red-500/20 bg-red-500/5 text-red-200'
-                      : 'border-amber-500/20 bg-amber-500/5 text-amber-200'
-                  }`}
-                >
-                  {flag.tone === 'good' ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-                  <span>{flag.label}</span>
-                </div>
+                <li key={flag.label} className="flex items-center gap-3 border-b border-line py-2.5 text-[15px]">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_COLOR[flag.tone] }} aria-hidden="true" />
+                  {flag.label}
+                </li>
               ))}
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-4">
-              <p className="text-sm font-semibold text-red-200">Payment warning</p>
-              <p className="mt-1 text-xs leading-5 text-red-100/80">
-                Do not pay inspection, agency, agreement, caution, or booking fees outside Spacia before you inspect the exact room and confirm the lister.
-              </p>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => { setShowSafetyGate(false); setPendingSafetyAction(null) }}
-                className="flex-1 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={continueAfterSafetyGate}
-                className="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
-              >
-                I understand, continue
-              </button>
+            </ul>
+            <p className="mt-5 rounded-[14px] border p-4 text-sm leading-6" style={{ borderColor: 'var(--ls-bad)', color: 'var(--sp-ink)' }}>
+              <span className="font-semibold" style={{ color: 'var(--ls-bad)' }}>Don&apos;t pay outside Spacia</span> for inspection, agency, agreement, caution or booking until you have seen the exact room and confirmed the lister.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
+              <button type="button" onClick={() => { setShowSafetyGate(false); setPendingSafetyAction(null) }} className="flex-1 rounded-full border border-line py-3 text-sm font-medium text-ink hover:border-ink">Cancel</button>
+              <button type="button" onClick={continueAfterSafetyGate} className="flex-1 rounded-full bg-[var(--mo-signal)] py-3 text-sm font-semibold text-[var(--mo-on-signal)]">I understand, continue</button>
             </div>
           </motion.div>
         </motion.div>
@@ -1416,63 +1091,49 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 px-4"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:px-4"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 16 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Report listing"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-md rounded-t-[24px] border border-line bg-paper p-6 text-ink sm:rounded-[24px]"
           >
             {reportDone ? (
-              <div className="text-center py-4">
-                <p className="text-white font-semibold mb-1">Report submitted</p>
-                <p className="text-zinc-400 text-sm mb-4">Our team will review it shortly. Thanks for keeping Spacia safe.</p>
-                <button onClick={() => { setShowReportModal(false); setReportDone(false) }} className="bg-zinc-800 text-white px-5 py-2 rounded-xl text-sm hover:bg-zinc-700 transition-colors">
-                  Close
-                </button>
+              <div className="py-2">
+                <p className="text-2xl font-semibold tracking-[-0.03em]">Report sent.</p>
+                <p className="mt-2 text-ink-muted">Our team will review it shortly. Thanks for keeping Spacia safe.</p>
+                <button type="button" onClick={() => { setShowReportModal(false); setReportDone(false) }} className="mt-6 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-paper">Close</button>
               </div>
             ) : (
               <form onSubmit={handleReport}>
-                <h3 className="font-semibold text-white mb-4">Report listing</h3>
-                <div className="space-y-3 mb-4">
-                  <div>
-                    <label className="text-xs text-zinc-400 mb-1 block">Reason</label>
-                    <select
-                      required
-                      value={reportReason}
-                      onChange={(e) => setReportReason(e.target.value)}
-                      className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">Select a reason</option>
-                      <option value="scam">Scam / fraud</option>
-                      <option value="hidden_fee">Hidden agency/agreement fee</option>
-                      <option value="wrong_location">Wrong location</option>
-                      <option value="already_rented">Already rented</option>
-                      <option value="unsafe_agent">Unsafe or suspicious agent</option>
-                      <option value="price_changed">Price changed after contact</option>
-                      <option value="photos_dont_match">Photos do not match the room</option>
-                      <option value="fake_listing">Fake or duplicate listing</option>
-                      <option value="misleading">Misleading information</option>
-                      <option value="harassment">Harassment</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                  <textarea
-                    rows={3}
-                    placeholder="Additional details (optional)"
-                    value={reportDetails}
-                    onChange={(e) => setReportDetails(e.target.value)}
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                  />
+                <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[!]</span> Report listing</p>
+                <h3 className="mt-3 text-2xl font-semibold tracking-[-0.03em]">What&apos;s wrong?</h3>
+                <div className="mt-5 space-y-3">
+                  <select required value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="ls-box" aria-label="Reason">
+                    <option value="">Select a reason</option>
+                    <option value="scam">Scam / fraud</option>
+                    <option value="hidden_fee">Hidden agency/agreement fee</option>
+                    <option value="wrong_location">Wrong location</option>
+                    <option value="already_rented">Already rented</option>
+                    <option value="unsafe_agent">Unsafe or suspicious agent</option>
+                    <option value="price_changed">Price changed after contact</option>
+                    <option value="photos_dont_match">Photos do not match the room</option>
+                    <option value="fake_listing">Fake or duplicate listing</option>
+                    <option value="misleading">Misleading information</option>
+                    <option value="harassment">Harassment</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <textarea rows={3} placeholder="Details (optional)" value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} className="ls-box resize-none" />
                 </div>
-                <div className="flex gap-3">
-                  <button type="button" onClick={() => setShowReportModal(false)} className="flex-1 border border-zinc-700 text-zinc-400 py-2.5 rounded-xl text-sm hover:bg-zinc-800 transition-colors">
-                    Cancel
-                  </button>
-                  <button type="submit" disabled={submittingReport || !reportReason} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-red-500 transition-colors disabled:opacity-50">
-                    {submittingReport ? 'Submitting…' : 'Submit report'}
+                <div className="mt-5 flex gap-2">
+                  <button type="button" onClick={() => setShowReportModal(false)} className="flex-1 rounded-full border border-line py-2.5 text-sm text-ink hover:border-ink">Cancel</button>
+                  <button type="submit" disabled={submittingReport || !reportReason} className="flex-1 rounded-full py-2.5 text-sm font-semibold text-white disabled:opacity-50" style={{ background: 'var(--ls-bad)' }}>
+                    {submittingReport ? 'Sending…' : 'Send report'}
                   </button>
                 </div>
               </form>
@@ -1481,6 +1142,61 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         </motion.div>
       )}
       </AnimatePresence>
-    </motion.div>
+    </div>
+  )
+}
+
+function Section({ id, tag, title, action, children }: { id: string; tag: string; title: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 border-t border-line py-12 first:border-t-0 first:pt-2 lg:py-16">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">{tag}</span></p>
+          <h2 id={`${id}-title`} className="mt-3 text-[clamp(2rem,3.6vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.045em] text-ink">{title}</h2>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Spec({ label, value, tone }: { label: string; value: string; tone?: Tone }) {
+  return (
+    <div className="bg-paper p-4">
+      <dt className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">{label}</dt>
+      <dd className="mt-1.5 text-lg font-semibold tracking-[-0.02em]" style={{ color: tone ? TONE_COLOR[tone] : 'var(--sp-ink)' }}>{value}</dd>
+    </div>
+  )
+}
+
+function Badge({ children, tone }: { children: React.ReactNode; tone?: Tone }) {
+  return (
+    <li className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 font-label text-[10px] uppercase tracking-[0.1em] text-ink">
+      {tone && <span className="h-1.5 w-1.5 rounded-full" style={{ background: TONE_COLOR[tone] }} aria-hidden="true" />}
+      {children}
+    </li>
+  )
+}
+
+function Notice({ tone, title, children }: { tone: Tone; title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-6 border-l-2 py-1 pl-4" style={{ borderColor: TONE_COLOR[tone] }}>
+      <p className="font-semibold" style={{ color: TONE_COLOR[tone] }}>{title}</p>
+      <p className="mt-1 text-sm leading-6 text-ink-muted">{children}</p>
+    </div>
+  )
+}
+
+function SignalList({ title, tone, items }: { title: string; tone: Tone; items: string[] }) {
+  return (
+    <div>
+      <p className="font-label text-[10px] uppercase tracking-[0.14em]" style={{ color: TONE_COLOR[tone] }}>{tone === 'good' ? '+' : '!'} {title}</p>
+      <ul className="mt-2">
+        {items.map((item) => (
+          <li key={item} className="border-b border-line py-2.5 text-[15px] leading-6 text-ink">{item}</li>
+        ))}
+      </ul>
+    </div>
   )
 }

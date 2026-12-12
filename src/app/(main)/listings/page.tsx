@@ -4,8 +4,12 @@ import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, SlidersHorizontal } from 'lucide-react'
-import ListingCard, { ListingData } from '@/components/listings/ListingCard'
-import FilterPanel, { Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
+import type { ListingData } from '@/components/listings/ListingCard'
+import { type Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
+import SfListingCard, { SfCardSkeleton } from '@/components/listings/sf/SfListingCard'
+import SfFilters, { UNIVERSITIES } from '@/components/listings/sf/SfFilters'
+import RevealLines, { Em } from '@/components/landing/RevealLines'
+import { SCHOOLS } from '@/lib/schools'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 
@@ -24,20 +28,6 @@ const QUICK_GATES: Record<string, string[]> = {
   ABU: ['Samaru Gate', 'Kongo Campus'],
   OAU: ['Campus Gate', 'Mayfair'],
   UNN: ['Main Gate', 'Odenigwe'],
-}
-
-function CardSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-      <div className="skeleton h-48 rounded-none sm:h-44" />
-      <div className="p-4 space-y-2.5">
-        <div className="skeleton h-3 w-1/3" />
-        <div className="skeleton h-4 w-2/3" />
-        <div className="skeleton h-3 w-1/2" />
-        <div className="skeleton h-3 w-1/4 mt-3" />
-      </div>
-    </div>
-  )
 }
 
 function ListingsContent() {
@@ -145,103 +135,105 @@ function ListingsContent() {
   const quickGates = debouncedFilters.university
     ? QUICK_GATES[debouncedFilters.university] ?? []
     : ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba', 'Agbowo']
+  const school = Object.values(SCHOOLS).find((s) => s.code === debouncedFilters.university)
+
+  function pickSchool(code: string) {
+    handleFilterChange({ ...filters, university: code, nearest_gate: '' })
+  }
+
+  // Filters without the school, which has its own row above.
+  const sheetCount = activeFilterCount - (debouncedFilters.university ? 1 : 0)
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="border-b border-zinc-800 bg-zinc-900 px-4 py-4 sm:px-6">
-        <div className="mx-auto max-w-7xl">
-          <motion.div
-            className="mb-4"
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-          >
-            <h1 className="text-xl font-semibold text-white sm:text-2xl">Find student rooms</h1>
-            <p className="mt-1 text-sm text-zinc-500">Browse verified spaces, real fees, and campus distance before you call anyone.</p>
-          </motion.div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
-          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3">
-            <Search className="w-4 h-4 text-zinc-500 shrink-0" />
-            <input
-              type="text"
-              placeholder="Search university, area, or room type"
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-zinc-500 outline-none"
+    <div className="min-h-screen">
+      <section className="mx-auto max-w-[1600px] px-4 pb-8 pt-10 sm:px-6 lg:px-10 lg:pb-10 lg:pt-16">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-x-10">
+          <div className="lg:col-span-8">
+            <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+              <span className="text-[var(--mo-signal)]">[01]</span> Rooms · {school ? school.name : 'All schools'}
+            </p>
+            <RevealLines
+              as="h1"
+              immediate
+              key={school?.code ?? 'all'}
+              className="mt-4 font-display text-[clamp(3rem,7.5vw,7.5rem)] font-semibold leading-[0.9] tracking-[-0.055em] text-ink"
+              lines={[
+                'Rooms near',
+                <span key="em">
+                  <Em><span className="text-[var(--mo-signal)]">{school ? school.code : 'campus'}</span></Em>.
+                </span>,
+              ]}
             />
           </div>
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className="relative flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800 sm:w-auto lg:hidden"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            Filters
-            {activeFilterCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-indigo-600 text-white text-[10px] rounded-full flex items-center justify-center">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
+          <div className="lg:col-span-4">
+            <p className="max-w-sm text-base leading-7 text-ink-muted lg:ml-auto">
+              Exact rent and every fee, the walk to your gate, and who is behind each listing.
+            </p>
           </div>
         </div>
-      </div>
 
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:gap-6 lg:py-6">
-        <aside className="w-full shrink-0 lg:w-64">
-          {/* Mobile: animated slide */}
-          <AnimatePresence initial={false}>
-            {showFilters && (
-              <motion.div
-                key="filter-mobile"
-                initial={{ opacity: 0, height: 0, y: -8 }}
-                animate={{ opacity: 1, height: 'auto', y: 0 }}
-                exit={{ opacity: 0, height: 0, y: -8 }}
-                transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
-                className="overflow-hidden lg:hidden"
-              >
-                <FilterPanel
-                  filters={filters}
-                  onChange={handleFilterChange}
-                  onPriceChange={handlePriceChange}
-                  onClear={clearFilters}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {/* Desktop: always visible */}
-          <div className="hidden lg:block">
-            <FilterPanel
-              filters={filters}
-              onChange={handleFilterChange}
-              onPriceChange={handlePriceChange}
-              onClear={clearFilters}
+        <div className="mt-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
+          <label className="flex min-w-0 items-center gap-4 border-b border-ink pb-3 transition-colors focus-within:border-[var(--mo-signal)]">
+            <Search className="h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <span className="sr-only">Search rooms</span>
+            <input
+              type="text"
+              placeholder="School, area, gate or room type"
+              value={search}
+              onChange={(e) => handleSearch(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-xl tracking-[-0.02em] text-ink outline-none placeholder:text-ink-muted sm:text-2xl"
             />
-          </div>
-        </aside>
-
-        <div className="min-w-0 flex-1">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-zinc-500">
-              {loading ? 'Loading…' : `${total} listing${total !== 1 ? 's' : ''} found`}
-              {activeFilterCount > 0 && !loading && (
-                <button onClick={clearFilters} className="ml-2 text-indigo-400 hover:text-indigo-300">
-                  Clear filters
-                </button>
-              )}
-            </p>
-            <select
-              value={sort}
-              onChange={(e) => { setSort(e.target.value); setPage(1) }}
-              className="h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 text-sm leading-10 text-zinc-300 outline-none transition-colors hover:border-zinc-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 sm:w-[210px]"
+            {search && (
+              <button type="button" onClick={() => handleSearch('')} className="font-label text-[11px] uppercase tracking-[0.12em] text-ink-muted hover:text-ink">
+                [Clear]
+              </button>
+            )}
+          </label>
+          <div className="flex items-end gap-3">
+            <label className="min-w-0 flex-1 lg:w-56 lg:flex-none">
+              <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">Sort</span>
+              <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1) }} className="ls-field">
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowFilters(true)}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line px-4 py-2.5 text-sm font-medium text-ink hover:border-ink lg:hidden"
             >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Filters
+              {sheetCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--mo-signal)] px-1 font-label text-[10px] text-[var(--mo-on-signal)]">{sheetCount}</span>
+              )}
+            </button>
           </div>
+        </div>
 
+        <div className="mt-8 border-y border-line">
+          <div className="no-scrollbar -mx-4 flex items-baseline gap-6 overflow-x-auto px-4 py-4 sm:mx-0 sm:px-0 lg:gap-9">
+            {['', ...UNIVERSITIES].map((code) => {
+              const active = debouncedFilters.university === code
+              return (
+                <button
+                  key={code || 'all'}
+                  type="button"
+                  onClick={() => pickSchool(code)}
+                  aria-pressed={active}
+                  className={`shrink-0 text-[clamp(1.6rem,3vw,2.6rem)] leading-none tracking-[-0.04em] transition-colors duration-300 ${
+                    active ? 'font-editorial italic text-[var(--mo-signal)]' : 'font-display font-medium text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {code || 'All'}
+                </button>
+              )
+            })}
+          </div>
           {quickGates.length > 0 && (
-            <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto border-t border-line px-4 py-3 sm:mx-0 sm:px-0">
+              <span className="shrink-0 self-center pr-2 font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Near</span>
               {quickGates.map((gate) => {
                 const active = filters.nearest_gate === gate
                 return (
@@ -249,10 +241,9 @@ function ListingsContent() {
                     key={gate}
                     type="button"
                     onClick={() => handleFilterChange({ ...filters, nearest_gate: active ? '' : gate })}
-                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      active
-                        ? 'border-indigo-500 bg-indigo-600/20 text-indigo-300'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                    aria-pressed={active}
+                    className={`shrink-0 rounded-full border px-3 py-1 font-label text-[11px] uppercase tracking-[0.1em] transition-colors ${
+                      active ? 'border-[var(--mo-signal)] bg-[var(--mo-signal)] text-[var(--mo-on-signal)]' : 'border-line text-ink-muted hover:border-ink hover:text-ink'
                     }`}
                   >
                     {gate}
@@ -261,91 +252,134 @@ function ListingsContent() {
               })}
             </div>
           )}
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-[1600px] gap-10 px-4 pb-24 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14 lg:px-10">
+        <aside className="hidden lg:block">
+          <div className="sticky top-[92px] max-h-[calc(100vh-110px)] overflow-y-auto pb-8 pr-2 no-scrollbar">
+            <SfFilters filters={filters} onChange={handleFilterChange} onPriceChange={handlePriceChange} onClear={clearFilters} showSchool={false} />
+          </div>
+        </aside>
+
+        <div className="min-w-0">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3 font-label text-[11px] uppercase tracking-[0.12em] text-ink-muted">
+            <p aria-live="polite">
+              {loading ? 'Loading rooms…' : (
+                <>
+                  <span className="text-ink">{total}</span> room{total !== 1 ? 's' : ''}
+                  {pages > 1 ? ` · page ${page} of ${pages}` : ''}
+                </>
+              )}
+            </p>
+            {activeFilterCount > 0 && !loading && (
+              <button type="button" onClick={clearFilters} className="text-[var(--mo-signal)] hover:underline">[Clear filters]</button>
+            )}
+          </div>
 
           <AnimatePresence mode="wait">
-          {loading ? (
-            <motion.div
-              key="skeletons"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-            >
-              {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
-            </motion.div>
-          ) : listings.length === 0 ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="text-center py-24"
-            >
-              <p className="text-zinc-500 text-sm">No listings found. Try adjusting your filters.</p>
-            </motion.div>
-          ) : (
-            <>
-              <motion.div
-                key="grid"
-                initial="hidden"
-                animate="show"
-                variants={{
-                  hidden: {},
-                  show: { transition: { staggerChildren: 0.06, delayChildren: 0.05 } },
-                }}
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-              >
-                {listings.map((listing) => (
-                  <ListingCard key={listing._id} listing={listing} initialSaved={savedIds.includes(listing._id)} />
-                ))}
+            {loading ? (
+              <motion.div key="skeletons" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => <SfCardSkeleton key={i} />)}
               </motion.div>
-
-              {pages > 1 && (
+            ) : listings.length === 0 ? (
+              <motion.div key="empty" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="border-t border-line py-20">
+                <p className="-rotate-2 font-hand text-3xl text-[var(--mo-signal)]">nothing here yet…</p>
+                <p className="mt-4 max-w-md text-2xl font-semibold leading-tight tracking-[-0.03em] text-ink">No rooms match these filters.</p>
+                <p className="mt-2 max-w-md text-ink-muted">Try another gate, a wider price range or a longer walk.</p>
+                {activeFilterCount > 0 && (
+                  <button type="button" onClick={clearFilters} className="mt-6 rounded-full bg-[var(--mo-signal)] px-5 py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] hover:opacity-90">
+                    Clear filters
+                  </button>
+                )}
+              </motion.div>
+            ) : (
+              <motion.div key={`grid-${page}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.3 }}
-                  className="mt-8 flex flex-wrap items-center justify-center gap-2"
+                  initial="hidden"
+                  animate="show"
+                  variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } } }}
+                  className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3"
                 >
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page === 1}
-                    className="px-4 py-2 rounded-lg text-sm border border-zinc-700 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    Previous
-                  </button>
-                  {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPage(p)}
-                      className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
-                        p === page ? 'bg-indigo-600 text-white' : 'border border-zinc-700 text-zinc-400 hover:bg-zinc-800'
-                      }`}
-                    >
-                      {p}
-                    </button>
+                  {listings.map((listing, i) => (
+                    <SfListingCard key={listing._id} listing={listing} index={i} initialSaved={savedIds.includes(listing._id)} />
                   ))}
-                  <button
-                    onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                    disabled={page === pages}
-                    className="px-4 py-2 rounded-lg text-sm border border-zinc-700 text-zinc-400 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    Next
-                  </button>
                 </motion.div>
-              )}
-            </>
-          )}
+
+                {pages > 1 && (
+                  <nav aria-label="Pages" className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 font-label text-[11px] uppercase tracking-[0.12em]">
+                    <button
+                      type="button"
+                      onClick={() => { setPage((p) => Math.max(1, p - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                      disabled={page === 1}
+                      className="text-ink hover:text-[var(--mo-signal)] disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      [← Previous]
+                    </button>
+                    <div className="flex flex-wrap gap-1">
+                      {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                          aria-current={p === page ? 'page' : undefined}
+                          className={`h-9 min-w-9 rounded-full px-2 tabular-nums transition-colors ${p === page ? 'bg-[var(--mo-signal)] text-[var(--mo-on-signal)]' : 'text-ink-muted hover:text-ink'}`}
+                        >
+                          {String(p).padStart(2, '0')}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setPage((p) => Math.min(pages, p + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                      disabled={page === pages}
+                      className="text-ink hover:text-[var(--mo-signal)] disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      [Next →]
+                    </button>
+                  </nav>
+                )}
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Mobile filters: a full-screen sheet, opened like the homepage menu. */}
+      <AnimatePresence>
+        {showFilters && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filters"
+            className="fixed inset-0 z-[80] flex flex-col bg-paper text-ink lg:hidden"
+            initial={{ clipPath: 'inset(100% 0 0 0)' }}
+            animate={{ clipPath: 'inset(0% 0 0 0)' }}
+            exit={{ clipPath: 'inset(100% 0 0 0)' }}
+            transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}
+          >
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[F]</span> Filter rooms</p>
+              <button type="button" onClick={() => setShowFilters(false)} className="font-label text-[11px] uppercase tracking-[0.12em]">[X] Close</button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-6">
+              <SfFilters filters={filters} onChange={handleFilterChange} onPriceChange={handlePriceChange} onClear={clearFilters} showSchool={false} />
+            </div>
+            <div className="border-t border-line px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+              <button type="button" onClick={() => setShowFilters(false)} className="w-full rounded-full bg-[var(--mo-signal)] py-3.5 text-sm font-semibold text-[var(--mo-on-signal)]">
+                {loading ? 'Updating…' : `Show ${total} room${total !== 1 ? 's' : ''}`}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
 export default function ListingsPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-zinc-950" />}>
+    <Suspense fallback={<div className="min-h-screen" />}>
       <ListingsContent />
     </Suspense>
   )
