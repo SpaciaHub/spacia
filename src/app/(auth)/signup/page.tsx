@@ -1,16 +1,27 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
-import SpaciaLogo from '@/components/brand/SpaciaLogo'
 import { UserRole } from '@/types'
+import AuthShell, { AuthButton, AuthError } from '@/components/auth/AuthShell'
+
+const SCHOOLS = [
+  { value: 'UNILAG', name: 'University of Lagos' },
+  { value: 'UI', name: 'University of Ibadan' },
+  { value: 'OAU', name: 'Obafemi Awolowo University' },
+  { value: 'ABU', name: 'Ahmadu Bello University' },
+  { value: 'UNN', name: 'University of Nigeria, Nsukka' },
+]
+
+type Step = 'role' | 'name' | 'email' | 'phone' | 'school' | 'password'
 
 export default function SignupPage() {
   const router = useRouter()
+  const reduce = useReducedMotion()
   const { user, loading: authLoading, setAuth } = useAuth()
   const [role, setRole] = useState<UserRole>('student')
   const [fullName, setFullName] = useState('')
@@ -20,11 +31,15 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [index, setIndex] = useState(0)
+  const [dir, setDir] = useState(1)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('role') === 'landlord') {
       setRole('landlord')
+      setIndex(1)
     }
   }, [])
 
@@ -40,8 +55,28 @@ export default function SignupPage() {
     router.replace(user.role === 'admin' ? '/admin' : '/dashboard')
   }, [authLoading, router, user])
 
+  const steps: Step[] = role === 'student'
+    ? ['role', 'name', 'email', 'phone', 'school', 'password']
+    : ['role', 'name', 'email', 'phone', 'password']
+  const step = steps[Math.min(index, steps.length - 1)]
+  const isLast = index >= steps.length - 1
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [step])
+
+  function go(delta: number) {
+    setError('')
+    setDir(delta)
+    setIndex((i) => Math.max(0, Math.min(steps.length - 1, i + delta)))
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!isLast) {
+      go(1)
+      return
+    }
     setError('')
     setLoading(true)
     try {
@@ -58,175 +93,103 @@ export default function SignupPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4 py-12 relative overflow-hidden">
-      {/* Background glow */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-indigo-600/10 blur-[120px]" />
-        <div className="absolute bottom-0 right-0 w-[400px] h-[400px] rounded-full bg-violet-600/8 blur-[100px]" />
-      </div>
+  const firstName = fullName.trim().split(/\s+/)[0]
+  const n = String(index + 1).padStart(2, '0')
+  const total = String(steps.length).padStart(2, '0')
 
-      <motion.div
-        initial={{ opacity: 0, y: 32, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="relative bg-zinc-900 border border-zinc-800 rounded-2xl p-8 w-full max-w-md shadow-2xl shadow-black/40"
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.15 }}
-          className="mb-8"
-        >
-          <SpaciaLogo size="md" tone="editorial" />
-          <h1 className="text-2xl font-bold text-white mt-6 mb-1">Create your account</h1>
-          <p className="text-zinc-400 text-sm">Join thousands of students and landlords</p>
-        </motion.div>
+  let title: React.ReactNode = null
+  let body: React.ReactNode = null
 
-        {/* Role selector */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.22 }}
-          className="grid grid-cols-2 gap-3 mb-6"
-        >
-          {(['student', 'landlord'] as UserRole[]).map((r) => (
-            <motion.button
-              key={r}
-              type="button"
-              onClick={() => setRole(r)}
-              whileTap={{ scale: 0.96 }}
-              className={`py-3 rounded-xl text-sm font-medium border-2 transition-colors capitalize ${
-                role === r
-                  ? 'border-indigo-500 bg-indigo-600/20 text-indigo-400'
-                  : 'border-zinc-700 text-zinc-400 hover:border-zinc-600'
-              }`}
-            >
-              {r === 'landlord' ? 'Landlord / Agent' : 'Student'}
-            </motion.button>
+  switch (step) {
+    case 'role':
+      title = <>Who&apos;s moving <em>in?</em></>
+      body = (
+        <div className="au-choices">
+          {([
+            ['student', 'I’m a student', 'Find a room near my school'],
+            ['landlord', 'I list homes', 'Landlord or agent'],
+          ] as [UserRole, string, string][]).map(([r, label, hint]) => (
+            <button key={r} type="button" className={`au-choice ${role === r ? 'on' : ''}`} onClick={() => { setRole(r); go(1) }}>
+              <span><strong>{label}</strong><small>{hint}</small></span>
+              <span className="k" aria-hidden="true">→</span>
+            </button>
           ))}
-        </motion.div>
+        </div>
+      )
+      break
+    case 'name':
+      title = <>What&apos;s your <em>name?</em></>
+      body = <input ref={inputRef} className="au-input big" type="text" autoComplete="name" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+      break
+    case 'email':
+      title = <>{firstName ? `Hi ${firstName}. ` : ''}Your <em>email?</em></>
+      body = <input ref={inputRef} className="au-input big" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      break
+    case 'phone':
+      title = <>Your phone <em>number?</em></>
+      body = <input ref={inputRef} className="au-input big" type="tel" autoComplete="tel" inputMode="tel" placeholder="080XXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+      break
+    case 'school':
+      title = <>Where do you <em>study?</em></>
+      body = (
+        <div className="au-choices schools">
+          {SCHOOLS.map((s) => (
+            <button key={s.value} type="button" className={`au-choice ${university === s.value ? 'on' : ''}`} onClick={() => { setUniversity(s.value); go(1) }}>
+              <span><strong>{s.value}</strong><small>{s.name}</small></span>
+              <span className="k" aria-hidden="true">→</span>
+            </button>
+          ))}
+        </div>
+      )
+      break
+    case 'password':
+      title = <>Choose a <em>password.</em></>
+      body = <input ref={inputRef} className="au-input big" type="password" autoComplete="new-password" placeholder="6+ characters" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+      break
+  }
 
-        <AnimatePresence>
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: -8, height: 0 }}
-              animate={{ opacity: 1, y: 0, height: 'auto' }}
-              exit={{ opacity: 0, y: -8, height: 0 }}
-              transition={{ duration: 0.25 }}
-              className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400"
-            >
-              {error}
-            </motion.div>
-          )}
+  const isChoice = step === 'role' || step === 'school'
+
+  return (
+    <AuthShell
+      progress={(index + 1) / steps.length}
+      aside={<span className="au-muted">Have an account? <Link href="/login" className="au-link">Log in</Link></span>}
+    >
+      <form onSubmit={handleSubmit}>
+        <AnimatePresence mode="wait" initial={false} custom={dir}>
+          <motion.div
+            key={step}
+            custom={dir}
+            initial={{ opacity: 0, x: reduce ? 0 : dir * 28 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: reduce ? 0 : dir * -28 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <p className="au-step">{n} / {total} · Sign up</p>
+            <h1 className="au-title">{title}</h1>
+            <div className={isChoice ? '' : 'au-form'}>{body}</div>
+          </motion.div>
         </AnimatePresence>
 
-        <motion.form
-          initial="hidden"
-          animate="show"
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.28 } } }}
-          className="space-y-4"
-          onSubmit={handleSubmit}
-        >
-          {[
-            { label: 'Full name', type: 'text', placeholder: 'John Doe', value: fullName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setFullName(e.target.value) },
-            { label: 'Email', type: 'email', placeholder: 'you@example.com', value: email, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value) },
-            { label: 'Phone number', type: 'tel', placeholder: '080XXXXXXXX', value: phone, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value) },
-          ].map(({ label, type, placeholder, value, onChange }) => (
-            <motion.div
-              key={label}
-              variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
-              transition={{ duration: 0.35 }}
-            >
-              <label className="block text-sm font-medium text-zinc-300 mb-1">{label}</label>
-              <input
-                type={type}
-                placeholder={placeholder}
-                value={value}
-                onChange={onChange}
-                required
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
-              />
-            </motion.div>
-          ))}
+        <AuthError message={error} />
 
-          <AnimatePresence>
-            {role === 'student' && (
-              <motion.div
-                key="university"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                <label className="block text-sm font-medium text-zinc-300 mb-1">University</label>
-                <select
-                  value={university}
-                  onChange={(e) => setUniversity(e.target.value)}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                >
-                  <option value="">Select your university</option>
-                  <option value="UNILAG">University of Lagos (UNILAG)</option>
-                  <option value="UI">University of Ibadan (UI)</option>
-                  <option value="ABU">Ahmadu Bello University (ABU)</option>
-                  <option value="UNN">University of Nigeria, Nsukka (UNN)</option>
-                  <option value="OAU">Obafemi Awolowo University (OAU)</option>
-                </select>
-              </motion.div>
-            )}
-          </AnimatePresence>
+        {isLast ? (
+          <AuthButton loading={loading} loadingText="Creating account…">Create account <span aria-hidden="true">→</span></AuthButton>
+        ) : !isChoice ? (
+          <AuthButton loadingText="">Continue <span aria-hidden="true">→</span></AuthButton>
+        ) : null}
 
-          <motion.div
-            variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
-            transition={{ duration: 0.35 }}
-          >
-            <label className="block text-sm font-medium text-zinc-300 mb-1">Password</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
-            />
-          </motion.div>
-
-          <motion.div
-            variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
-            transition={{ duration: 0.35 }}
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-indigo-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <motion.span
-                    className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full"
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 0.7, repeat: Infinity, ease: 'linear' }}
-                  />
-                  Creating account…
-                </span>
-              ) : 'Create account'}
-            </button>
-          </motion.div>
-        </motion.form>
-
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.65 }}
-          className="text-center text-sm text-zinc-500 mt-6"
-        >
-          Already have an account?{' '}
-          <Link href="/login" className="text-indigo-400 font-medium hover:text-indigo-300">Log in</Link>
-        </motion.p>
-      </motion.div>
-    </div>
+        <div className="au-foot">
+          {index > 0 ? (
+            <button type="button" className="au-link" onClick={() => go(-1)}>← Back</button>
+          ) : <span />}
+          {step === 'school' ? (
+            <button type="button" className="au-link" onClick={() => { setUniversity(''); go(1) }}>Skip for now</button>
+          ) : !isChoice ? (
+            <span className="au-hint">Enter ↵</span>
+          ) : null}
+        </div>
+      </form>
+    </AuthShell>
   )
 }
