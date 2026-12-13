@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { CSSProperties } from 'react'
 
 interface SpaciaLogoProps {
   href?: string
@@ -9,90 +10,49 @@ interface SpaciaLogoProps {
   className?: string
 }
 
-const sizeMap = {
-  sm: {
-    mark: 'h-8 w-8',
-    word: 'text-xl',
-    dot: 'h-2 w-2',
-  },
-  md: {
-    mark: 'h-10 w-10',
-    word: 'text-2xl',
-    dot: 'h-2.5 w-2.5',
-  },
-  lg: {
-    mark: 'h-12 w-12',
-    word: 'text-3xl',
-    dot: 'h-3 w-3',
-  },
-}
+// Spacia logo: squared SPACIA capitals where the I is an open door with light spilling out,
+// under one orange roofline that runs in from the left and lands on the doorway.
+// Everything is drawn as shapes (no font needed). Ink follows the text colour; orange is the theme signal.
 
-function EditorialLogoContent({ size = 'md', showWordmark = true }: Pick<SpaciaLogoProps, 'size' | 'showWordmark'>) {
-  const styles = sizeMap[size]
+const ACC = 'var(--mo-signal, #ff5a2c)'
+const LOCKUP_HEIGHT = { sm: 40, md: 48, lg: 60 } as const
+const MARK_HEIGHT = { sm: 30, md: 38, lg: 48 } as const
 
+export function SpaciaMark({ className = '', style }: { className?: string; style?: CSSProperties }) {
   return (
-    <span className="inline-flex items-center gap-2 text-ink">
-      <svg viewBox="0 0 48 48" className={`${styles.mark} shrink-0`} aria-hidden="true">
-        <path d="M24 8.5 38.5 17v14L24 39.5 9.5 31V17L24 8.5Z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
-        <path d="M16.5 24h15c2.9 0 5.2 2.3 5.2 5.2v.4c0 3-2.4 5.4-5.4 5.4H18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M31.5 24h-15c-2.9 0-5.2-2.3-5.2-5.2v-.4c0-3 2.4-5.4 5.4-5.4H30" fill="none" stroke="var(--color-campus)" strokeWidth="2.8" strokeLinecap="round" />
-      </svg>
-      {showWordmark && <span className={`${styles.word} font-display font-semibold tracking-[-0.04em]`}>Spacia</span>}
-    </span>
+    <svg viewBox="0 0 48 48" className={`shrink-0 ${className}`} style={style} aria-hidden="true">
+      <path d="M5 23L24 8L43 23" fill="none" stroke={ACC} strokeWidth="4.2" strokeLinejoin="miter" strokeLinecap="square"/><rect x="22" y="22" width="11" height="20" fill={ACC}/><path d="M22 22L15 25.5V44.5L22 42Z" fill="currentColor"/>
+    </svg>
   )
 }
 
-function LogoContent({ size = 'md', showWordmark = true, animate = false }: Pick<SpaciaLogoProps, 'size' | 'showWordmark' | 'animate'>) {
-  const styles = sizeMap[size]
-
+export function SpaciaWordmark({ className = '', height, animate = false }: { className?: string; height?: number; animate?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${animate ? 'spacia-logo-draw' : ''}`}>
-      <span className={`${styles.mark} relative inline-flex shrink-0 items-center justify-center rounded-2xl border border-indigo-400/30 bg-zinc-900 shadow-lg shadow-indigo-950/30 overflow-hidden`}>
-        <span className="absolute inset-0 bg-gradient-to-br from-indigo-500/35 via-violet-500/20 to-emerald-400/25" />
-        <svg viewBox="0 0 48 48" className="relative h-[72%] w-[72%]" aria-hidden="true">
-          <path
-            d="M24 8.5 38.5 17v14L24 39.5 9.5 31V17L24 8.5Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.2"
-            strokeLinejoin="round"
-            className="spacia-logo-line spacia-logo-line-shell text-white"
-          />
-          <path
-            d="M16.5 24h15c2.9 0 5.2 2.3 5.2 5.2v.4c0 3-2.4 5.4-5.4 5.4H18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.4"
-            strokeLinecap="round"
-            className="spacia-logo-line spacia-logo-line-top text-indigo-200"
-          />
-          <path
-            d="M31.5 24h-15c-2.9 0-5.2-2.3-5.2-5.2v-.4c0-3 2.4-5.4 5.4-5.4H30"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.4"
-            strokeLinecap="round"
-            className="spacia-logo-line spacia-logo-line-bottom text-emerald-300"
-          />
-        </svg>
-        <span className={`${styles.dot} spacia-logo-dot absolute right-1.5 top-1.5 rounded-full bg-emerald-400 ring-2 ring-zinc-950`} />
-      </span>
-      {showWordmark && (
-        <span className={`${styles.word} spacia-logo-word font-black tracking-tight text-white`}>
-          Spa<span className="text-indigo-300">cia</span>
-        </span>
-      )}
-    </span>
+    <svg
+      viewBox="-22 -50 307 116"
+      className={`shrink-0 ${className}`}
+      style={height ? { height, width: (height * 307) / 116 } : undefined}
+      aria-hidden="true"
+    >
+      <g>
+        <path d="M-20 -5H-6L100 -44L216.5 -2.75" fill="none" stroke={ACC} strokeWidth="5.5" strokeLinejoin="miter" strokeMiterlimit="10"/>
+        {animate && (
+          <animate attributeName="opacity" from="0" to="1" dur="0.6s" begin="0.15s" fill="freeze" />
+        )}
+      </g>
+      <path d="M40 5.5H5.5V30H34.5V54.5H0" fill="none" stroke="currentColor" strokeWidth="11"/><path d="M54.5 60V5.5H83.5V32H54.5" fill="none" stroke="currentColor" strokeWidth="11"/><path d="M98 60L122 0L146 60H134L122 30L110 60Z" fill="currentColor"/><path d="M193 5.5H160.5V54.5H193" fill="none" stroke="currentColor" strokeWidth="11"/><rect x="209" y="0" width="15" height="60" fill={ACC}/><path d="M209 0L202 5V63L209 60Z" fill="currentColor"/><path d="M233 60L257 0L281 60H269L257 30L245 60Z" fill="currentColor"/>
+    </svg>
   )
 }
 
 export default function SpaciaLogo({ href = '/', size = 'md', showWordmark = true, animate = false, tone = 'default', className = '' }: SpaciaLogoProps) {
+  const ink = tone === 'editorial' ? 'text-ink' : 'text-zinc-50'
   return (
-    <Link href={href} className={`inline-flex items-center transition-opacity hover:opacity-90 ${className}`} aria-label="Spacia home">
-      {tone === 'editorial' ? (
-        <EditorialLogoContent size={size} showWordmark={showWordmark} />
+    <Link href={href} className={`inline-flex items-center ${ink} transition-opacity hover:opacity-85 ${className}`} aria-label="Spacia home">
+      {showWordmark ? (
+        <SpaciaWordmark height={LOCKUP_HEIGHT[size]} animate={animate} />
       ) : (
-        <LogoContent size={size} showWordmark={showWordmark} animate={animate} />
+        <SpaciaMark style={{ height: MARK_HEIGHT[size], width: MARK_HEIGHT[size] }} />
       )}
     </Link>
   )
