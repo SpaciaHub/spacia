@@ -4,82 +4,91 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRef } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Camera, Play, Rotate3d } from 'lucide-react'
 import { PHOTOS } from '@/components/landing/content'
 import RollText from './RollText'
 
-// One room, from afternoon to night. As you scroll the light falls, the lamps come on,
-// the camera moves in and the checked details light up one by one. The clock follows the light.
-const START_MIN = 14 * 60
-const END_MIN = 22 * 60
+// [02] Every corner. One pinned stage that moves through the three ways a room is shown on Spacia:
+// photos, a walkthrough and a 3D view. The rail on the right lights up each mode as you reach it.
+// Everything animates with opacity and transform only, so the scroll stays smooth.
 
-// Spots on the sample bedroom photo, in percent of the frame.
-const SPOTS: { id: string; label: string; note: string; x: number; y: number; at: number; left?: boolean }[] = [
-  { id: 'window', label: 'Window bars fitted', note: 'Seen on video', x: 49, y: 50, at: 0.56 },
-  { id: 'light', label: 'Lights and sockets work', note: 'Tested at viewing', x: 48, y: 31, at: 0.68 },
-  { id: 'bed', label: 'Bed and mattress', note: 'On the checklist', x: 55, y: 62, at: 0.8, left: true },
-]
+const MODES = [
+  { id: 'photos', label: 'Photos', note: 'Real, clear shots', icon: Camera, from: 0, to: 0.36 },
+  { id: 'walk', label: 'Walkthrough', note: 'Door to window', icon: Play, from: 0.36, to: 0.68 },
+  { id: '3d', label: '3D view', note: 'Look all round', icon: Rotate3d, from: 0.68, to: 1 },
+] as const
 
-// Warm lamp glows that switch on at dusk (pendant, wall lamp, desk).
-const LAMPS: { x: number; y: number; r: number; delay: number; soft?: boolean }[] = [
-  { x: 48, y: 35, r: 11, delay: 0 },
-  { x: 71, y: 34, r: 8, delay: 0.03 },
-  { x: 55, y: 60, r: 34, delay: 0.06, soft: true },
-]
+const GALLERY = [PHOTOS.bedroom, PHOTOS.livingRoom, PHOTOS.twinRoom] as const
 
-export function clockFromProgress(p: number) {
-  const m = Math.round((START_MIN + (END_MIN - START_MIN) * Math.min(1, Math.max(0, p))) / 10) * 10
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+// Fade a layer in at `a`, out at `b` (the first starts visible, the last stays).
+// Keyframes stay inside 0..1 (scroll-linked animations reject offsets outside that range).
+function ramp(points: [number, number][]) {
+  const kept = points.filter(([x]) => x > 0 && x < 1)
+  const at = (x: number) => {
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1]
+      const [x1, y1] = points[i]
+      if (x <= x1) return x <= x0 ? y0 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)
+    }
+    return points[points.length - 1][1]
+  }
+  const all: [number, number][] = [[0, at(0)], ...kept, [1, at(1)]]
+  return { input: all.map(([x]) => x), output: all.map(([, y]) => y) }
 }
 
-function Lamp({ p, x, y, r, delay, soft }: { p: MotionValue<number>; x: number; y: number; r: number; delay: number; soft?: boolean }) {
-  const on = useTransform(p, [0.42 + delay, 0.5 + delay], [0, soft ? 0.35 : 1])
-  return (
-    <motion.div
-      aria-hidden="true"
-      style={{ opacity: on, left: `${x}%`, top: `${y}%`, width: `${r * 2}vmax`, height: `${r * 2}vmax` }}
-      className="sf-lamp pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
-    />
-  )
+function useRamp(p: MotionValue<number>, points: [number, number][]) {
+  const { input, output } = ramp(points)
+  return useTransform(p, input, output)
 }
 
-function Spot({ p, s, i }: { p: MotionValue<number>; s: (typeof SPOTS)[number]; i: number }) {
-  const show = useTransform(p, [s.at, s.at + 0.04], [0, 1])
-  const ring = useTransform(p, [s.at, s.at + 0.06], [0.4, 1])
+function useWindow(p: MotionValue<number>, a: number, b: number, first = false, last = false) {
+  const f = 0.04
+  return useRamp(p, [[a - f, first ? 1 : 0], [a, 1], [b - f, 1], [b, last ? 1 : 0]])
+}
+
+function GalleryPhoto({ p, src, i }: { p: MotionValue<number>; src: string; i: number }) {
+  const span = (MODES[0].to - MODES[0].from) / GALLERY.length
+  const a = MODES[0].from + span * i
+  const opacity = useWindow(p, a, i === GALLERY.length - 1 ? 2 : a + span + 0.04, i === 0, i === GALLERY.length - 1)
+  const scale = useTransform(p, [a, a + span], [1.06, 1])
   return (
-    <motion.div style={{ left: `${s.x}%`, top: `${s.y}%`, opacity: show }} className="absolute z-10 -translate-x-1/2 -translate-y-1/2">
-      <motion.span style={{ scale: ring }} className="sf-spot relative flex h-9 w-9 items-center justify-center rounded-full border border-[#f4e6cf]/80">
-        <span className="h-2 w-2 rounded-full bg-[#f4e6cf]" />
-      </motion.span>
-      {/* On small screens the label sits beside the marker; on large screens the rail on the right carries it. */}
-      <span className={`absolute ${s.left ? 'right-11' : 'left-11'} top-1/2 w-max max-w-[42vw] -translate-y-1/2 rounded-2xl bg-black/70 px-3 py-1.5 text-[12px] leading-4 font-medium text-[#f4e6cf] lg:hidden`}>
-        <span className="mr-1.5 font-label text-[10px] text-[var(--mo-signal)]">0{i + 1}</span>
-        {s.label}
-      </span>
+    <motion.div style={{ opacity, scale }} className="absolute inset-0 will-change-[opacity,transform]">
+      <Image src={src} alt="" fill sizes="100vw" className="object-cover" priority={i === 0} />
     </motion.div>
   )
 }
 
-function RailItem({ p, s, i, last }: { p: MotionValue<number>; s: (typeof SPOTS)[number]; i: number; last: boolean }) {
-  const lit = useTransform(p, [s.at, s.at + 0.04], [0.32, 1])
-  const fill = useTransform(p, [s.at, s.at + 0.1], [0, 1])
+function RailItem({ p, m, i, last }: { p: MotionValue<number>; m: (typeof MODES)[number]; i: number; last: boolean }) {
+  const lit = useRamp(p, [[m.from - 0.02, 0.35], [m.from + 0.02, 1], [m.to - 0.02, 1], [m.to + 0.02, last ? 1 : 0.55]])
+  const fill = useTransform(p, [m.from, m.to], [0, 1])
+  const Icon = m.icon
   return (
     <motion.li style={{ opacity: lit }} className="relative flex gap-5 pb-9 last:pb-0">
-      <span className="relative flex w-7 shrink-0 justify-center">
-        <span className="relative z-10 mt-0.5 flex h-7 w-7 items-center justify-center rounded-full border border-[#f4e6cf]/50">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#f4e6cf]" />
+      <span className="relative flex w-8 shrink-0 justify-center">
+        <span className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[#f4e6cf]/50">
+          <Icon className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
         </span>
         {!last && (
           <>
-            <span className="absolute bottom-0 top-8 w-px bg-[repeating-linear-gradient(to_bottom,rgb(244_230_207/0.4)_0_2px,transparent_2px_7px)]" />
-            <motion.span style={{ scaleY: fill }} className="absolute bottom-0 top-8 w-px origin-top bg-[var(--mo-signal)]" />
+            <span className="absolute bottom-0 top-9 w-px bg-[repeating-linear-gradient(to_bottom,rgb(244_230_207/0.4)_0_2px,transparent_2px_7px)]" />
+            <motion.span style={{ scaleY: fill }} className="absolute bottom-0 top-9 w-px origin-top bg-[var(--mo-signal)]" />
           </>
         )}
       </span>
       <span>
-        <span className="block font-label text-[10px] uppercase tracking-[0.16em] text-[#f4e6cf]/60">0{i + 1} · {s.note}</span>
-        <span className="mt-1 block font-editorial text-[26px] italic leading-tight text-[#f4e6cf]">{s.label}</span>
+        <span className="block font-label text-[10px] uppercase tracking-[0.16em] text-[#f4e6cf]/60">0{i + 1} · {m.note}</span>
+        <span className="mt-1 block font-editorial text-[28px] italic leading-tight text-[#f4e6cf]">{m.label}</span>
       </span>
+    </motion.li>
+  )
+}
+
+function ModeChip({ p, m, last }: { p: MotionValue<number>; m: (typeof MODES)[number]; last: boolean }) {
+  const lit = useRamp(p, [[m.from - 0.02, 0.4], [m.from + 0.02, 1], [m.to - 0.02, 1], [m.to + 0.02, last ? 1 : 0.4]])
+  const Icon = m.icon
+  return (
+    <motion.li style={{ opacity: lit }} className="inline-flex items-center gap-1.5 rounded-full border border-[#f4e6cf]/40 px-3 py-1.5 text-[12px] font-medium">
+      <Icon className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /> {m.label}
     </motion.li>
   )
 }
@@ -88,79 +97,109 @@ export default function SfAfterDark() {
   const ref = useRef<HTMLElement>(null)
   const reduce = useReducedMotion()
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] })
-  // The corner clock steps aside when the footer arrives.
-  const { scrollYProgress: page } = useScroll()
-  const clockOpacity = useTransform(page, [0, 0.94, 0.98], [1, 1, 0])
+  const [photos, walk, view] = MODES
 
-  // Light: afternoon until 0.15, dusk to night by 0.5.
-  const night = useTransform(p, [0.12, 0.5], [0, 1])
-  const tint = useTransform(night, (n) => n * 0.55)
-  // Camera moves in toward the window and desk.
-  const zoom = useTransform(p, [0.3, 1], [1, reduce ? 1 : 1.28])
-  const panX = useTransform(p, [0.3, 1], ['0%', reduce ? '0%' : '-6%'])
-  const clock = useTransform(p, [0.12, 0.5], [0, 1])
-  const clockText = useTransform(clock, clockFromProgress)
-  // Headline fades as the details arrive; the rail takes over.
-  const headOpacity = useTransform(p, [0, 0.05, 0.5, 0.58], [0.4, 1, 1, reduce ? 1 : 0.18])
-  const headY = useTransform(p, [0, 0.1], [40, 0])
-  const railOpacity = useTransform(p, [0.5, 0.56], [0, 1])
-  const ctaOpacity = useTransform(p, [0.88, 0.95], [0, 1])
-  const dayLabel = useTransform(night, [0, 0.5, 1], [1, 0, 0])
-  const nightLabel = useTransform(night, [0, 0.5, 1], [0, 0, 1])
-  // The vignette deepens with the night. Fading one fixed gradient (0.35 → 0.85 at the edge) is the same picture
-  // as rewriting the gradient each frame, without repainting the whole screen on every scroll step.
-  const vignette = useTransform(night, [0, 1], [0.35 / 0.85, 1])
+  // Photos: three shots cross-fade, each settling from a slight zoom.
+  const photoOpacity = useWindow(p, photos.from, photos.to + 0.04, true)
+  const photoText = useTransform(p, (v) => `${Math.min(GALLERY.length, 1 + Math.floor((v / photos.to) * GALLERY.length))} / ${GALLERY.length}`)
+
+  // Walkthrough: the camera moves slowly into the room, with a play bar.
+  const walkOpacity = useWindow(p, walk.from, walk.to + 0.04)
+  const walkScale = useTransform(p, [walk.from, walk.to], [1, reduce ? 1 : 1.3])
+  const walkX = useTransform(p, [walk.from, walk.to], ['0%', reduce ? '0%' : '-5%'])
+  const walkBar = useTransform(p, [walk.from, walk.to], [0, 1])
+  const walkTime = useTransform(walkBar, (v) => {
+    const s = Math.round(v * 72)
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 1:12`
+  })
+
+  // 3D view: a frame wider than the screen turns across it, with a compass reading.
+  const viewOpacity = useWindow(p, view.from, 2, false, true)
+  const viewX = useTransform(p, [view.from, 1], ['0%', reduce ? '0%' : '-28%'])
+  const heading = useTransform(p, [view.from, 1], [0, 180])
+  const headingText = useTransform(heading, (d) => `${Math.round(d)}°`)
+  const needle = useTransform(heading, (d) => `rotate(${d}deg)`)
+
+  const headOpacity = useTransform(p, [0, 0.06], [0.5, 1])
+  const headY = useTransform(p, [0, 0.08], [30, 0])
+  const ctaOpacity = useTransform(p, [0.86, 0.93], [0, 1])
 
   return (
-    <section ref={ref} id="light" aria-labelledby="sf-light" className="sf-stage relative h-[280vh] bg-[#0b0907] text-[#f4e6cf]">
+    <section ref={ref} id="corner" aria-labelledby="sf-corner" className="sf-stage relative h-[300vh] bg-[#0b0907] text-[#f4e6cf]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        {/* The room */}
-        <motion.div style={{ scale: zoom, x: panX }} className="absolute inset-0 origin-[60%_50%] will-change-transform">
-          {/* A 3:2 frame that always covers the screen, so lamp and marker positions stay on the photo at any size. */}
-          <div className="absolute left-1/2 top-1/2 h-[max(100svh,66.667vw)] w-[max(100vw,150svh)] -translate-x-1/2 -translate-y-1/2">
-          <Image src={PHOTOS.bedroom} alt="Sample self-contain in Akoka: bed, desk, window and wall lamp" fill sizes="100vw" className="object-cover" priority={false} />
-          <motion.div aria-hidden="true" style={{ opacity: night }} className="absolute inset-0 will-change-[opacity]">
-            <Image src={PHOTOS.bedroom} alt="" fill sizes="100vw" className="sf-night object-cover" />
-          </motion.div>
-          <motion.div aria-hidden="true" style={{ opacity: tint }} className="absolute inset-0 bg-[#0a1430] mix-blend-multiply" />
-          {LAMPS.map((l, i) => (
-            <Lamp key={i} p={p} {...l} />
+        {/* Photos */}
+        <motion.div style={{ opacity: photoOpacity }} className="absolute inset-0 will-change-[opacity]">
+          {GALLERY.map((src, i) => (
+            <GalleryPhoto key={src} p={p} src={src} i={i} />
           ))}
-          {SPOTS.map((s, i) => (
-            <Spot key={s.id} p={p} s={s} i={i} />
-          ))}
-          </div>
         </motion.div>
-        <motion.div aria-hidden="true" style={{ opacity: vignette }} className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_55%_45%,transparent_35%,rgb(8_6_4/0.85)_100%)] will-change-[opacity]" />
+
+        {/* Walkthrough */}
+        <motion.div style={{ opacity: walkOpacity }} className="absolute inset-0 will-change-[opacity]">
+          <motion.div style={{ scale: walkScale, x: walkX }} className="absolute inset-0 origin-[55%_50%] will-change-transform">
+            <Image src={PHOTOS.bedroom} alt="" fill sizes="100vw" className="object-cover" />
+          </motion.div>
+        </motion.div>
+
+        {/* 3D view */}
+        <motion.div style={{ opacity: viewOpacity }} className="absolute inset-0 will-change-[opacity]">
+          <motion.div style={{ x: viewX }} className="absolute inset-y-0 left-0 w-[140%] will-change-transform">
+            <Image src={PHOTOS.sharedRoom} alt="" fill sizes="140vw" className="object-cover" />
+          </motion.div>
+        </motion.div>
+
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_55%_45%,transparent_40%,rgb(8_6_4/0.6)_100%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#0b0907] via-[#0b0907]/70 to-transparent" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0b0907] to-transparent" />
 
-        {/* Top labels */}
+        {/* Top labels: the section, and a readout for the current mode. */}
         <div className="absolute inset-x-0 top-20 mx-auto flex max-w-[1600px] justify-between px-4 font-label text-[11px] uppercase tracking-[0.12em] text-[#f4e6cf]/70 sm:px-6 lg:top-24 lg:px-10">
-          <span><span className="text-[var(--mo-signal)]">[02]</span> After dark</span>
-          <span className="relative block h-4 w-40 text-right">
-            <motion.span style={{ opacity: dayLabel }} className="absolute inset-0">Afternoon light</motion.span>
-            <motion.span style={{ opacity: nightLabel }} className="absolute inset-0">Lamps on · <motion.span>{clockText}</motion.span></motion.span>
+          <span className="whitespace-nowrap"><span className="text-[var(--mo-signal)]">[02]</span> Every corner</span>
+          <span className="relative block h-4 w-36 whitespace-nowrap text-right sm:w-56">
+            <motion.span style={{ opacity: photoOpacity }} className="absolute inset-0">Photo <motion.span>{photoText}</motion.span></motion.span>
+            <motion.span style={{ opacity: walkOpacity }} className="absolute inset-0"><span className="hidden sm:inline">Walkthrough · </span><motion.span>{walkTime}</motion.span></motion.span>
+            <motion.span style={{ opacity: viewOpacity }} className="absolute inset-0">3D view · <motion.span>{headingText}</motion.span></motion.span>
           </span>
         </div>
 
-        {/* Headline */}
-        <motion.div style={{ opacity: headOpacity, y: headY }} className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-4 pb-10 sm:px-6 lg:px-10 lg:pb-14">
-          <h2 id="sf-light" className="font-editorial text-[clamp(3.2rem,9vw,9.5rem)] font-normal leading-[0.88] tracking-[-0.03em]">
-            <span className="block">Every corner,</span>
-            <span className="block pl-[0.6em] italic text-[#ffb27a]">in any light.</span>
-          </h2>
-          <p className="mt-6 max-w-sm text-[15px] leading-6 text-[#f4e6cf]/75 lg:ml-[0.9em] lg:max-w-xs">
-            Photos, a walkthrough and a proof checklist for each room, so you know how it feels at night before you travel.
-          </p>
+        {/* Walkthrough play bar */}
+        <motion.div style={{ opacity: walkOpacity }} aria-hidden="true" className="absolute inset-x-4 top-[7.25rem] sm:inset-x-6 lg:inset-x-10 lg:top-[8.25rem]">
+          <div className="mx-auto h-px max-w-[1520px] bg-[#f4e6cf]/20">
+            <motion.div style={{ scaleX: walkBar }} className="h-px origin-left bg-[var(--mo-signal)]" />
+          </div>
         </motion.div>
 
-        {/* Rail of checked details (large screens) */}
-        <motion.div style={{ opacity: railOpacity }} className="absolute right-[120px] top-1/2 hidden w-[340px] -translate-y-1/2 rounded-2xl bg-black/55 p-7 lg:block">
-          <p className="mb-6 font-label text-[10px] uppercase tracking-[0.16em] text-[#f4e6cf]/60">Look closer</p>
+        {/* 3D view compass */}
+        <motion.div style={{ opacity: viewOpacity }} aria-hidden="true" className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2">
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-full border border-[#f4e6cf]/60 bg-black/40">
+            <motion.span style={{ transform: needle }} className="absolute inset-2 rounded-full">
+              <span className="absolute left-1/2 top-0 h-3 w-px -translate-x-1/2 bg-[var(--mo-signal)]" />
+            </motion.span>
+            <span className="font-label text-[11px] uppercase tracking-[0.14em]">360°</span>
+          </div>
+        </motion.div>
+
+        {/* Headline */}
+        <motion.div style={{ opacity: headOpacity, y: headY }} className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-4 pb-10 sm:px-6 lg:px-10 lg:pb-14">
+          <h2 id="sf-corner" className="font-editorial text-[clamp(3.2rem,9vw,9.5rem)] font-normal leading-[0.88] tracking-[-0.03em]">
+            <span className="block">Every corner,</span>
+            <span className="block pl-[0.6em] italic text-[#ffb27a]">before you travel.</span>
+          </h2>
+          <p className="mt-6 max-w-sm text-[15px] leading-6 text-[#f4e6cf]/75 lg:ml-[0.9em] lg:max-w-xs">Photos, a walkthrough and a 3D view of each room.</p>
+          {/* Mode chips on small screens; the rail carries them on large screens. */}
+          <ul className="mt-5 flex flex-wrap gap-2 lg:hidden">
+            {MODES.map((m, i) => (
+              <ModeChip key={m.id} p={p} m={m} last={i === MODES.length - 1} />
+            ))}
+          </ul>
+        </motion.div>
+
+        {/* Rail (large screens) */}
+        <div className="absolute right-[120px] top-1/2 hidden w-[320px] -translate-y-1/2 rounded-2xl bg-black/55 p-7 lg:block">
+          <p className="mb-6 font-label text-[10px] uppercase tracking-[0.16em] text-[#f4e6cf]/60">See it three ways</p>
           <ol>
-            {SPOTS.map((s, i) => (
-              <RailItem key={s.id} p={p} s={s} i={i} last={i === SPOTS.length - 1} />
+            {MODES.map((m, i) => (
+              <RailItem key={m.id} p={p} m={m} i={i} last={i === MODES.length - 1} />
             ))}
           </ol>
           <motion.div style={{ opacity: ctaOpacity }} className="mt-8 border-t border-[#f4e6cf]/15 pt-5">
@@ -169,13 +208,8 @@ export default function SfAfterDark() {
               <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
           </motion.div>
-        </motion.div>
+        </div>
       </div>
-
-      {/* The clock: fixed in the corner for the whole page, set by this room's light. */}
-      <motion.p aria-hidden="true" style={{ opacity: clockOpacity }} className="sf-clock pointer-events-none fixed bottom-6 right-8 z-40 hidden font-editorial text-[44px] italic leading-none tabular-nums lg:block">
-        <motion.span>{clockText}</motion.span>
-      </motion.p>
     </section>
   )
 }

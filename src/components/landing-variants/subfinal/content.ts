@@ -2,7 +2,7 @@ import { PHOTOS } from '@/components/landing/content'
 
 export const SF_SECTIONS = [
   { id: 'rooms', label: 'Rooms' },
-  { id: 'light', label: 'After dark' },
+  { id: 'corner', label: 'Every corner' },
   { id: 'look', label: 'Look inside' },
   { id: 'walk', label: 'Walk' },
   { id: 'cost', label: 'Cost' },

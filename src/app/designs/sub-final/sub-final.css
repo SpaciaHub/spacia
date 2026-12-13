@@ -68,12 +68,6 @@ html.lenis-scrolling .sf-grain { animation-play-state: paused; }
   100% { transform: translate3d(0, 0, 0); }
 }
 
-/* Night copy of the room: darker, cooler, a little more contrast. */
-.sf-night { filter: brightness(0.42) saturate(0.7) contrast(1.12) hue-rotate(-8deg); }
-.sf-lamp {
-  background: radial-gradient(circle, rgb(255 214 160 / 0.9) 0%, rgb(255 170 95 / 0.4) 12%, rgb(255 130 60 / 0.12) 38%, transparent 68%);
-  mix-blend-mode: screen;
-}
 .sf-spot { isolation: isolate; }
 .sf-spot::before {
   /* The pulse is a scaled disc (GPU only) instead of an animated box-shadow, which repainted every frame. */
@@ -88,8 +82,6 @@ html.lenis-scrolling .sf-grain { animation-play-state: paused; }
 }
 @keyframes sf-pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
 
-/* The corner clock reads on both dark and light sections. */
-.sf-clock { color: #f4e6cf; mix-blend-mode: difference; }
 
 /* Rolling letters: each letter's copy waits below and slides up on hover, one after another. */
 .sf-roll { display: inline-block; }
