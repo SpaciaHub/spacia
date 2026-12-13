@@ -1,7 +1,9 @@
 import dynamic from 'next/dynamic'
 import SfHeader from './SfHeader'
 import SfHero from './SfHero'
+import SfAfterDark from './SfAfterDark'
 import SfLookInside from './SfLookInside'
+import SfAtmosphere from './SfAtmosphere'
 import { MoFooter } from '../moment/MoSections'
 import { subFinalFonts } from './fonts'
 import '@/app/designs/sub-final/sub-final.css'
@@ -10,18 +12,22 @@ import '@/app/designs/sub-final/sub-final.css'
 const SfWalk = dynamic(() => import('./SfWalk'))
 const SfReceipt = dynamic(() => import('./SfReceipt'))
 const SfSchools = dynamic(() => import('./SfSchools'))
+const SfPromises = dynamic(() => import('./SfPromises'))
 
-// The homepage: Moment's room spiral, Open House's phone between two rooms,
-// Viewfinder's walk to campus, and the editorial move-in receipt and school list.
+// The homepage: Moment's room spiral, one room from afternoon to night (with the corner clock),
+// Open House's phone between two rooms, Viewfinder's walk to campus, the move-in receipt and the school list.
 export default function SubFinalLanding() {
   return (
     <main id="top" className={`sf-root ${subFinalFonts} min-h-screen bg-paper font-display text-ink antialiased`}>
+      <SfAtmosphere />
       <SfHeader />
       <SfHero />
+      <SfAfterDark />
       <SfLookInside />
       <SfWalk />
       <SfReceipt />
-      <SfSchools />
+      <SfSchools tag="[06]" />
+      <SfPromises />
       <MoFooter />
     </main>
   )

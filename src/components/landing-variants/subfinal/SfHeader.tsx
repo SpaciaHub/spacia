@@ -11,6 +11,7 @@ import NavAuth from '../shared/NavAuth'
 import ListPropertyLink from '../shared/ListPropertyLink'
 import { useSearchSubmit } from '../shared/useSearchSubmit'
 import { SF_SECTIONS, tag } from './content'
+import RollText from './RollText'
 
 // ⌘K / Ctrl+K search palette: type a school, area or gate, or pick a school.
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -123,10 +124,10 @@ export default function SfHeader() {
       <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? 'border-b border-line bg-paper/80 backdrop-blur-md' : 'border-b border-transparent'}`}>
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-10">
           <SpaciaLogo size="sm" tone="editorial" />
-          <nav aria-label="Sections" className="hidden items-center gap-5 xl:flex">
+          <nav aria-label="Sections" className="hidden items-center gap-4 xl:flex">
             {SF_SECTIONS.map((s, i) => (
               <a key={s.id} href={`#${s.id}`} className="font-label text-[11px] uppercase tracking-[0.12em] text-ink-muted transition-colors hover:text-ink">
-                <span className="text-[var(--mo-signal)]">{tag(i)}</span> {s.label}
+                <span className="text-[var(--mo-signal)]">{tag(i)}</span> <RollText>{s.label}</RollText>
               </a>
             ))}
           </nav>

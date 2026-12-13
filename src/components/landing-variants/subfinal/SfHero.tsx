@@ -14,6 +14,25 @@ const ease = [0.22, 1, 0.36, 1] as const
 // Three.js loads in its own chunk, so the headline and search are ready before the 3D code arrives.
 const SfHelix = dynamic(() => import('./SfHelix'), { ssr: false })
 
+// Letters rise into place one after another, each inside its own mask.
+function Rise({ text, from = 0 }: { text: string; from?: number }) {
+  return (
+    <span aria-hidden="true">
+      {text.split(' ').map((word, w, all) => {
+        const offset = from + all.slice(0, w).join(' ').length + (w ? 1 : 0)
+        return (
+          <span key={w} className="sf-rise-mask">
+            {Array.from(word).map((c, i) => (
+              <span key={i} className="sf-rise" style={{ ['--i' as string]: offset + i }}>{c}</span>
+            ))}
+            {w < all.length - 1 && '\u00a0'}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 // Moment's room spiral. On scroll the two headline lines split apart and the spiral lifts away.
 export default function SfHero() {
   const ref = useRef<HTMLElement>(null)
@@ -30,6 +49,7 @@ export default function SfHero() {
 
   return (
     <section ref={ref} id="rooms" aria-label="Find a room" className="relative h-[100svh] min-h-[640px] overflow-hidden">
+      <div aria-hidden="true" className="sf-hero-light pointer-events-none absolute inset-0" />
       <SfHelix className="absolute inset-0" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,var(--sp-paper)_100%)]" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-paper to-transparent" />
@@ -41,14 +61,14 @@ export default function SfHero() {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-4 pb-8 sm:px-6 lg:px-10 lg:pb-12">
-        <h1 className="font-display text-[clamp(3.1rem,10.5vw,10.5rem)] font-semibold leading-[0.86] tracking-[-0.055em] text-ink">
+        <h1 aria-label="Find your space before you arrive." className="font-display text-[clamp(3.1rem,10.5vw,10.5rem)] font-semibold leading-[0.86] tracking-[-0.055em] text-ink">
           <motion.span style={{ x: leftX }} className="block">
-            <motion.span {...rise(0)} className="block">Find your space</motion.span>
+            <span className="block"><Rise text="Find your space" /></span>
           </motion.span>
           <motion.span style={{ x: rightX }} className="block">
-            <motion.span {...rise(0.08)} className="block">
-              <span className="font-editorial font-normal italic tracking-[-0.03em] text-[var(--mo-signal)]">before</span> you arrive.
-            </motion.span>
+            <span className="block">
+              <span className="font-editorial font-normal italic tracking-[-0.03em] text-[var(--mo-signal)]"><Rise text="before" from={16} /></span> <Rise text="you arrive." from={23} />
+            </span>
           </motion.span>
         </h1>
         <motion.div style={{ opacity: fade }}>

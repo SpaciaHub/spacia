@@ -63,7 +63,7 @@ export default function SfWalk() {
   return (
     <section id="walk" aria-labelledby="sf-walk" className="scroll-mt-16 border-t border-line">
       <div className="mx-auto max-w-[1600px] px-4 py-20 sm:px-6 lg:px-10 lg:py-28">
-        <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[03]</span> Walk</p>
+        <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[04]</span> Walk</p>
         <h2 id="sf-walk" className="mt-4 font-display text-[clamp(2.6rem,6vw,6rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-ink">
           The walk <span className="font-editorial font-normal italic text-[var(--mo-signal)]">to</span> campus.
         </h2>
