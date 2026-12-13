@@ -102,21 +102,21 @@ export default function SfMediaStage({ title, photos, tourCount, hasTour, onOpen
 
                 {photos.length > 1 && (
                   <>
-                    <button type="button" onClick={() => go(active - 1)} aria-label="Previous photo" className="absolute left-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#f1efe8]/90 text-[#121211] backdrop-blur-md transition hover:bg-[#f1efe8] sm:flex">
+                    <button type="button" onClick={() => go(active - 1)} aria-label="Previous photo" className="absolute left-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#f1efe8]/95 text-[#121211] transition hover:bg-[#f1efe8] sm:flex">
                       <ArrowLeft className="h-4 w-4" />
                     </button>
-                    <button type="button" onClick={() => go(active + 1)} aria-label="Next photo" className="absolute right-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#f1efe8]/90 text-[#121211] backdrop-blur-md transition hover:bg-[#f1efe8] sm:flex">
+                    <button type="button" onClick={() => go(active + 1)} aria-label="Next photo" className="absolute right-4 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#f1efe8]/95 text-[#121211] transition hover:bg-[#f1efe8] sm:flex">
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </>
                 )}
 
                 <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2">
-                  <span className="rounded-full bg-[#121211]/80 px-3 py-1.5 font-label text-[11px] tabular-nums tracking-[0.1em] text-[#f1efe8] backdrop-blur-md">
+                  <span className="rounded-full bg-[#121211]/85 px-3 py-1.5 font-label text-[11px] tabular-nums tracking-[0.1em] text-[#f1efe8]">
                     {pad(active + 1)} / {pad(photos.length)}
                   </span>
                 </div>
-                <button type="button" onClick={() => setFull(true)} className="absolute bottom-4 right-4 hidden items-center gap-2 rounded-full bg-[#121211]/80 px-3 py-1.5 font-label text-[11px] uppercase tracking-[0.1em] text-[#f1efe8] backdrop-blur-md hover:bg-[#121211] sm:inline-flex">
+                <button type="button" onClick={() => setFull(true)} className="absolute bottom-4 right-4 hidden items-center gap-2 rounded-full bg-[#121211]/85 px-3 py-1.5 font-label text-[11px] uppercase tracking-[0.1em] text-[#f1efe8] hover:bg-[#121211] sm:inline-flex">
                   <Expand className="h-3.5 w-3.5" aria-hidden="true" /> Full screen
                 </button>
               </motion.div>

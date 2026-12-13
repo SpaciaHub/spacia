@@ -1013,7 +1013,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
       {/* Mobile enquiry bar */}
       {!isOwner && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-lg font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">{naira(listing.price_per_year)}<span className="text-xs font-normal text-ink-muted"> /yr</span></p>

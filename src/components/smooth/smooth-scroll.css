@@ -1,0 +1,6 @@
+/* Lenis drives wheel scrolling, so the browser's own smooth scroll must not fight it (globals.css sets it on <html>). */
+html.lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+/* Old paper grain (globals.css), if any page still uses it: a fixed full-screen blend layer forces the whole page
+   to be re-composited on every scroll frame. Same texture, plain layer. */
+.paper-grain::after { mix-blend-mode: normal; opacity: calc(var(--sp-grain-opacity, 0.09) * 0.6); transform: translateZ(0); }

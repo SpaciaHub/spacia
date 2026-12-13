@@ -6,6 +6,7 @@ import SfLookInside from './SfLookInside'
 import SfAtmosphere from './SfAtmosphere'
 import { MoFooter } from '../moment/MoSections'
 import { subFinalFonts } from './fonts'
+import SmoothScroll from '@/components/smooth/SmoothScroll'
 import '@/app/designs/sub-final/sub-final.css'
 
 // Sections below the fold load as separate chunks. They still render on the server, so nothing jumps.
@@ -19,6 +20,7 @@ const SfPromises = dynamic(() => import('./SfPromises'))
 export default function SubFinalLanding() {
   return (
     <main id="top" className={`sf-root ${subFinalFonts} min-h-screen bg-paper font-display text-ink antialiased`}>
+      <SmoothScroll />
       <SfAtmosphere />
       <SfHeader />
       <SfHero />

@@ -33,7 +33,7 @@ export default function MobileTabBar() {
   }
 
   return (
-    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/90 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md md:hidden">
+    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden">
       <ul className="mx-auto flex max-w-md justify-around">
         {items.map(({ href, label, icon: Icon }) => {
           const active = isActive(href)

@@ -44,7 +44,7 @@ export default function SfLookInside() {
   }, [reduce])
 
   return (
-    <section ref={ref} id="look" aria-label="A sample listing" className="relative h-[240vh] scroll-mt-16 border-t border-line">
+    <section ref={ref} id="look" aria-label="A sample listing" className="relative h-[180vh] scroll-mt-16 border-t border-line">
       <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden">
         {/* Oversized word behind the row */}
         <motion.p aria-hidden="true" style={{ x: wordX }} className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 whitespace-nowrap font-display text-[clamp(7rem,24vw,26rem)] font-semibold leading-none tracking-[-0.06em] text-ink/[0.06]">

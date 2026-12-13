@@ -121,7 +121,7 @@ export default function SfHeader() {
 
   return (
     <>
-      <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? 'border-b border-line bg-paper/80 backdrop-blur-md' : 'border-b border-transparent'}`}>
+      <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? 'border-b border-line bg-paper/90 md:backdrop-blur-md' : 'border-b border-transparent'}`}>
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-10">
           <SpaciaLogo size="sm" tone="editorial" />
           <nav aria-label="Sections" className="hidden items-center gap-4 xl:flex">
@@ -132,7 +132,7 @@ export default function SfHeader() {
             ))}
           </nav>
           <div className="flex items-center gap-2 sm:gap-3">
-            <button type="button" onClick={() => setPalette(true)} className="hidden items-center gap-3 rounded-full border border-line bg-paper/70 py-2 pl-4 pr-2 text-sm text-ink-muted backdrop-blur-md transition-colors hover:text-ink md:inline-flex">
+            <button type="button" onClick={() => setPalette(true)} className="hidden items-center gap-3 rounded-full border border-line bg-paper/85 py-2 pl-4 pr-2 text-sm text-ink-muted transition-colors hover:text-ink md:inline-flex">
               <Search className="h-4 w-4" aria-hidden="true" /> Search a school
               <kbd className="rounded-full bg-paper-2 px-2 py-0.5 font-label text-[11px] text-ink">⌘K</kbd>
             </button>
@@ -140,10 +140,10 @@ export default function SfHeader() {
               <ThemeToggle compact variant="editorial" />
               <NavAuth loginClass="text-sm font-medium text-ink hover:text-[var(--mo-signal)]" primaryClass="rounded-full bg-[var(--mo-signal)] px-4 py-2 text-sm font-semibold text-[var(--mo-on-signal)] hover:opacity-90" />
             </div>
-            <button type="button" onClick={() => setPalette(true)} className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper/70 text-ink backdrop-blur-md md:hidden" aria-label="Search">
+            <button type="button" onClick={() => setPalette(true)} className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper/85 text-ink md:hidden" aria-label="Search">
               <Search className="h-4 w-4" />
             </button>
-            <button type="button" onClick={() => setMenu(true)} className="rounded-full border border-line bg-paper/70 px-4 py-2 font-label text-[11px] uppercase tracking-[0.12em] text-ink backdrop-blur-md xl:hidden" aria-expanded={menu}>
+            <button type="button" onClick={() => setMenu(true)} className="rounded-full border border-line bg-paper/85 px-4 py-2 font-label text-[11px] uppercase tracking-[0.12em] text-ink xl:hidden" aria-expanded={menu}>
               [Menu]
             </button>
           </div>

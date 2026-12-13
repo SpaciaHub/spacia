@@ -81,7 +81,7 @@ export default function SfHero() {
                   e.preventDefault()
                   submit(query)
                 }}
-                className="flex w-full items-center gap-2 rounded-full border border-line bg-paper/80 p-1.5 pl-5 backdrop-blur-md focus-within:border-[var(--mo-signal)]"
+                className="flex w-full items-center gap-2 rounded-full border border-line bg-paper/90 p-1.5 pl-5 focus-within:border-[var(--mo-signal)]"
               >
                 <Search className="h-5 w-5 shrink-0 text-ink-muted" aria-hidden="true" />
                 <label className="min-w-0 flex-1">

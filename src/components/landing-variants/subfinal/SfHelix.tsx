@@ -1,5 +1,4 @@
 // @ts-nocheck
-// @ts-nocheck
 'use client'
 
 import Image from 'next/image'
@@ -72,8 +71,8 @@ export default function SfHelix({ className = '' }: { className?: string }) {
     }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
-    // 1.5x is sharp enough for photos in motion and far cheaper than 2x on large screens.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    // 1.25x keeps the photos sharp in motion and leaves the GPU room to scroll the page smoothly.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     el.appendChild(renderer.domElement)
     renderer.domElement.style.display = 'block'
@@ -198,14 +197,22 @@ export default function SfHelix({ className = '' }: { className?: string }) {
     ro.observe(el)
     resize()
 
-    const io = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting))
+    let raf = 0
+    // Off screen the loop stops completely, so scrolling the rest of the page has the GPU to itself.
+    const io = new IntersectionObserver(([entry]) => {
+      const was = visible
+      visible = entry.isIntersecting
+      if (visible && !was) {
+        cancelAnimationFrame(raf)
+        raf = requestAnimationFrame(tick)
+      }
+    })
     io.observe(el)
 
-    let raf = 0
     const tmp = new THREE.Vector3()
     const tick = () => {
-      raf = requestAnimationFrame(tick)
       if (!visible) return
+      raf = requestAnimationFrame(tick)
       if (!dragging) {
         velocity *= 0.95
         angle += velocity + AUTO

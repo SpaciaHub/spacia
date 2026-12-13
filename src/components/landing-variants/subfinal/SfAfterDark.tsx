@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRef } from 'react'
-import { motion, useMotionTemplate, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
+import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
 import { PHOTOS } from '@/components/landing/content'
 import RollText from './RollText'
@@ -52,7 +52,7 @@ function Spot({ p, s, i }: { p: MotionValue<number>; s: (typeof SPOTS)[number]; 
         <span className="h-2 w-2 rounded-full bg-[#f4e6cf]" />
       </motion.span>
       {/* On small screens the label sits beside the marker; on large screens the rail on the right carries it. */}
-      <span className={`absolute ${s.left ? 'right-11' : 'left-11'} top-1/2 w-max max-w-[42vw] -translate-y-1/2 rounded-2xl bg-black/55 px-3 py-1.5 text-[12px] leading-4 font-medium text-[#f4e6cf] backdrop-blur-md lg:hidden`}>
+      <span className={`absolute ${s.left ? 'right-11' : 'left-11'} top-1/2 w-max max-w-[42vw] -translate-y-1/2 rounded-2xl bg-black/70 px-3 py-1.5 text-[12px] leading-4 font-medium text-[#f4e6cf] lg:hidden`}>
         <span className="mr-1.5 font-label text-[10px] text-[var(--mo-signal)]">0{i + 1}</span>
         {s.label}
       </span>
@@ -107,17 +107,19 @@ export default function SfAfterDark() {
   const ctaOpacity = useTransform(p, [0.88, 0.95], [0, 1])
   const dayLabel = useTransform(night, [0, 0.5, 1], [1, 0, 0])
   const nightLabel = useTransform(night, [0, 0.5, 1], [0, 0, 1])
-  const vignette = useMotionTemplate`radial-gradient(ellipse at 55% 45%, transparent 35%, rgb(8 6 4 / ${useTransform(night, [0, 1], [0.35, 0.85])}) 100%)`
+  // The vignette deepens with the night. Fading one fixed gradient (0.35 → 0.85 at the edge) is the same picture
+  // as rewriting the gradient each frame, without repainting the whole screen on every scroll step.
+  const vignette = useTransform(night, [0, 1], [0.35 / 0.85, 1])
 
   return (
-    <section ref={ref} id="light" aria-labelledby="sf-light" className="sf-stage relative h-[380vh] bg-[#0b0907] text-[#f4e6cf]">
+    <section ref={ref} id="light" aria-labelledby="sf-light" className="sf-stage relative h-[280vh] bg-[#0b0907] text-[#f4e6cf]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         {/* The room */}
         <motion.div style={{ scale: zoom, x: panX }} className="absolute inset-0 origin-[60%_50%] will-change-transform">
           {/* A 3:2 frame that always covers the screen, so lamp and marker positions stay on the photo at any size. */}
           <div className="absolute left-1/2 top-1/2 h-[max(100svh,66.667vw)] w-[max(100vw,150svh)] -translate-x-1/2 -translate-y-1/2">
           <Image src={PHOTOS.bedroom} alt="Sample self-contain in Akoka: bed, desk, window and wall lamp" fill sizes="100vw" className="object-cover" priority={false} />
-          <motion.div aria-hidden="true" style={{ opacity: night }} className="absolute inset-0">
+          <motion.div aria-hidden="true" style={{ opacity: night }} className="absolute inset-0 will-change-[opacity]">
             <Image src={PHOTOS.bedroom} alt="" fill sizes="100vw" className="sf-night object-cover" />
           </motion.div>
           <motion.div aria-hidden="true" style={{ opacity: tint }} className="absolute inset-0 bg-[#0a1430] mix-blend-multiply" />
@@ -129,7 +131,7 @@ export default function SfAfterDark() {
           ))}
           </div>
         </motion.div>
-        <motion.div aria-hidden="true" style={{ background: vignette }} className="pointer-events-none absolute inset-0" />
+        <motion.div aria-hidden="true" style={{ opacity: vignette }} className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_55%_45%,transparent_35%,rgb(8_6_4/0.85)_100%)] will-change-[opacity]" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#0b0907] via-[#0b0907]/70 to-transparent" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0b0907] to-transparent" />
 
@@ -154,7 +156,7 @@ export default function SfAfterDark() {
         </motion.div>
 
         {/* Rail of checked details (large screens) */}
-        <motion.div style={{ opacity: railOpacity }} className="absolute right-[120px] top-1/2 hidden w-[340px] -translate-y-1/2 rounded-2xl bg-black/35 p-7 backdrop-blur-md lg:block">
+        <motion.div style={{ opacity: railOpacity }} className="absolute right-[120px] top-1/2 hidden w-[340px] -translate-y-1/2 rounded-2xl bg-black/55 p-7 lg:block">
           <p className="mb-6 font-label text-[10px] uppercase tracking-[0.16em] text-[#f4e6cf]/60">Look closer</p>
           <ol>
             {SPOTS.map((s, i) => (

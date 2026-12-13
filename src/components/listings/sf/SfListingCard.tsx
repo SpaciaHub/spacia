@@ -73,7 +73,7 @@ export default function SfListingCard({ listing, index, initialSaved = false }: 
             <div className="absolute inset-0 flex items-center justify-center font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted">No photos yet</div>
           )}
 
-          <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-[#121211]/80 px-2.5 py-1 font-label text-[10px] uppercase tracking-[0.12em] text-[#f1efe8] backdrop-blur-md">
+          <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-[#121211]/85 px-2.5 py-1 font-label text-[10px] uppercase tracking-[0.12em] text-[#f1efe8]">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: rankTone === 'ok' ? '#f1efe8' : TONE_COLOR[rankTone] }} aria-hidden="true" />
             ProofRank {rank.score}
           </div>
@@ -86,7 +86,7 @@ export default function SfListingCard({ listing, index, initialSaved = false }: 
               whileTap={{ scale: 0.85 }}
               aria-label={saved ? 'Remove from saved' : 'Save listing'}
               aria-pressed={saved}
-              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#121211]/80 text-[#f1efe8] backdrop-blur-md transition-colors hover:bg-[#121211]"
+              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#121211]/85 text-[#f1efe8] transition-colors hover:bg-[#121211]"
             >
               <Bookmark className={`h-4 w-4 ${saved ? 'fill-[var(--mo-signal)] text-[var(--mo-signal)]' : ''}`} />
             </motion.button>
@@ -143,7 +143,7 @@ export default function SfListingCard({ listing, index, initialSaved = false }: 
 function Tag({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) {
   return (
     <span
-      className={`rounded-full px-2.5 py-1 font-label text-[10px] uppercase tracking-[0.1em] backdrop-blur-md ${
+      className={`rounded-full px-2.5 py-1 font-label text-[10px] uppercase tracking-[0.1em] ${
         strong ? 'bg-[var(--mo-signal)] text-[var(--mo-on-signal)]' : 'bg-[#f1efe8]/90 text-[#121211]'
       }`}
     >
