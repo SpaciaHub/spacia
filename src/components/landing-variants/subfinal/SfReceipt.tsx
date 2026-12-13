@@ -42,7 +42,7 @@ export default function SfReceipt() {
     <section ref={ref} id="cost" aria-labelledby="sf-cost" className="relative scroll-mt-16 overflow-hidden border-t border-line bg-paper-2">
       <div className="mx-auto grid max-w-[1600px] grid-cols-1 items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:gap-x-10 lg:px-10 lg:py-32">
         <div className="min-w-0 lg:col-span-6">
-          <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[05]</span> Move-in cost</p>
+          <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">[04]</span> Move-in cost</p>
           <RevealLines
             className="mt-4 font-display text-[clamp(2.9rem,6vw,6.5rem)] font-semibold leading-[0.9] tracking-[-0.05em] text-ink"
             lines={[

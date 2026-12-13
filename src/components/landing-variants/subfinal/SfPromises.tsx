@@ -10,7 +10,7 @@ const PROMISES = [
 // Four quiet promises before the footer, in thin line icons.
 export default function SfPromises() {
   return (
-    <section aria-label="What Spacia checks" className="border-t border-line">
+    <section aria-label="What Spacia checks" className="hidden border-t border-line md:block">
       <ul className="mx-auto grid max-w-[1600px] grid-cols-2 gap-x-6 gap-y-10 px-4 py-16 sm:px-6 lg:grid-cols-4 lg:px-10 lg:py-20">
         {PROMISES.map(({ icon: Icon, title, body }) => (
           <li key={title} className="flex flex-col items-center text-center">

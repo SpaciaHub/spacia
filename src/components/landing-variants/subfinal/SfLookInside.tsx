@@ -53,7 +53,7 @@ export default function SfLookInside() {
 
         <div className="relative mx-auto w-full max-w-[1200px] px-4 sm:px-6">
           <p className="mb-6 font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted lg:mb-8">
-            <span className="text-[var(--mo-signal)]">[03]</span> Sample listing
+            <span className="text-[var(--mo-signal)]">[02]</span> Sample listing
           </p>
 
           <div className="relative h-[540px] sm:h-[600px] lg:h-[620px] [perspective:1400px]">
