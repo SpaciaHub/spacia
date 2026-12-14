@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { KeyRound, CheckCircle, RotateCcw, Clock, ShieldCheck, Phone, Mail, Landmark } from 'lucide-react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
+import DashboardShell from '@/components/dashboard/DashboardShell'
+import { RpNotice, RpSection } from '@/components/roofline/RooflinePage'
+import '@/components/roofline/roofline.css'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 
@@ -20,22 +22,38 @@ interface Reservation {
   student_id?: { _id: string; full_name: string; phone?: string; email?: string }
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  pending: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  held: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20',
-  released: 'bg-green-500/10 text-green-400 border-green-500/20',
-  refunded: 'bg-zinc-700 text-zinc-300 border-zinc-600',
-  cancelled: 'bg-zinc-700 text-zinc-400 border-zinc-600',
-}
-
 function naira(n: number) {
   return `₦${(n || 0).toLocaleString('en-NG')}`
 }
 
+function since(value: string) {
+  return new Date(value).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 // Server mutation responses aren't populated — keep the existing student/listing objects
-// so the card doesn't lose the name + title after an action.
+// so the row doesn't lose the name + title after an action.
 function mergeReservation(existing: Reservation, updated: Reservation): Reservation {
   return { ...existing, ...updated, listing_id: existing.listing_id, student_id: existing.student_id }
+}
+
+function ListingCell({ r }: { r: Reservation }) {
+  const photo = r.listing_id?.photos?.[0]
+  return (
+    <>
+      {r.listing_id ? (
+        <Link href={`/listings/${r.listing_id._id}`} className="rp-item-img" tabIndex={-1} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {photo ? <img src={photo} alt="" loading="lazy" /> : null}
+        </Link>
+      ) : <span className="rp-item-img" aria-hidden="true" />}
+    </>
+  )
+}
+
+function Title({ r }: { r: Reservation }) {
+  return r.listing_id
+    ? <Link href={`/listings/${r.listing_id._id}`} className="rp-item-t truncate">{r.listing_id.title}</Link>
+    : <p className="rp-item-t rp-muted">Listing removed</p>
 }
 
 // ---------------- Student view ----------------
@@ -59,7 +77,7 @@ function StudentView() {
     try {
       const res = await api.reservations.confirm(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice('Move-in confirmed — your deposit was released to the landlord.')
+      setNotice('Move-in confirmed. Your deposit was released to the landlord.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not confirm move-in')
     } finally { setUpdating(null) }
@@ -71,7 +89,7 @@ function StudentView() {
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice('Refund requested — your deposit is being returned to your card (allow a few days).')
+      setNotice('Refund requested. Your deposit is on its way back to your card (allow a few days).')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not request refund')
     } finally { setUpdating(null) }
@@ -82,65 +100,71 @@ function StudentView() {
     try {
       const res = await api.reservations.retryRefund(id) as { reservation: Reservation; refund_status?: string }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice(res.reservation?.refund_status === 'done' ? 'Refund sent — it will reflect on your card in a few days.' : 'Refund retried.')
+      setNotice(res.reservation?.refund_status === 'done' ? 'Refund sent. It will reflect on your card in a few days.' : 'Refund retried.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry refund')
     } finally { setUpdating(null) }
   }
 
-  if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-32 bg-zinc-900 rounded-2xl animate-pulse" />)}</div>
+  if (loading) return <div>{[1, 2].map((i) => <div key={i} className="db-skel" aria-hidden="true" />)}</div>
   if (reservations.length === 0) return (
-    <div className="text-center py-24 bg-zinc-900 border border-zinc-800 rounded-2xl">
-      <KeyRound className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-      <p className="text-zinc-400 font-medium mb-1">No secured spaces yet</p>
-      <p className="text-zinc-500 text-sm">Use &ldquo;Secure this space&rdquo; on any listing to lock a room with a refundable deposit.</p>
-      <Link href="/listings" className="inline-block mt-4 text-sm text-indigo-400 hover:text-indigo-300">Browse listings</Link>
+    <div className="rp-empty">
+      <p className="rp-empty-t">No secured spaces yet.</p>
+      <p className="rp-empty-s">Use Secure this space on a room to hold it with a refundable deposit. It counts toward your rent and stays with Spacia until you move in.</p>
+      <Link href="/listings" className="db-btn">Browse rooms</Link>
     </div>
   )
 
+  const held = reservations.filter((r) => r.status === 'held')
+  const rest = reservations.filter((r) => r.status !== 'held')
+
+  const row = (r: Reservation) => {
+    const busy = updating === r._id
+    return (
+      <article key={r._id} className="rp-item">
+        <ListingCell r={r} />
+        <div className="min-w-0">
+          <Title r={r} />
+          <p className="rp-item-s">{r.listing_id?.address ? `${r.listing_id.address} · ` : ''}Secured {since(r.createdAt)}</p>
+          {r.status === 'held' ? (
+            <>
+              <p className="rp-item-s">Held by Spacia and counts toward your rent. Confirm once you have the keys.</p>
+              <div className="rp-acts">
+                <button type="button" className="rp-act sig" disabled={busy} onClick={() => confirmMoveIn(r._id)}>{busy ? 'Working…' : 'Confirm move-in'}</button>
+                <button type="button" className="rp-act quiet" disabled={busy} onClick={() => requestRefund(r._id)}>Request refund</button>
+              </div>
+            </>
+          ) : r.status === 'released' ? (
+            <p className="rp-item-s">Moved in. Deposit released to the landlord.</p>
+          ) : r.refund_status === 'failed' ? (
+            <>
+              <p className="rp-item-s">The refund didn&apos;t go through. Retry it, or contact support if it keeps failing.</p>
+              <div className="rp-acts">
+                <button type="button" className="rp-act sig" disabled={busy} onClick={() => retryRefund(r._id)}>{busy ? 'Retrying…' : 'Retry refund'}</button>
+              </div>
+            </>
+          ) : r.status === 'pending' ? (
+            <p className="rp-item-s">Waiting for your payment to clear.</p>
+          ) : (
+            <p className="rp-item-s">Refunded to your card. Allow a few days for it to show.</p>
+          )}
+        </div>
+        <div className="rp-item-side">
+          <span className="rp-amount">{naira(r.deposit_amount)}</span>
+          <span className={`db-tag ${r.status === 'held' ? 'sig' : r.status === 'released' ? 'ok' : r.refund_status === 'failed' ? 'bad' : r.status === 'pending' ? 'wait' : ''}`}>
+            {r.status === 'held' ? 'Held' : r.status === 'released' ? 'Released' : r.refund_status === 'failed' ? 'Refund failed' : r.status === 'refunded' ? 'Refunded' : r.status}
+          </span>
+        </div>
+      </article>
+    )
+  }
+
   return (
     <>
-      {notice && <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"><CheckCircle className="w-4 h-4 shrink-0" />{notice}</div>}
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
-      <div className="space-y-3">
-        {reservations.map((r) => (
-          <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-            <div className="flex items-start justify-between gap-4 mb-3">
-              <div className="min-w-0 flex-1">
-                {r.listing_id ? (
-                  <Link href={`/listings/${r.listing_id._id}`} className="font-medium text-white hover:text-indigo-300 transition-colors truncate block">{r.listing_id.title}</Link>
-                ) : <p className="font-medium text-zinc-400">Listing removed</p>}
-                {r.listing_id?.address && <p className="text-xs text-zinc-500 mt-0.5">{r.listing_id.address}</p>}
-              </div>
-              <span className={`text-xs px-2.5 py-1 rounded-full border font-medium shrink-0 ${STATUS_STYLES[r.status]}`}>
-                {r.status === 'held' ? 'Deposit held' : r.status === 'released' ? 'Released' : r.status === 'refunded' ? 'Refunded' : r.status}
-              </span>
-            </div>
-            <p className="text-sm text-zinc-400 mb-3">Deposit held: <span className="font-semibold text-white">{naira(r.deposit_amount)}</span> · counts toward your rent</p>
-            {r.status === 'held' ? (
-              <div className="flex gap-2">
-                <button onClick={() => requestRefund(r._id)} disabled={updating === r._id} className="flex-1 flex items-center justify-center gap-1.5 border border-red-500/40 text-red-400 py-2 rounded-xl text-sm hover:bg-red-500/10 transition-colors disabled:opacity-50">
-                  <RotateCcw className="w-4 h-4" />Request refund
-                </button>
-                <button onClick={() => confirmMoveIn(r._id)} disabled={updating === r._id} className="flex-1 flex items-center justify-center gap-1.5 bg-green-600 text-white py-2 rounded-xl text-sm font-medium hover:bg-green-500 transition-colors disabled:opacity-50">
-                  <CheckCircle className="w-4 h-4" />{updating === r._id ? 'Working…' : 'Confirm move-in'}
-                </button>
-              </div>
-            ) : r.status === 'released' ? (
-              <p className="flex items-center gap-1.5 text-sm text-green-400"><CheckCircle className="w-4 h-4" />Moved in — deposit released to the landlord.</p>
-            ) : r.refund_status === 'failed' ? (
-              <div>
-                <p className="flex items-center gap-1.5 text-sm text-amber-300"><RotateCcw className="w-4 h-4" />Refund didn&apos;t go through. Retry it below or contact support.</p>
-                <button onClick={() => retryRefund(r._id)} disabled={updating === r._id} className="mt-2 inline-flex items-center gap-1.5 border border-indigo-500/40 text-indigo-300 px-3 py-1.5 rounded-lg text-xs hover:bg-indigo-500/10 transition-colors disabled:opacity-50">
-                  <RotateCcw className="w-3.5 h-3.5" />{updating === r._id ? 'Retrying…' : 'Retry refund'}
-                </button>
-              </div>
-            ) : (
-              <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit refunded to your card (allow a few days).</p>
-            )}
-          </div>
-        ))}
-      </div>
+      <RpNotice tone="ok">{notice}</RpNotice>
+      <RpNotice tone="bad">{error}</RpNotice>
+      {held.length > 0 && <RpSection label="Deposit held" count={held.length}>{held.map(row)}</RpSection>}
+      {rest.length > 0 && <RpSection label="Closed" count={rest.length}>{rest.map(row)}</RpSection>}
     </>
   )
 }
@@ -166,7 +190,7 @@ function ListerView() {
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice('Secure cancelled — the student was refunded and the room is back on the market.')
+      setNotice('Secure cancelled. The student was refunded and the room is back on the market.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not refund')
     } finally { setUpdating(null) }
@@ -178,85 +202,77 @@ function ListerView() {
       const res = await api.reservations.retryPayout(id) as { reservation: Reservation; payout_status?: string }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
       if (res.payout_status === 'paid' || res.reservation?.payout_status === 'paid') {
-        setNotice(`Payout sent — ${naira(res.reservation?.landlord_amount ?? 0)} has been released to your bank account.`)
+        setNotice(`Payout sent. ${naira(res.reservation?.landlord_amount ?? 0)} is on its way to your bank account.`)
       } else {
-        setError('Payout still did not go through. Please try again shortly, or contact Spacia support if it keeps failing.')
+        setError('Payout still did not go through. Try again shortly, or contact Spacia support if it keeps failing.')
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry payout')
     } finally { setUpdating(null) }
   }
 
-  if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-36 bg-zinc-900 rounded-2xl animate-pulse" />)}</div>
+  if (loading) return <div>{[1, 2].map((i) => <div key={i} className="db-skel" aria-hidden="true" />)}</div>
   if (reservations.length === 0) return (
-    <div className="text-center py-24 bg-zinc-900 border border-zinc-800 rounded-2xl">
-      <KeyRound className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-      <p className="text-zinc-400 font-medium mb-1">No secured rooms yet</p>
-      <p className="text-zinc-500 text-sm">When a student secures one of your rooms with a deposit, they show up here with their contact.</p>
+    <div className="rp-empty">
+      <p className="rp-empty-t">No secured rooms yet.</p>
+      <p className="rp-empty-s">When a student holds one of your rooms with a deposit, they show up here with their contact details.</p>
     </div>
   )
 
   return (
-    <div className="space-y-3">
-      {notice && <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"><CheckCircle className="w-4 h-4 shrink-0" />{notice}</div>}
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      {reservations.map((r) => (
-        <div key={r._id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-          <div className="flex items-start justify-between gap-4 mb-3">
-            <div className="min-w-0 flex-1">
-              {r.listing_id ? (
-                <Link href={`/listings/${r.listing_id._id}`} className="font-medium text-white hover:text-indigo-300 transition-colors truncate block">{r.listing_id.title}</Link>
-              ) : <p className="font-medium text-zinc-400">Listing removed</p>}
-              {r.listing_id?.address && <p className="text-xs text-zinc-500 mt-0.5">{r.listing_id.address}</p>}
-            </div>
-            <span className={`text-xs px-2.5 py-1 rounded-full border font-medium shrink-0 ${STATUS_STYLES[r.status]}`}>
-              {r.status === 'held' ? 'Awaiting move-in' : r.status === 'released' ? 'Moved in' : r.status === 'refunded' ? 'Refunded' : r.status}
-            </span>
-          </div>
-
-          {/* Student who secured */}
-          {r.student_id && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 mb-3">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-7 h-7 rounded-full bg-indigo-600/30 flex items-center justify-center text-xs font-medium text-indigo-300 shrink-0">
-                  {r.student_id.full_name?.[0] ?? 'S'}
-                </div>
-                <span className="text-sm font-medium text-white">{r.student_id.full_name}</span>
+    <>
+      <RpNotice tone="ok">{notice}</RpNotice>
+      <RpNotice tone="bad">{error}</RpNotice>
+      <RpSection label="Secured rooms" count={reservations.length}>
+        {reservations.map((r) => {
+          const busy = updating === r._id
+          const payoutIssue = r.status === 'released' && (r.payout_status === 'pending' || r.payout_status === 'failed')
+          return (
+            <article key={r._id} className="rp-item">
+              <ListingCell r={r} />
+              <div className="min-w-0">
+                <Title r={r} />
+                {r.student_id && (
+                  <p className="rp-item-s">
+                    <b>{r.student_id.full_name}</b>
+                    {r.student_id.phone && <> · <a href={`tel:${r.student_id.phone}`} className="underline decoration-[var(--mo-signal)] underline-offset-4">{r.student_id.phone}</a></>}
+                    {r.student_id.email && <> · <a href={`mailto:${r.student_id.email}`} className="underline decoration-[var(--mo-signal)] underline-offset-4">{r.student_id.email}</a></>}
+                  </p>
+                )}
+                {r.status === 'held' ? (
+                  <>
+                    <p className="rp-item-s">You receive <b>{naira(r.landlord_amount)}</b> when the student confirms move-in.</p>
+                    <div className="rp-acts">
+                      <button type="button" className="rp-act bad" disabled={busy} onClick={() => cancelAndRefund(r._id)}>{busy ? 'Working…' : 'Cancel and refund student'}</button>
+                    </div>
+                  </>
+                ) : r.status === 'released' ? (
+                  <>
+                    <p className="rp-item-s">
+                      Moved in. <b>{naira(r.landlord_amount)}</b> {r.payout_status === 'paid' ? 'sent to your account.' : r.payout_status === 'failed' ? 'payout failed.' : 'payout pending.'}
+                    </p>
+                    {payoutIssue && (
+                      <div className="rp-acts">
+                        <button type="button" className="rp-act sig" disabled={busy} onClick={() => retryPayout(r._id)}>{busy ? 'Retrying…' : 'Retry payout'}</button>
+                        <Link href="/dashboard/payout" className="rp-act quiet">Check payout account</Link>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="rp-item-s">Deposit refunded to the student.</p>
+                )}
               </div>
-              <div className="flex flex-col gap-1 text-xs text-zinc-400">
-                {r.student_id.phone && <a href={`tel:${r.student_id.phone}`} className="flex items-center gap-1.5 hover:text-indigo-300"><Phone className="w-3.5 h-3.5" />{r.student_id.phone}</a>}
-                {r.student_id.email && <a href={`mailto:${r.student_id.email}`} className="flex items-center gap-1.5 hover:text-indigo-300"><Mail className="w-3.5 h-3.5" />{r.student_id.email}</a>}
+              <div className="rp-item-side">
+                <span className="rp-amount">{naira(r.deposit_amount)}</span>
+                <span className={`db-tag ${r.status === 'held' ? 'sig' : r.status === 'released' ? (r.payout_status === 'failed' ? 'bad' : 'ok') : ''}`}>
+                  {r.status === 'held' ? 'Awaiting move-in' : r.status === 'released' ? (r.payout_status === 'failed' ? 'Payout failed' : 'Moved in') : r.status === 'refunded' ? 'Refunded' : r.status}
+                </span>
               </div>
-            </div>
-          )}
-
-          {r.status === 'held' ? (
-            <>
-              <p className="text-sm text-zinc-400 mb-3">
-                Deposit secured. <span className="text-white font-medium">{naira(r.landlord_amount)}</span> will be sent to your payout account when the student confirms move-in.
-              </p>
-              <button onClick={() => cancelAndRefund(r._id)} disabled={updating === r._id} className="inline-flex items-center gap-1.5 border border-red-500/40 text-red-400 px-3 py-1.5 rounded-lg text-xs hover:bg-red-500/10 transition-colors disabled:opacity-50">
-                <RotateCcw className="w-3.5 h-3.5" />{updating === r._id ? 'Working…' : 'Cancel & refund student'}
-              </button>
-            </>
-          ) : r.status === 'released' ? (
-            <div className="text-sm">
-              <p className="flex items-center gap-1.5 text-green-400"><CheckCircle className="w-4 h-4" />Moved in — {naira(r.landlord_amount)} {r.payout_status === 'paid' ? 'sent to your account.' : r.payout_status === 'failed' ? 'payout failed.' : 'pending payout.'}</p>
-              {(r.payout_status === 'pending' || r.payout_status === 'failed') && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Link href="/dashboard/payout" className="inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300"><Landmark className="w-3.5 h-3.5" />Set up / fix payout account</Link>
-                  <button onClick={() => retryPayout(r._id)} disabled={updating === r._id} className="inline-flex items-center gap-1.5 border border-indigo-500/40 text-indigo-300 px-3 py-1.5 rounded-lg text-xs hover:bg-indigo-500/10 transition-colors disabled:opacity-50">
-                    <RotateCcw className="w-3.5 h-3.5" />{updating === r._id ? 'Retrying…' : 'Retry payout'}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="flex items-center gap-1.5 text-sm text-zinc-400"><RotateCcw className="w-4 h-4" />Deposit was refunded to the student.</p>
-          )}
-        </div>
-      ))}
-    </div>
+            </article>
+          )
+        })}
+      </RpSection>
+    </>
   )
 }
 
@@ -265,24 +281,14 @@ function SecuredContent() {
   const isLister = user?.role === 'landlord' || user?.role === 'agent'
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="max-w-4xl mx-auto px-6 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center">
-            <KeyRound className="w-5 h-5 text-indigo-400" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-white">{isLister ? 'Secured rooms' : 'Secured spaces'}</h1>
-            <p className="text-zinc-400 text-sm mt-0.5">
-              {isLister
-                ? 'Students who locked your rooms with a deposit. Contact them to arrange move-in.'
-                : 'Spaces you locked with a deposit, held safely until you move in.'}
-            </p>
-          </div>
-        </div>
-        {isLister ? <ListerView /> : <StudentView />}
-      </div>
-    </div>
+    <DashboardShell
+      title={isLister ? 'Secured rooms' : 'Secured spaces'}
+      description={isLister
+        ? 'Students who held your rooms with a deposit. Contact them to arrange move-in.'
+        : 'Rooms you held with a deposit. Spacia keeps it until you confirm move-in.'}
+    >
+      {isLister ? <ListerView /> : <StudentView />}
+    </DashboardShell>
   )
 }
 

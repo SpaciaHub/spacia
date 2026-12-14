@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
-import { BadgeCheck, Bot, ChevronLeft, Home, ExternalLink, Search } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
+import AdminFrame, { AdminChips, AdminListHead, AdminSearch, AdminSkeleton } from '@/components/admin/AdminFrame'
 import { API_BASE_URL } from '@/lib/api'
 
 interface AdminListing {
@@ -41,13 +42,15 @@ async function adminRequest(path: string, options: RequestInit = {}) {
   return data
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  active: 'bg-green-500/20 text-green-400',
-  pending: 'bg-amber-500/20 text-amber-400',
-  rented: 'bg-blue-500/20 text-blue-400',
-  flagged: 'bg-red-500/20 text-red-400',
-  expired: 'bg-zinc-700 text-zinc-400',
+const STATUS_TONE: Record<string, string> = {
+  active: 'ok',
+  pending: 'wait',
+  rented: 'sig',
+  flagged: 'bad',
+  expired: '',
 }
+
+const STATUSES = ['active', 'pending', 'flagged', 'rented', 'expired']
 
 const TYPE_LABELS: Record<string, string> = {
   single_room: 'Single room',
@@ -56,6 +59,13 @@ const TYPE_LABELS: Record<string, string> = {
   flat: 'Flat',
   shared_room: 'Shared room',
 }
+
+const FLAGS: [keyof AdminListing, string][] = [
+  ['proof_verified', 'Proof'],
+  ['visited_by_spacia', 'Visited'],
+  ['is_demo', 'Demo'],
+  ['suspicious', 'Risk'],
+]
 
 function AdminListingsContent() {
   const [listings, setListings] = useState<AdminListing[]>([])
@@ -118,168 +128,95 @@ function AdminListingsContent() {
     : listings
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <Link href="/admin" className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white mb-6 w-fit transition-colors">
-          <ChevronLeft className="w-4 h-4" />
-          Admin dashboard
-        </Link>
-
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center">
-            <Home className="w-5 h-5 text-indigo-400" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-white">All listings</h1>
-            <p className="text-zinc-400 text-sm mt-0.5">{total} total</p>
-          </div>
-        </div>
-
-        <div className="flex gap-3 mb-6">
-          <div className="flex-1 flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5">
-            <Search className="w-4 h-4 text-zinc-500 shrink-0" />
-            <input
-              type="text"
-              placeholder="Search by title, university, or landlord…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 bg-transparent outline-none text-sm text-white placeholder-zinc-500"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-300 outline-none"
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="flagged">Flagged</option>
-            <option value="rented">Rented</option>
-            <option value="expired">Expired</option>
-          </select>
-        </div>
-
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-          {loading ? (
-            <div className="p-6 space-y-3">
-              {[1, 2, 3, 4, 5].map((i) => <div key={i} className="h-16 bg-zinc-800 rounded-xl animate-pulse" />)}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center py-16 text-zinc-500 text-sm">No listings found</div>
-          ) : (
-            <div className="divide-y divide-zinc-800">
-              {filtered.map((listing) => (
-                <div key={listing._id} className="px-6 py-4 flex items-center gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <p className="font-medium text-white text-sm truncate">{listing.title}</p>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${STATUS_STYLES[listing.status] ?? 'bg-zinc-700 text-zinc-400'}`}>
-                        {listing.status}
-                      </span>
-                      {listing.proof_verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-300">
-                          <BadgeCheck className="h-3 w-3" />
-                          proof verified
-                        </span>
-                      )}
-                      {listing.visited_by_spacia && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-300">
-                          visited
-                        </span>
-                      )}
-                      {listing.is_demo && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">
-                          demo
-                        </span>
-                      )}
-                      {listing.suspicious && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-300">
-                          suspicious
-                        </span>
-                      )}
-                      {listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' && (
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                          listing.ai_proof.status === 'pass'
-                            ? 'bg-emerald-500/10 text-emerald-300'
-                            : listing.ai_proof.status === 'fail'
-                            ? 'bg-red-500/10 text-red-300'
-                            : 'bg-amber-500/10 text-amber-300'
-                        }`}>
-                          <Bot className="h-3 w-3" />
-                          AI {listing.ai_proof.score}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-zinc-500">
-                      {TYPE_LABELS[listing.property_type]} · {listing.nearest_university} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr
-                    </p>
-                    {listing.landlord_id && (
-                      <p className="text-xs text-zinc-600 mt-0.5">
-                        {listing.landlord_id.full_name} · {listing.landlord_id.email}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0 text-xs text-zinc-500">
-                    <span>{listing.views} views</span>
-                    <select
-                      value={listing.status}
-                      disabled={updatingId === listing._id}
-                      onChange={(e) => setListingStatus(listing._id, e.target.value)}
-                      className="bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-300 outline-none disabled:opacity-50"
-                    >
-                      <option value="active">Active</option>
-                      <option value="pending">Pending</option>
-                      <option value="flagged">Flagged</option>
-                      <option value="rented">Rented</option>
-                      <option value="expired">Expired</option>
-                    </select>
-                    {[
-                      ['proof_verified', 'Proof'],
-                      ['visited_by_spacia', 'Visited'],
-                      ['is_demo', 'Demo'],
-                      ['suspicious', 'Risk'],
-                    ].map(([key, label]) => {
-                      const active = Boolean(listing[key as keyof AdminListing])
-                      const danger = key === 'suspicious'
-                      return (
-                        <button
-                          key={key}
-                          onClick={() => updateTrustFlags(listing._id, { [key]: !active })}
-                          disabled={updatingId === listing._id}
-                          className={`rounded-lg border px-2 py-1 text-xs transition-colors disabled:opacity-50 ${
-                            active
-                              ? danger ? 'border-red-500/40 text-red-300 hover:bg-red-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'
-                              : 'border-zinc-700 text-zinc-400 hover:bg-zinc-800'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      )
-                    })}
-                    <button
-                      onClick={() => runAiProof(listing._id)}
-                      disabled={updatingId === listing._id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/40 px-2 py-1 text-xs text-indigo-300 transition-colors hover:bg-indigo-500/10 disabled:opacity-50"
-                    >
-                      <Bot className="h-3 w-3" />
-                      AI Proof
-                    </button>
-                    <Link
-                      href={`/listings/${listing._id}`}
-                      target="_blank"
-                      className="text-indigo-400 hover:text-indigo-300"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+    <AdminFrame
+      title="Listings"
+      description={<><b>{total.toLocaleString('en-NG')}</b> listing{total === 1 ? '' : 's'}{statusFilter ? ` marked ${statusFilter}` : ''}. Set status, mark proof and visits, or run AI proof.</>}
+    >
+      <div className="ad-tools">
+        <AdminSearch value={search} onChange={setSearch} placeholder="Search title, university or landlord" />
+        <AdminChips
+          label="Filter by status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[{ value: '', label: 'All' }, ...STATUSES.map((s) => ({ value: s, label: s }))]}
+        />
       </div>
-    </div>
+
+      <AdminListHead label={loading ? 'Loading' : `${filtered.length} shown`} right={<span>Status · trust</span>} />
+      {loading ? (
+        <AdminSkeleton rows={5} />
+      ) : filtered.length === 0 ? (
+        <p className="db-empty">No listings match.</p>
+      ) : (
+        filtered.map((listing) => {
+          const busy = updatingId === listing._id
+          const ai = listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' ? listing.ai_proof : null
+          return (
+            <div key={listing._id} className="ad-row">
+              <div className="ad-row-main">
+                <div className="ad-row-t">
+                  <b>{listing.title}</b>
+                  <span className="ad-tags">
+                    <span className={`db-tag ${STATUS_TONE[listing.status] ?? ''}`}>{listing.status}</span>
+                    {listing.proof_verified && <span className="db-tag ok">Proof verified</span>}
+                    {listing.visited_by_spacia && <span className="db-tag ok">Visited</span>}
+                    {listing.is_demo && <span className="db-tag wait">Demo</span>}
+                    {listing.suspicious && <span className="db-tag bad">Suspicious</span>}
+                    {ai && (
+                      <span className={`db-tag ${ai.status === 'pass' ? 'ok' : ai.status === 'fail' ? 'bad' : 'wait'}`} title={ai.summary}>
+                        AI {ai.score}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <span className="ad-row-s">
+                  {TYPE_LABELS[listing.property_type] ?? listing.property_type} · {listing.nearest_university} · ₦{listing.price_per_year.toLocaleString('en-NG')}/yr · {listing.views} views
+                </span>
+                {listing.landlord_id && (
+                  <span className="ad-row-s">
+                    {listing.landlord_id.full_name} · {listing.landlord_id.email}
+                  </span>
+                )}
+              </div>
+              <div className="ad-row-side">
+                <select
+                  aria-label="Listing status"
+                  className="ad-select"
+                  value={listing.status}
+                  disabled={busy}
+                  onChange={(e) => setListingStatus(listing._id, e.target.value)}
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
+                  ))}
+                </select>
+                {FLAGS.map(([key, label]) => {
+                  const active = Boolean(listing[key])
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateTrustFlags(listing._id, { [key]: !active })}
+                      disabled={busy}
+                      className={`ad-toggle ${active ? 'on' : ''} ${key === 'suspicious' ? 'bad' : ''}`}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+                <button type="button" onClick={() => runAiProof(listing._id)} disabled={busy} className="ad-toggle sig">
+                  {busy ? '…' : 'AI proof'}
+                </button>
+                <Link href={`/listings/${listing._id}`} target="_blank" className="ad-open" aria-label={`Open ${listing.title}`}>
+                  <ExternalLink />
+                </Link>
+              </div>
+            </div>
+          )
+        })
+      )}
+    </AdminFrame>
   )
 }
 

@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import SpaciaLogo from '@/components/brand/SpaciaLogo'
+import RooflinePage from '@/components/roofline/RooflinePage'
 
 const sections = [
   {
@@ -30,33 +29,26 @@ const sections = [
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-300 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-3xl">
-        <Link href="/" className="inline-flex">
-          <SpaciaLogo size="md" tone="editorial" />
-        </Link>
-
-        <div className="mt-10 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 sm:p-8">
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-indigo-300">Privacy Policy</p>
-          <h1 className="text-3xl font-bold text-white sm:text-4xl">How Spacia handles your information</h1>
-          <p className="mt-4 text-sm leading-7 text-zinc-400">
-            Last updated: May 17, 2026. This policy explains how Spacia collects, uses, and protects information for student housing discovery, listings, viewings, verification, and support.
-          </p>
-
-          <div className="mt-8 space-y-6">
-            {sections.map((section) => (
-              <section key={section.title}>
-                <h2 className="text-lg font-semibold text-white">{section.title}</h2>
-                <p className="mt-2 text-sm leading-7 text-zinc-400">{section.body}</p>
-              </section>
-            ))}
-          </div>
-
-          <div className="mt-8 rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-sm leading-7 text-zinc-400">
-            For privacy requests or safety concerns, contact the Spacia team through the support channel provided in your account or official launch communications.
-          </div>
-        </div>
+    <RooflinePage
+      bare
+      eyebrow={<>Privacy policy <span>· Updated 17 May 2026</span></>}
+      title="How Spacia handles your information."
+      description="What we collect, why, and what you can change, for housing search, listings, viewings, verification and support."
+    >
+      <div className="rp-prose">
+        {sections.map((section, i) => (
+          <section key={section.title}>
+            <span className="n">{String(i + 1).padStart(2, '0')}</span>
+            <div>
+              <h2>{section.title}</h2>
+              <p>{section.body}</p>
+            </div>
+          </section>
+        ))}
+        <p className="foot">
+          For privacy requests or safety concerns, contact the Spacia team through the support channel in your account or our official launch communications.
+        </p>
       </div>
-    </main>
+    </RooflinePage>
   )
 }

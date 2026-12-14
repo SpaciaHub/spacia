@@ -3,8 +3,9 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { CheckCircle, XCircle } from 'lucide-react'
+import AuthShell from '@/components/auth/AuthShell'
 import { API_BASE_URL } from '@/lib/api'
+import '@/app/(auth)/auth.css'
 
 function VerifyEmailContent() {
   const params = useSearchParams()
@@ -19,11 +20,20 @@ function VerifyEmailContent() {
       .catch(() => setStatus('error'))
   }, [token])
 
+  return (
+    <AuthShell progress={status === 'loading' ? 0.4 : 1}>
+      <Status status={status} />
+    </AuthShell>
+  )
+}
+
+function Status({ status }: { status: 'loading' | 'success' | 'error' }) {
   if (status === 'loading') {
     return (
       <>
-        <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-zinc-400 text-sm">Verifying your email…</p>
+        <p className="au-step">Email</p>
+        <h1 className="au-title">Checking your <em>link…</em></h1>
+        <p className="au-sub">This only takes a moment.</p>
       </>
     )
   }
@@ -31,42 +41,28 @@ function VerifyEmailContent() {
   if (status === 'success') {
     return (
       <>
-        <div className="w-16 h-16 bg-green-500/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
-          <CheckCircle className="w-8 h-8 text-green-400" />
-        </div>
-        <h1 className="text-xl font-bold text-white mb-2">Email verified!</h1>
-        <p className="text-zinc-400 text-sm mb-6">Your account is now active. You can start using Spacia.</p>
-        <Link href="/dashboard" className="block w-full bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors">
-          Go to dashboard
-        </Link>
+        <p className="au-step">Email verified</p>
+        <h1 className="au-title">You&apos;re <em>in.</em></h1>
+        <p className="au-ok">Your account is active. Find a room, save it, and ask for a viewing.</p>
+        <Link href="/dashboard" className="au-btn">Go to dashboard</Link>
       </>
     )
   }
 
   return (
     <>
-      <div className="w-16 h-16 bg-red-500/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
-        <XCircle className="w-8 h-8 text-red-400" />
-      </div>
-      <h1 className="text-xl font-bold text-white mb-2">Link invalid or expired</h1>
-      <p className="text-zinc-400 text-sm mb-6">This verification link has already been used or has expired.</p>
-      <Link href="/dashboard" className="block w-full bg-zinc-800 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-zinc-700 transition-colors">
-        Go to dashboard
-      </Link>
+      <p className="au-step">Email</p>
+      <h1 className="au-title">This link has <em>expired.</em></h1>
+      <p className="au-ok">It may have been used already. Log in and we&apos;ll show you how to get a fresh one.</p>
+      <Link href="/dashboard" className="au-btn">Go to dashboard</Link>
     </>
   )
 }
 
 export default function VerifyEmailPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 w-full max-w-md text-center">
-        <Suspense fallback={
-          <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
-        }>
-          <VerifyEmailContent />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense fallback={<AuthShell progress={0.4}><p className="au-step">Email</p><h1 className="au-title">Checking your <em>link…</em></h1></AuthShell>}>
+      <VerifyEmailContent />
+    </Suspense>
   )
 }

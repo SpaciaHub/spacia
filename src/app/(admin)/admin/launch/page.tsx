@@ -1,26 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import type { ElementType } from 'react'
 import { useEffect, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  Flag,
-  Gauge,
-  Home,
-  Image as ImageIcon,
-  Loader2,
-  ShieldCheck,
-  Users,
-  Video,
-  XCircle,
-} from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
+import AdminFrame, { AdminListHead, AdminSkeleton } from '@/components/admin/AdminFrame'
 import { API_BASE_URL } from '@/lib/api'
 
 type CheckStatus = 'pass' | 'warn' | 'fail'
@@ -100,49 +83,50 @@ async function adminRequest(path: string) {
 
 const statusCopy = {
   ready: {
-    label: 'Ready for controlled pilot',
-    body: 'The basics are healthy enough to invite a small group around one school. Keep the launch tight while you grow supply and KYC coverage.',
-    color: 'text-emerald-300',
+    label: 'Ready for a controlled pilot',
+    body: 'The basics are healthy enough to invite a small group around one school. Keep the launch tight while supply and KYC coverage grow.',
+    tone: 'ok',
   },
   almost_ready: {
     label: 'Almost ready',
     body: 'A few items need attention before inviting students. Fix the warnings, then launch with a small school group.',
-    color: 'text-amber-300',
+    tone: 'wait',
   },
   not_ready: {
     label: 'Not ready yet',
-    body: 'There are launch blockers. Tighten supply, trust, media quality, or payments before inviting real students.',
-    color: 'text-red-300',
+    body: 'There are launch blockers. Tighten supply, trust, media or payments before inviting real students.',
+    tone: 'bad',
   },
+} as const
+
+const MARK: Record<CheckStatus, { label: string; tone: 'ok' | 'wait' | 'bad' }> = {
+  pass: { label: 'Pass', tone: 'ok' },
+  warn: { label: 'Warn', tone: 'wait' },
+  fail: { label: 'Fail', tone: 'bad' },
 }
 
-function CheckIcon({ status }: { status: CheckStatus }) {
-  if (status === 'pass') return <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-  if (status === 'warn') return <AlertTriangle className="h-5 w-5 text-amber-400" />
-  return <XCircle className="h-5 w-5 text-red-400" />
-}
+const ORDER: Record<CheckStatus, number> = { fail: 0, warn: 1, pass: 2 }
 
-function MetricCard({ label, value, icon: Icon, tone = 'indigo', suffix = '' }: {
-  label: string
-  value: number
-  icon: ElementType
-  tone?: 'indigo' | 'emerald' | 'amber' | 'red'
-  suffix?: string
-}) {
-  const toneClass = {
-    indigo: 'bg-indigo-500/15 text-indigo-300',
-    emerald: 'bg-emerald-500/15 text-emerald-300',
-    amber: 'bg-amber-500/15 text-amber-300',
-    red: 'bg-red-500/15 text-red-300',
-  }[tone]
-
+function Fig({ label, value, tone }: { label: string; value: React.ReactNode; tone?: 'ok' | 'wait' | 'bad' }) {
   return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
-      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${toneClass}`}>
-        <Icon className="h-5 w-5" />
+    <div>
+      <div className="db-fig-l">{label}</div>
+      <div className={`db-fig-v ${tone || ''}`}>{value}</div>
+    </div>
+  )
+}
+
+function Target({ label, value, target, suffix = '' }: { label: string; value: number; target: number; suffix?: string }) {
+  const pct = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 100
+  return (
+    <div className="db-row" style={{ display: 'block' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <span className="db-row-s" style={{ marginTop: 0 }}>{label}</span>
+        <span className="db-row-t" style={{ fontSize: 14 }}>
+          {value}{suffix} <span style={{ color: 'var(--sp-ink-muted)' }}>/ {target}{suffix}</span>
+        </span>
       </div>
-      <p className="text-2xl font-bold text-white">{value}{suffix}</p>
-      <p className="mt-1 text-sm text-zinc-500">{label}</p>
+      <div className={`ad-bar ${pct >= 100 ? 'ok' : ''}`}><i style={{ width: `${pct}%` }} /></div>
     </div>
   )
 }
@@ -155,189 +139,110 @@ function LaunchContent() {
   useEffect(() => {
     adminRequest('/admin/launch-readiness')
       .then(setData)
-      .catch(() => setError('Could not load launch readiness. Check the API and admin session.'))
+      .catch(() => setError('Could not load launch readiness. Check the API and your admin session.'))
       .finally(() => setLoading(false))
   }, [])
 
   const blockers = useMemo(() => data?.checks.filter((check) => check.status !== 'pass') ?? [], [data])
+  const checks = useMemo(() => [...(data?.checks ?? [])].sort((a, b) => ORDER[a.status] - ORDER[b.status]), [data])
 
-  if (loading) {
+  if (loading || error || !data) {
     return (
-      <div className="min-h-screen bg-zinc-950 px-6 py-10">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 text-zinc-400">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          Checking launch readiness...
-        </div>
-      </div>
-    )
-  }
-
-  if (error || !data) {
-    return (
-      <div className="min-h-screen bg-zinc-950 px-6 py-10">
-        <div className="mx-auto max-w-6xl rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-200">
-          {error || 'No launch data available.'}
-        </div>
-      </div>
+      <AdminFrame title="Launch readiness" description={loading ? 'Checking supply, trust, media and payments…' : undefined}>
+        {loading ? <AdminSkeleton rows={5} /> : <p className="ad-error">{error || 'No launch data available.'}</p>}
+      </AdminFrame>
     )
   }
 
   const copy = statusCopy[data.status]
+  const m = data.metrics
+  const t = data.public_launch_target
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <Link href="/admin" className="mb-6 flex w-fit items-center gap-1 text-sm text-zinc-400 transition-colors hover:text-white">
-          <ArrowLeft className="h-4 w-4" />
-          Admin dashboard
-        </Link>
-
-        <div className="mb-6 grid gap-4 lg:grid-cols-[1fr_340px]">
-          <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300">
-                  <Gauge className="h-6 w-6" />
-                </div>
-                <h1 className="text-2xl font-bold text-white">Pilot launch readiness</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-                  A quick operational view of whether Spacia can handle a controlled first launch with real students, real landlords, and real trust issues.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-950 px-5 py-4 text-left sm:text-right">
-                <p className="text-sm text-zinc-500">Readiness score</p>
-                <p className="text-4xl font-bold text-white">{data.score}%</p>
-                <p className={`mt-1 text-sm font-medium ${copy.color}`}>{copy.label}</p>
-              </div>
-            </div>
-            <p className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-sm leading-6 text-zinc-300">
-              {copy.body}
-            </p>
-          </section>
-
-          <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
-            <h2 className="font-semibold text-white">Fix first</h2>
-            <p className="mt-1 text-sm text-zinc-500">{blockers.length} item{blockers.length === 1 ? '' : 's'} need attention</p>
-            <div className="mt-4 space-y-3">
-              {blockers.length === 0 ? (
-                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-200">
-                  No launch blockers right now.
-                </div>
-              ) : blockers.slice(0, 4).map((check) => (
-                <div key={check.key} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-3">
-                  <div className="flex items-center gap-2">
-                    <CheckIcon status={check.status} />
-                    <p className="text-sm font-medium text-white">{check.label}</p>
-                  </div>
-                  <p className="mt-2 text-xs leading-5 text-zinc-500">{check.detail}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Active listings" value={data.metrics.active_listings} icon={Home} tone="indigo" />
-          <MetricCard label="Active listers" value={data.metrics.active_listers} icon={Users} tone="indigo" />
-          <MetricCard label="Verified listers" value={data.metrics.verified_listers} icon={ShieldCheck} tone="emerald" />
-          <MetricCard label="Open reports" value={data.metrics.open_reports} icon={Flag} tone={data.metrics.open_reports ? 'red' : 'emerald'} />
-          <MetricCard label="Pending viewings" value={data.metrics.pending_viewings} icon={Clock} tone={data.metrics.pending_viewings ? 'amber' : 'indigo'} />
-          <MetricCard label="Photo coverage" value={data.metrics.photo_coverage} icon={ImageIcon} tone="indigo" suffix="%" />
-          <MetricCard label="3D/360 coverage" value={data.metrics.tour_coverage} icon={Video} tone="indigo" suffix="%" />
-          <MetricCard label={`${data.metrics.payment_mode} payments`} value={data.metrics.payment_configured ? 1 : 0} icon={CreditCard} tone={data.metrics.payment_configured ? 'emerald' : 'red'} />
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="font-semibold text-white">Readiness checks</h2>
-                <p className="mt-1 text-sm text-zinc-500">Targets for the first controlled university launch.</p>
-              </div>
-            </div>
-            <div className="space-y-3">
-              {data.checks.map((check) => (
-                <div key={check.key} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-3">
-                      <CheckIcon status={check.status} />
-                      <div>
-                        <p className="font-medium text-white">{check.label}</p>
-                        <p className="mt-1 text-sm leading-5 text-zinc-500">{check.detail}</p>
-                      </div>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <p className="text-lg font-bold text-white">{check.value}{check.suffix ?? ''}</p>
-                      <p className="text-xs text-zinc-500">Target {check.target}{check.suffix ?? ''}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <aside className="space-y-4">
-            <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
-              <h2 className="font-semibold text-white">Public launch targets</h2>
-              <div className="mt-4 space-y-3 text-sm">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-zinc-500">Active listings</span>
-                  <span className="font-medium text-white">{data.metrics.active_listings}/{data.public_launch_target.active_listings}</span>
-                </div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-zinc-500">Verified listers</span>
-                  <span className="font-medium text-white">{data.metrics.verified_listers}/{data.public_launch_target.verified_listers}</span>
-                </div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-zinc-500">3D/360 coverage</span>
-                  <span className="font-medium text-white">{data.metrics.tour_coverage}%/{data.public_launch_target.tour_coverage}%</span>
-                </div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-zinc-500">Payment mode</span>
-                  <span className="font-medium capitalize text-white">{data.metrics.payment_mode}</span>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
-              <h2 className="font-semibold text-white">Quick actions</h2>
-              <div className="mt-4 space-y-2">
-                {[
-                  ['Review listings', '/admin/listings'],
-                  ['Verify listers', '/admin/verifications'],
-                  ['Handle reports', '/admin/reports'],
-                  ['Manage users', '/admin/users'],
-                ].map(([label, href]) => (
-                  <Link key={href} href={href} className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:border-indigo-500/50 hover:text-white">
-                    {label}
-                    <ArrowRight className="h-4 w-4 text-zinc-500" />
-                  </Link>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
-              <h2 className="font-semibold text-white">Latest listings</h2>
-              <div className="mt-4 space-y-3">
-                {data.latest_listings.length === 0 ? (
-                  <p className="text-sm text-zinc-500">No listings yet.</p>
-                ) : data.latest_listings.map((listing) => (
-                  <Link key={listing._id} href={`/listings/${listing._id}`} className="block rounded-2xl border border-zinc-800 bg-zinc-950 p-3 transition-colors hover:border-zinc-600">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="truncate text-sm font-medium text-white">{listing.title}</p>
-                      <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300">{listing.status}</span>
-                    </div>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {listing.nearest_university}{listing.nearest_gate ? ` · ${listing.nearest_gate}` : ''}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          </aside>
+    <AdminFrame
+      title="Launch readiness"
+      description={
+        blockers.length === 0
+          ? 'Controlled pilot around one school. Nothing is blocking launch right now.'
+          : <>Controlled pilot around one school. <b>{blockers.length} item{blockers.length === 1 ? '' : 's'}</b> to fix first.</>
+      }
+    >
+      <div className="ad-score">
+        <div className="ad-score-v">{data.score}<small>%</small></div>
+        <div className="ad-score-l">
+          <b className={copy.tone}>{copy.label}</b>
+          <span>{copy.body}</span>
         </div>
       </div>
-    </div>
+
+      <div className="db-figs">
+        <Fig label="Active listings" value={m.active_listings} />
+        <Fig label="Active listers" value={m.active_listers} />
+        <Fig label="Verified listers" value={m.verified_listers} tone={m.verified_listers > 0 ? 'ok' : undefined} />
+        <Fig label="Open reports" value={m.open_reports} tone={m.open_reports > 0 ? 'bad' : undefined} />
+        <Fig label="Pending viewings" value={m.pending_viewings} tone={m.pending_viewings > 0 ? 'wait' : undefined} />
+        <Fig label="Photo coverage" value={`${m.photo_coverage}%`} />
+        <Fig label="3D / 360 coverage" value={`${m.tour_coverage}%`} />
+        <Fig
+          label="Payments"
+          value={<span style={{ textTransform: 'capitalize' }}>{m.payment_configured ? m.payment_mode : 'Not set'}</span>}
+          tone={m.payment_configured ? (m.payment_mode === 'live' ? 'ok' : 'wait') : 'bad'}
+        />
+      </div>
+
+      <div className="ad-split">
+        <section>
+          <AdminListHead label={`Checks · ${data.checks.length}`} right={<span>Target</span>} />
+          {checks.map((check) => (
+            <div key={check.key} className="ad-row" style={{ alignItems: 'flex-start' }}>
+              <span className={`ad-mark ${MARK[check.status].tone}`} style={{ paddingTop: 3 }}>{MARK[check.status].label}</span>
+              <div className="ad-row-main">
+                <div className="ad-row-t"><b style={{ whiteSpace: 'normal' }}>{check.label}</b></div>
+                <span className="ad-row-s wrap">{check.detail}</span>
+              </div>
+              <div className="ad-check-v">
+                <b>{check.value}{check.suffix ?? ''}</b>
+                <span>of {check.target}{check.suffix ?? ''}</span>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <aside className="ad-stack">
+          <section>
+            <AdminListHead label="Public launch targets" />
+            <Target label="Active listings" value={m.active_listings} target={t.active_listings} />
+            <Target label="Verified listers" value={m.verified_listers} target={t.verified_listers} />
+            <Target label="3D / 360 coverage" value={m.tour_coverage} target={t.tour_coverage} suffix="%" />
+            <div className="db-row">
+              <span className="db-row-main"><span className="db-row-s" style={{ marginTop: 0 }}>Payment mode</span></span>
+              <span className={`db-tag ${m.payment_mode === 'live' ? 'ok' : m.payment_mode === 'test' ? 'wait' : 'bad'}`}>{m.payment_mode}</span>
+            </div>
+          </section>
+
+          <section>
+            <AdminListHead label="Latest listings" right={<Link href="/admin/listings">All listings</Link>} />
+            {data.latest_listings.length === 0 ? (
+              <p className="db-empty">No listings yet.</p>
+            ) : data.latest_listings.map((listing) => (
+              <Link key={listing._id} href={`/listings/${listing._id}`} className="db-row">
+                {listing.photos?.[0] ? (
+                  <span className="db-thumb">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={listing.photos[0]} alt="" loading="lazy" />
+                  </span>
+                ) : null}
+                <span className="db-row-main">
+                  <span className="db-row-t">{listing.title}</span>
+                  <span className="db-row-s">{listing.nearest_university}{listing.nearest_gate ? ` · ${listing.nearest_gate}` : ''}</span>
+                </span>
+                <span className={`db-tag ${listing.status === 'active' ? 'ok' : listing.status === 'pending' ? 'wait' : listing.status === 'flagged' ? 'bad' : ''}`}>{listing.status}</span>
+              </Link>
+            ))}
+          </section>
+        </aside>
+      </div>
+    </AdminFrame>
   )
 }
 
