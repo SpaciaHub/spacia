@@ -1,0 +1,94 @@
+/* Dashboard: roofline home. Colours come from the homepage theme, so light mode follows. */
+.db { position: relative; min-height: 100vh; color: var(--sp-ink); }
+.db-roof { position: relative; height: 140px; pointer-events: none; }
+.db-roof svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.db-roof path { fill: none; stroke: var(--mo-signal); stroke-width: 3; stroke-linejoin: miter; }
+.db-roof .m { display: none; }
+
+.db-wrap { max-width: 1200px; margin: 0 auto; padding: 0 40px 96px; }
+.db-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-top: 20px; }
+.db-head-text { min-width: 0; }
+.db-eyebrow { font-family: var(--font-label), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mo-signal); }
+.db-eyebrow span { color: var(--sp-ink-muted); }
+.sf-app h1.db-title, .db-title { margin-top: 12px; font-size: clamp(2.4rem, 5vw, 4.25rem); font-weight: 600; line-height: .98; letter-spacing: -.05em; }
+.db-sub { margin-top: 14px; max-width: 640px; font-size: 17px; line-height: 1.5; color: var(--sp-ink-muted); }
+.db-sub b, .db-sub strong { color: var(--sp-ink); font-weight: 500; }
+.db-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+
+.db-nav { display: flex; gap: 28px; margin-top: 40px; border-bottom: 1px solid var(--sp-line); overflow-x: auto; }
+.db-nav a { position: relative; flex-shrink: 0; padding: 0 0 14px; font-family: var(--font-label), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--sp-ink-muted); transition: color .2s ease; }
+.db-nav a:hover { color: var(--sp-ink); }
+.db-nav a.on { color: var(--sp-ink); }
+.db-nav a.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--mo-signal); }
+
+.db-body { margin-top: 40px; }
+
+/* Plain ruled lists for dashboard pages: a heading row, then rows separated by hairlines. */
+.db-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px; }
+.db-cols.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.db-list-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--sp-line); font-family: var(--font-label), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--sp-ink-muted); }
+.db-list-h a { color: var(--mo-signal); }
+.db-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--sp-line); color: var(--sp-ink); transition: opacity .2s ease; }
+a.db-row:hover .db-row-t { text-decoration: underline; text-decoration-color: var(--mo-signal); text-underline-offset: 4px; }
+.db-thumb { position: relative; width: 46px; height: 46px; flex-shrink: 0; overflow: hidden; border-radius: 8px; background: var(--color-zinc-800); }
+.db-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.db-av { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: var(--color-zinc-800); font-weight: 600; font-size: 15px; }
+.db-row-main { min-width: 0; flex: 1; }
+.db-row-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
+.db-row-s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; font-size: 13px; color: var(--sp-ink-muted); }
+.db-tag { flex-shrink: 0; font-family: var(--font-label), monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--sp-ink-muted); }
+.db-tag.ok { color: var(--ls-good); }
+.db-tag.wait { color: var(--ls-warn); }
+.db-tag.bad { color: var(--ls-bad); }
+.db-tag.sig { color: var(--mo-signal); }
+.db-empty { padding: 18px 0; border-bottom: 1px solid var(--sp-line); font-size: 14px; color: var(--sp-ink-muted); }
+.db-empty a { color: var(--sp-ink); text-decoration: underline; text-decoration-color: var(--mo-signal); text-underline-offset: 4px; }
+
+/* One-line strip for money or a note at the foot of the page. */
+.db-strip { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--sp-line); font-size: 15px; color: var(--sp-ink-muted); }
+.db-strip b { color: var(--sp-ink); font-weight: 500; }
+.db-strip a { flex-shrink: 0; color: var(--sp-ink); }
+.db-strip a::after { content: ' →'; color: var(--mo-signal); }
+.db-dot { display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: var(--mo-signal); vertical-align: middle; }
+
+/* Figures row for the landlord overview. */
+.db-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; margin-bottom: 56px; }
+.db-fig-l { font-family: var(--font-label), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--sp-ink-muted); }
+.db-fig-v { margin-top: 8px; font-size: 32px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+.db-fig-v small { margin-left: 8px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--sp-ink-muted); }
+.db-fig-v small.sig { color: var(--mo-signal); }
+.db-fig-v small.wait { color: var(--ls-warn); }
+.db-fig-v.ok { color: var(--ls-good); }
+
+@media (max-width: 1023px) {
+  .db-cols, .db-cols.two { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .db-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+}
+@media (max-width: 767px) {
+  .db-roof { height: 80px; }
+  .db-roof .d { display: none; }
+  .db-roof .m { display: block; }
+  .db-wrap { padding: 0 22px 40px; }
+  .db-head { flex-direction: column; align-items: flex-start; gap: 20px; margin-top: 16px; }
+  .sf-app h1.db-title, .db-title { font-size: 2.5rem; }
+  .db-sub { font-size: 15px; }
+  .db-nav { gap: 22px; margin-top: 28px; margin-right: -22px; padding-right: 22px; }
+  .db-body { margin-top: 28px; }
+  .db-thumb, .db-av { width: 42px; height: 42px; }
+  .db-strip { flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 40px; }
+  .db-fig-v { font-size: 26px; }
+  .db-fig-v small { display: block; margin: 8px 0 0; }
+}
+
+/* Buttons in the page head: orange pill and a quiet outline pill, like the auth pages. */
+.db-btn, .db-btn-ghost { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 600; transition: opacity .2s ease, border-color .2s ease; }
+.db-btn { background: var(--mo-signal); color: var(--mo-on-signal, #121211); }
+.db-btn:hover { opacity: .9; }
+.db-btn-ghost { border: 1px solid var(--sp-line); color: var(--sp-ink); font-weight: 500; }
+.db-btn-ghost:hover { border-color: var(--sp-ink); }
+.db-row-act { flex-shrink: 0; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-family: var(--font-label), monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--mo-signal); }
+.db-row-act:disabled { opacity: .55; cursor: wait; }
+.db-skel { height: 74px; border-bottom: 1px solid var(--sp-line); }
+.db-skel::before { content: ''; display: block; width: 60%; height: 12px; margin-top: 24px; border-radius: 6px; background: var(--color-zinc-800); animation: db-pulse 1.4s ease-in-out infinite; }
+@keyframes db-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .db-skel::before { animation: none; } }
