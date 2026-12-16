@@ -23,6 +23,17 @@ import payoutRoutes from './routes/payout.routes'
 import { startViewingReminderWorker } from './services/viewing-reminders.service'
 import { startListingReminderWorker } from './services/listing-reminders.service'
 
+// Without these the API starts but core features fail with a bare "Server error"
+// (e.g. no JWT_SECRET: signup saves the user, then issuing the login token throws).
+const REQUIRED_ENV = ['MONGO_URI', 'JWT_SECRET', 'CLIENT_URL', 'PAYSTACK_SECRET_KEY', 'RESEND_API_KEY']
+const missingEnv = REQUIRED_ENV.filter((name) => !process.env[name])
+if (missingEnv.length) {
+  console.error(`[config] Missing environment variables: ${missingEnv.join(', ')}`)
+}
+if (!process.env.JWT_SECRET) {
+  console.error('[config] JWT_SECRET is not set: login and signup cannot work. Set it in the host environment.')
+}
+
 const app = express()
 const PORT = process.env.PORT || 5000
 

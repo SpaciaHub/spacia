@@ -50,6 +50,7 @@ export async function signup(req: Request, res: Response) {
     const token = signToken(user.id, user.role, email)
     res.status(201).json({ token, user: { id: user.id, full_name, email, role } })
   } catch (err) {
+    console.error('[auth] signup failed:', err)
     res.status(500).json({ message: 'Server error' })
   }
 }
@@ -93,7 +94,8 @@ export async function login(req: Request, res: Response) {
       token,
       user: { id: user.id, full_name: user.full_name, email, role: user.role, email_verified: user.email_verified },
     })
-  } catch {
+  } catch (err) {
+    console.error('[auth] login failed:', err)
     res.status(500).json({ message: 'Server error' })
   }
 }
