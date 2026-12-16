@@ -6,13 +6,22 @@ const mongoose = require('mongoose')
 const bcrypt = require('bcryptjs')
 const dotenv = require('dotenv')
 
+// Passwords are never stored in this public repo. Set SEED_PASSWORD when running this script.
+function seedPassword() {
+  if (!process.env.SEED_PASSWORD || process.env.SEED_PASSWORD.length < 10) {
+    throw new Error('Set SEED_PASSWORD (10+ characters) to run this seed script')
+  }
+  return process.env.SEED_PASSWORD
+}
+
+
 dotenv.config({ path: path.resolve(__dirname, '../.env') })
 
 const demoLister = {
   full_name: 'Demo Landlord',
   email: 'demo.landlord@spacia.ng',
   phone: '08012345678',
-  password: 'password123',
+  password: seedPassword(),
   role: 'landlord',
   business_name: 'Spacia Demo Homes',
   verification_status: 'verified',

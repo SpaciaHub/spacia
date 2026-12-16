@@ -11,11 +11,12 @@ export function isSeriousReport(reason: string) {
 export async function applyReportConsequences(listingId?: unknown, reason?: string, confirmed = false) {
   if (!listingId) return ''
 
-  const seriousOpenReports = await Report.countDocuments({
+  // Count distinct reporters, so one account can't take a listing down on its own.
+  const seriousOpenReports = (await Report.distinct('reporter_id', {
     reported_listing_id: listingId,
     reason: { $in: SERIOUS_REASONS },
     status: { $in: ['pending', 'reviewing'] },
-  })
+  })).length
 
   if (confirmed && reason && ['scam', 'fake_listing'].includes(reason)) {
     await Listing.findByIdAndUpdate(listingId, { status: 'flagged' })

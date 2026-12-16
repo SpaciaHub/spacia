@@ -3,6 +3,15 @@ const mongoose = require('mongoose')
 const bcrypt = require('bcryptjs')
 const dotenv = require('dotenv')
 
+// Passwords are never stored in this public repo. Set SEED_PASSWORD when running this script.
+function seedPassword() {
+  if (!process.env.SEED_PASSWORD || process.env.SEED_PASSWORD.length < 10) {
+    throw new Error('Set SEED_PASSWORD (10+ characters) to run this seed script')
+  }
+  return process.env.SEED_PASSWORD
+}
+
+
 dotenv.config({ path: path.resolve(__dirname, '../.env') })
 
 const listers = [
@@ -10,7 +19,7 @@ const listers = [
     full_name: 'Emeka Okafor',
     email: 'demo.landlord@spacia.ng',
     phone: '08012345678',
-    password: 'password123',
+    password: seedPassword(),
     role: 'landlord',
     business_name: 'Okafor Student Homes',
     verification_status: 'verified',
@@ -19,7 +28,7 @@ const listers = [
     full_name: 'Tolu Martins',
     email: 'agent@spacia.life',
     phone: '08000000013',
-    password: 'SpaciaAgent123!',
+    password: seedPassword(),
     role: 'agent',
     business_name: 'Campus Keys Agency',
     verification_status: 'verified',
@@ -28,7 +37,7 @@ const listers = [
     full_name: 'Bisi Adewale',
     email: 'bisi.landlord@spacia.ng',
     phone: '08000000021',
-    password: 'SpaciaPilot123!',
+    password: seedPassword(),
     role: 'landlord',
     business_name: 'Adewale Campus Rentals',
     verification_status: 'verified',
@@ -37,7 +46,7 @@ const listers = [
     full_name: 'Kunle Adebayo',
     email: 'kunle.agent@spacia.ng',
     phone: '08000000022',
-    password: 'SpaciaPilot123!',
+    password: seedPassword(),
     role: 'agent',
     business_name: 'Akoka Student Spaces',
     verification_status: 'verified',

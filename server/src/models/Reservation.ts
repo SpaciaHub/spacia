@@ -6,6 +6,7 @@ export type ReservationStatus =
   | 'released'  // student confirmed move-in, deposit released to the landlord (minus fee)
   | 'refunded'  // deposit returned to the student (fake listing / no-show / lost the race)
   | 'cancelled' // abandoned before payment
+  | 'processing' // internal: a payment/refund/release is being applied right now
 
 export interface IReservation extends Document {
   listing_id: mongoose.Types.ObjectId
@@ -17,9 +18,9 @@ export interface IReservation extends Document {
   landlord_amount: number  // naira — what the landlord nets from the deposit on release
   status: ReservationStatus
   expires_at: Date         // when the unpaid hold lapses (display/cleanup only)
-  payout_status: 'none' | 'pending' | 'paid' | 'failed' // landlord payout state on release
+  payout_status: 'none' | 'pending' | 'processing' | 'paid' | 'failed' // landlord payout state on release
   payout_reference?: string // Paystack transfer reference
-  refund_status: 'none' | 'done' | 'failed' // deposit refund state
+  refund_status: 'none' | 'processing' | 'done' | 'failed' // deposit refund state
   refund_reference?: string
 }
 
@@ -33,13 +34,13 @@ const ReservationSchema = new Schema<IReservation>({
   landlord_amount: { type: Number, default: 0 },
   status: {
     type: String,
-    enum: ['pending', 'held', 'released', 'refunded', 'cancelled'],
+    enum: ['pending', 'held', 'released', 'refunded', 'cancelled', 'processing'],
     default: 'pending',
   },
   expires_at: { type: Date, required: true },
-  payout_status: { type: String, enum: ['none', 'pending', 'paid', 'failed'], default: 'none' },
+  payout_status: { type: String, enum: ['none', 'pending', 'processing', 'paid', 'failed'], default: 'none' },
   payout_reference: String,
-  refund_status: { type: String, enum: ['none', 'done', 'failed'], default: 'none' },
+  refund_status: { type: String, enum: ['none', 'processing', 'done', 'failed'], default: 'none' },
   refund_reference: String,
 }, { timestamps: true })
 

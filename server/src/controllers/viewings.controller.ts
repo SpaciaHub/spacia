@@ -72,17 +72,28 @@ export async function updateViewingStatus(req: AuthRequest, res: Response) {
     const { status, requested_date } = req.body
     const { id: userId, role } = req.user!
 
+    // Students can only cancel their own request; only the lister can confirm or decline.
+    // (A student confirming their own viewing would unlock reviews without a real visit.)
+    const allowed = role === 'student' ? ['cancelled'] : ['confirmed', 'declined', 'cancelled']
+    if (status !== undefined && !allowed.includes(status)) {
+      return res.status(403).json({ message: 'You cannot set that status' })
+    }
+    if (role === 'student' && requested_date) {
+      return res.status(403).json({ message: 'Ask the lister to reschedule' })
+    }
+
     const filter = role === 'student'
       ? { _id: req.params.id, student_id: userId }
       : { _id: req.params.id, landlord_id: userId }
 
-    const update: any = { status }
+    const update: any = {}
+    if (status !== undefined) update.status = status
     if (requested_date) {
       update.requested_date = new Date(requested_date)
       update.reminder_24h_sent = false
       update.reminder_2h_sent = false
     }
-    if (status !== 'confirmed') {
+    if (status !== undefined && status !== 'confirmed') {
       update.reminder_24h_sent = false
       update.reminder_2h_sent = false
     }

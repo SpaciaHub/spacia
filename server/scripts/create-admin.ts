@@ -5,6 +5,11 @@ import dotenv from 'dotenv'
 dotenv.config()
 
 async function main() {
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase()
+  const adminPassword = process.env.ADMIN_PASSWORD || ''
+  if (!adminEmail || adminPassword.length < 12) {
+    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters) to create an admin')
+  }
   await mongoose.connect(process.env.MONGO_URI!)
 
   const User = mongoose.model('User', new mongoose.Schema({
@@ -19,16 +24,16 @@ async function main() {
     saved_listings: Array,
   }))
 
-  const existing = await User.findOne({ email: 'admin@spacia.com' })
+  const existing = await User.findOne({ email: adminEmail })
   if (existing) {
     console.log('Admin already exists')
     process.exit(0)
   }
 
-  const hashed = await bcrypt.hash('Admin@1234', 12)
+  const hashed = await bcrypt.hash(adminPassword, 12)
   await User.create({
     full_name: 'Spacia Admin',
-    email: 'admin@spacia.com',
+    email: adminEmail,
     phone: '08000000000',
     password: hashed,
     role: 'admin',
@@ -38,7 +43,7 @@ async function main() {
     saved_listings: [],
   })
 
-  console.log('Admin created — email: admin@spacia.com  password: Admin@1234')
+  console.log(`Admin created — email: ${adminEmail}`)
   process.exit(0)
 }
 

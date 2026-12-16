@@ -22,7 +22,11 @@ export async function getConversations(req: AuthRequest, res: Response) {
 
 export async function getConversation(req: AuthRequest, res: Response) {
   try {
-    const conversation = await Conversation.findById(req.params.id)
+    const userId = req.user!.id
+    const conversation = await Conversation.findOne({
+      _id: req.params.id,
+      $or: [{ student_id: userId }, { landlord_id: userId }],
+    })
       .populate('listing_id', 'title photos price_per_year address')
       .populate('student_id', 'full_name avatar_url')
       .populate('landlord_id', 'full_name avatar_url verification_status')
@@ -39,9 +43,13 @@ export async function startConversation(req: AuthRequest, res: Response) {
     const { listing_id, content, message } = req.body
     const text = content || message
     const student_id = req.user!.id
+    if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ message: 'Message is empty' })
 
     const listing = await Listing.findById(listing_id)
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    if (String(listing.landlord_id) === student_id) {
+      return res.status(400).json({ message: 'You cannot message your own listing' })
+    }
 
     let conversation = await Conversation.findOne({ listing_id, student_id })
 
@@ -72,7 +80,12 @@ export async function startConversation(req: AuthRequest, res: Response) {
 export async function sendMessage(req: AuthRequest, res: Response) {
   try {
     const { content } = req.body
-    const conversation = await Conversation.findById(req.params.id)
+    if (typeof content !== 'string' || !content.trim()) return res.status(400).json({ message: 'Message is empty' })
+    const userId = req.user!.id
+    const conversation = await Conversation.findOne({
+      _id: req.params.id,
+      $or: [{ student_id: userId }, { landlord_id: userId }],
+    })
     if (!conversation) return res.status(404).json({ message: 'Conversation not found' })
 
     conversation.messages.push({ sender_id: req.user!.id as any, content, created_at: new Date() })

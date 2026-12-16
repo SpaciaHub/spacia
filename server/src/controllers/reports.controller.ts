@@ -9,6 +9,15 @@ export async function createReport(req: AuthRequest, res: Response) {
     const { reported_listing_id, reported_user_id, reason, details } = req.body
     let resolvedReportedUserId = reported_user_id
 
+    if (reported_listing_id) {
+      const duplicate = await Report.exists({
+        reporter_id: req.user!.id,
+        reported_listing_id,
+        status: { $in: ['pending', 'reviewing'] },
+      })
+      if (duplicate) return res.status(400).json({ message: 'You already have an open report on this listing' })
+    }
+
     if (!resolvedReportedUserId && reported_listing_id) {
       const listing = await Listing.findById(reported_listing_id).select('landlord_id')
       resolvedReportedUserId = listing?.landlord_id

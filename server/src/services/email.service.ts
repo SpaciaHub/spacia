@@ -5,9 +5,17 @@ function getResend() {
 }
 
 const FROM = () => process.env.EMAIL_FROM || 'onboarding@resend.dev'
-const CLIENT_URL = () => process.env.CLIENT_URL || 'http://localhost:3001'
+import { clientUrl as CLIENT_URL } from './paystack'
+
+// User-supplied text (names, titles, addresses) must never be read as HTML in our emails.
+function esc(value: unknown) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
 
 export async function sendVerificationEmail(email: string, name: string, token: string) {
+  name = esc(name)
   const link = `${CLIENT_URL()}/verify-email?token=${token}`
 
   await getResend().emails.send({
@@ -33,6 +41,7 @@ export async function sendVerificationEmail(email: string, name: string, token: 
 }
 
 export async function sendPasswordResetEmail(email: string, name: string, token: string) {
+  name = esc(name)
   const link = `${CLIENT_URL()}/reset-password?token=${token}`
   await getResend().emails.send({
     from: `Spacia <${FROM()}>`,
@@ -57,6 +66,7 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
 }
 
 export async function sendWelcomeEmail(email: string, name: string) {
+  name = esc(name)
   await getResend().emails.send({
     from: `Spacia <${FROM()}>`,
     to: email,
@@ -81,11 +91,14 @@ export async function sendListingReconfirmEmail(
   name: string,
   listing: { listingTitle: string; daysSince: number }
 ) {
+  const subjectTitle = listing.listingTitle
+  name = esc(name)
+  listing = { ...listing, listingTitle: esc(listing.listingTitle) }
   const link = `${CLIENT_URL()}/dashboard/listings`
   await getResend().emails.send({
     from: `Spacia <${FROM()}>`,
     to: email,
-    subject: `Still available? Confirm your listing: ${listing.listingTitle}`,
+    subject: `Still available? Confirm your listing: ${subjectTitle}`,
     html: `
       <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:16px;">
         <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>
@@ -121,6 +134,14 @@ export async function sendViewingReminderEmail(
     windowLabel: string
   }
 ) {
+  const subjectTitle = viewing.listingTitle
+  name = esc(name)
+  viewing = {
+    ...viewing,
+    listingTitle: esc(viewing.listingTitle),
+    address: esc(viewing.address),
+    counterpartName: esc(viewing.counterpartName),
+  }
   const when = viewing.requestedDate.toLocaleString('en-NG', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -134,7 +155,7 @@ export async function sendViewingReminderEmail(
   await getResend().emails.send({
     from: `Spacia <${FROM()}>`,
     to: email,
-    subject: `Viewing reminder: ${viewing.listingTitle}`,
+    subject: `Viewing reminder: ${subjectTitle}`,
     html: `
       <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:16px;">
         <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>

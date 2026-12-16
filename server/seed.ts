@@ -6,6 +6,13 @@ dotenv.config()
 
 const MONGO_URI = process.env.MONGO_URI!
 
+// Passwords are never stored in this public repo. Set SEED_PASSWORD when running this script.
+function seedPassword() {
+  const value = process.env.SEED_PASSWORD
+  if (!value || value.length < 10) throw new Error('Set SEED_PASSWORD (10+ characters) to run this seed script')
+  return value
+}
+
 async function seed() {
   await mongoose.connect(MONGO_URI)
   console.log('Connected to MongoDB')
@@ -101,7 +108,7 @@ async function seed() {
     full_name: 'Ada Nwosu',
     email: 'student@spacia.life',
     phone: '08000000011',
-    password: 'Spacia123!',
+    password: seedPassword(),
     role: 'student',
     university: 'UNILAG',
     level: '300',
@@ -111,7 +118,7 @@ async function seed() {
     full_name: 'Spacia Admin',
     email: 'admin@spacia.life',
     phone: '08000000012',
-    password: 'SpaciaAdmin123!',
+    password: seedPassword(),
     role: 'admin',
     verification_status: 'verified',
   })
@@ -120,7 +127,7 @@ async function seed() {
     full_name: 'Emeka Okafor',
     email: 'demo.landlord@spacia.ng',
     phone: '08012345678',
-    password: 'password123',
+    password: seedPassword(),
     role: 'landlord',
     business_name: 'Okafor Student Homes',
     verification_status: 'verified',
@@ -130,7 +137,7 @@ async function seed() {
     full_name: 'Tolu Martins',
     email: 'agent@spacia.life',
     phone: '08000000013',
-    password: 'SpaciaAgent123!',
+    password: seedPassword(),
     role: 'agent',
     business_name: 'Campus Keys Agency',
     verification_status: 'verified',

@@ -1,7 +1,10 @@
-import express from 'express'
+import 'dotenv/config'
+import express, { NextFunction, Request, Response } from 'express'
 import cors from 'cors'
-import dotenv from 'dotenv'
+import rateLimit from 'express-rate-limit'
+import mongoose from 'mongoose'
 import { connectDB } from './config/db'
+import { stripMongoOperators } from './middleware/sanitize'
 import authRoutes from './routes/auth.routes'
 import listingsRoutes from './routes/listings.routes'
 import messagesRoutes from './routes/messages.routes'
@@ -20,10 +23,11 @@ import payoutRoutes from './routes/payout.routes'
 import { startViewingReminderWorker } from './services/viewing-reminders.service'
 import { startListingReminderWorker } from './services/listing-reminders.service'
 
-dotenv.config()
-
 const app = express()
 const PORT = process.env.PORT || 5000
+
+// Render (and most hosts) sit behind one proxy; needed for correct client IPs in rate limiting.
+app.set('trust proxy', 1)
 
 const DEFAULT_CLIENT_ORIGINS = [
   'http://localhost:3000',
@@ -45,14 +49,31 @@ app.use(cors({
       hostname = origin ? new URL(origin).hostname : ''
     } catch {}
 
-    if (!origin || allowedOrigins.includes(origin) || /\.vercel\.app$/.test(hostname)) {
+    // Vercel preview deployments of this project only (spacia-*.vercel.app).
+    if (!origin || allowedOrigins.includes(origin) || /^spacia[a-z0-9-]*\.vercel\.app$/.test(hostname)) {
       callback(null, true)
       return
     }
-    callback(new Error('Not allowed by CORS'))
+    callback(null, false)
   },
 }))
-app.use(express.json())
+
+// Keep the raw body so the Paystack webhook signature can be checked against the exact bytes sent.
+// 5mb leaves room for the base64 selfie sent to identity verification.
+app.use(express.json({
+  limit: '5mb',
+  verify: (req, _res, buf) => { (req as any).rawBody = buf },
+}))
+app.use(stripMongoOperators)
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false })
+const sensitiveLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false })
+
+app.use('/api/auth/login', authLimiter)
+app.use('/api/auth/signup', authLimiter)
+app.use('/api/auth/forgot-password', sensitiveLimiter)
+app.use('/api/auth/reset-password', authLimiter)
+app.use('/api/verification/submit', sensitiveLimiter)
 
 app.use('/api/auth', authRoutes)
 app.use('/api/listings', listingsRoutes)
@@ -70,11 +91,27 @@ app.use('/api/listers', listersRoutes)
 app.use('/api/reservations', reservationsRoutes)
 app.use('/api/payout', payoutRoutes)
 
-app.get('/api/health', (_, res) => res.json({ status: 'ok' }))
+app.get('/api/health', (_, res) => {
+  const db = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  res.status(db === 'connected' ? 200 : 503).json({ status: db === 'connected' ? 'ok' : 'degraded', db })
+})
 
-connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`)
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ message: 'Not found' })
+})
+
+// Always answer with JSON, including for malformed bodies and oversized payloads.
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  const status = Number(err?.status || err?.statusCode) || 500
+  if (status >= 500) console.error('[error]', err)
+  res.status(status).json({ message: status >= 500 ? 'Server error' : err?.message || 'Bad request' })
+})
+
+// Start listening straight away so the host sees a live service and /api/health can report
+// the database state, instead of the process hanging or crashing silently while Mongo is unreachable.
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`)
+  connectDB().then(() => {
     startViewingReminderWorker()
     startListingReminderWorker()
   })

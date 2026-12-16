@@ -23,11 +23,33 @@ export function isStaleListing(listing: any) {
 
 // Only hide listings confirmed long ago (truly abandoned). Stale-but-recent
 // listings stay visible and are demoted/flagged instead of vanishing.
+let lastExpiryRun = 0
 async function expireStaleListings() {
+  // A bulk write on every page view is wasteful; once every 10 minutes is plenty.
+  if (Date.now() - lastExpiryRun < 10 * 60 * 1000) return
+  lastExpiryRun = Date.now()
   await Listing.updateMany(
     { status: 'active', availability_confirmed_at: { $lt: expireCutoff() } },
     { status: 'expired' }
   )
+}
+
+// Fields only Spacia (admins, payments, the system) may set. Landlords can never write these.
+const PROTECTED_LISTING_FIELDS = [
+  '_id', 'landlord_id', 'views', 'inquiries', 'proof_verified', 'visited_by_spacia', 'is_demo',
+  'suspicious', 'ai_proof', 'availability_confirmed_at', 'reconfirm_reminder_sent_at',
+  'createdAt', 'updatedAt', '__v', 'total_move_in_cost',
+]
+const LANDLORD_SETTABLE_STATUSES = ['active', 'pending', 'rented']
+
+function listerEditableFields(body: any) {
+  const clean: any = { ...(body || {}) }
+  for (const field of PROTECTED_LISTING_FIELDS) delete clean[field]
+  return clean
+}
+
+function escapeRegex(text: string) {
+  return text.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function withComputedMoveInCost(body: any) {
@@ -67,17 +89,19 @@ export async function getListings(req: Request, res: Response) {
 
     const filter: any = { status: 'active' }
 
-    if (search) {
+    const searchText = typeof search === 'string' ? escapeRegex(search) : ''
+    const gateText = typeof nearest_gate === 'string' ? escapeRegex(nearest_gate) : ''
+    if (searchText) {
       filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { address: { $regex: search, $options: 'i' } },
-        { nearest_university: { $regex: search, $options: 'i' } },
-        { nearest_gate: { $regex: search, $options: 'i' } },
-        { route_note: { $regex: search, $options: 'i' } },
+        { title: { $regex: searchText, $options: 'i' } },
+        { address: { $regex: searchText, $options: 'i' } },
+        { nearest_university: { $regex: searchText, $options: 'i' } },
+        { nearest_gate: { $regex: searchText, $options: 'i' } },
+        { route_note: { $regex: searchText, $options: 'i' } },
       ]
     }
     if (university) filter.nearest_university = university
-    if (nearest_gate) filter.nearest_gate = { $regex: nearest_gate, $options: 'i' }
+    if (gateText) filter.nearest_gate = { $regex: gateText, $options: 'i' }
     if (property_type) {
       const types = (property_type as string).split(',').map((t) => t.trim())
       filter.property_type = types.length === 1 ? types[0] : { $in: types }
@@ -107,13 +131,15 @@ export async function getListings(req: Request, res: Response) {
       closest: { distance_minutes: 1 },
     }
 
-    const skip = (Number(page) - 1) * Number(limit)
+    const pageSize = Math.min(Math.max(Number(limit) || 12, 1), 50)
+    const pageNumber = Math.max(Number(page) || 1, 1)
+    const skip = (pageNumber - 1) * pageSize
 
     const listings = await Listing.find(filter)
       .populate('landlord_id', 'full_name verification_status avatar_url')
       .sort(sortMap[sort as string] || sortMap.newest)
       .skip(skip)
-      .limit(Number(limit))
+      .limit(pageSize)
 
     const total = await Listing.countDocuments(filter)
     const trustedListings = await attachListerTrust(listings)
@@ -136,7 +162,7 @@ export async function getListings(req: Request, res: Response) {
       })
     }
 
-    res.json({ listings: trustedListings, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
+    res.json({ listings: trustedListings, total, page: pageNumber, pages: Math.ceil(total / pageSize) })
   } catch (err) {
     console.error(err)
     res.status(500).json({ message: 'Server error' })
@@ -164,7 +190,7 @@ export async function getListing(req: Request, res: Response) {
 export async function createListing(req: AuthRequest, res: Response) {
   try {
     const listing = await Listing.create(withComputedMoveInCost({
-      ...req.body,
+      ...listerEditableFields(req.body),
       landlord_id: req.user!.id,
       status: 'pending',
       availability_confirmed_at: new Date(),
@@ -177,15 +203,23 @@ export async function createListing(req: AuthRequest, res: Response) {
 
 export async function updateListing(req: AuthRequest, res: Response) {
   try {
-    const nextBody = withComputedMoveInCost(req.body)
-    if (nextBody.status === 'active' && !(await hasSuccessfulListingPayment(req.params.id))) {
-      nextBody.status = 'pending'
+    const current = await Listing.findOne({ _id: req.params.id, landlord_id: req.user!.id }).select('status')
+    if (!current) return res.status(404).json({ message: 'Listing not found' })
+
+    const nextBody = withComputedMoveInCost(listerEditableFields(req.body))
+    if (nextBody.status !== undefined) {
+      // Flagged listings stay flagged until an admin clears them; landlords can't pick admin statuses.
+      if (current.status === 'flagged' || !LANDLORD_SETTABLE_STATUSES.includes(nextBody.status)) {
+        delete nextBody.status
+      } else if (nextBody.status === 'active' && !(await hasSuccessfulListingPayment(req.params.id))) {
+        nextBody.status = 'pending'
+      }
     }
 
     const listing = await Listing.findOneAndUpdate(
       { _id: req.params.id, landlord_id: req.user!.id },
       nextBody,
-      { new: true }
+      { new: true, runValidators: true }
     )
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
     res.json(listing)
@@ -220,7 +254,7 @@ export async function confirmAvailability(req: AuthRequest, res: Response) {
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
 
     const update: any = { availability_confirmed_at: new Date() }
-    if (listing.status === 'active' || await hasSuccessfulListingPayment(listing._id)) {
+    if (listing.status !== 'flagged' && (listing.status === 'active' || await hasSuccessfulListingPayment(listing._id))) {
       update.status = 'active'
     }
 

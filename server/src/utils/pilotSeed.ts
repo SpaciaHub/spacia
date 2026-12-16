@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import Listing from '../models/Listing'
 import User from '../models/User'
@@ -7,7 +8,6 @@ const listers = [
     full_name: 'Emeka Okafor',
     email: 'demo.landlord@spacia.ng',
     phone: '08012345678',
-    password: 'password123',
     role: 'landlord',
     business_name: 'Okafor Student Homes',
   },
@@ -15,7 +15,6 @@ const listers = [
     full_name: 'Tolu Martins',
     email: 'agent@spacia.life',
     phone: '08000000013',
-    password: 'SpaciaAgent123!',
     role: 'agent',
     business_name: 'Campus Keys Agency',
   },
@@ -23,7 +22,6 @@ const listers = [
     full_name: 'Bisi Adewale',
     email: 'bisi.landlord@spacia.ng',
     phone: '08000000021',
-    password: 'SpaciaPilot123!',
     role: 'landlord',
     business_name: 'Adewale Campus Rentals',
   },
@@ -31,7 +29,6 @@ const listers = [
     full_name: 'Kunle Adebayo',
     email: 'kunle.agent@spacia.ng',
     phone: '08000000022',
-    password: 'SpaciaPilot123!',
     role: 'agent',
     business_name: 'Akoka Student Spaces',
   },
@@ -92,7 +89,9 @@ async function ensureLister(user: typeof listers[number]) {
   return User.create({
     ...update,
     email: user.email,
-    password: await bcrypt.hash(user.password, 10),
+    // No shared password in this public repo: set PILOT_SEED_PASSWORD, otherwise the account
+    // gets a random password and the owner uses Forgot password to sign in.
+    password: await bcrypt.hash(process.env.PILOT_SEED_PASSWORD || crypto.randomBytes(24).toString('hex'), 10),
   })
 }
 

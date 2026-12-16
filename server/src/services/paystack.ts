@@ -1,0 +1,39 @@
+import crypto from 'crypto'
+
+export const PAYSTACK_SECRET = () => process.env.PAYSTACK_SECRET_KEY || ''
+
+// CLIENT_URL may hold several comma-separated origins (used for CORS); links need just the first.
+export function clientUrl() {
+  return (process.env.CLIENT_URL || 'http://localhost:3001').split(',')[0].trim().replace(/\/$/, '')
+}
+
+export function paystackHeaders() {
+  return {
+    Authorization: `Bearer ${PAYSTACK_SECRET()}`,
+    'Content-Type': 'application/json',
+  }
+}
+
+// Asks Paystack for the transaction and returns it only if it succeeded for exactly
+// the expected amount (kobo) in NGN.
+export async function fetchSuccessfulTransaction(reference: string, expectedKobo: number) {
+  const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+    headers: paystackHeaders(),
+  })
+  const data = await response.json() as any
+  const tx = data?.data
+  if (!data?.status || tx?.status !== 'success') return null
+  if (Number(tx.amount) !== expectedKobo || (tx.currency && tx.currency !== 'NGN')) {
+    console.error(`[paystack] amount mismatch for ${reference}: got ${tx.amount} ${tx.currency}, expected ${expectedKobo}`)
+    return null
+  }
+  return tx
+}
+
+export function isValidWebhookSignature(rawBody: Buffer | undefined, signature: unknown) {
+  if (!rawBody || typeof signature !== 'string' || !PAYSTACK_SECRET()) return false
+  const expected = crypto.createHmac('sha512', PAYSTACK_SECRET()).update(rawBody).digest('hex')
+  const a = Buffer.from(expected)
+  const b = Buffer.from(signature)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}

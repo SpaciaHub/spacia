@@ -227,7 +227,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
 export async function getVerificationQueue(req: Request, res: Response) {
   try {
     const applicants = await User.find({ verification_status: 'pending' })
-      .select('-password')
+      .select('-password -password_reset_token -password_reset_expires -email_verification_token')
       .sort({ createdAt: 1 })
     res.json(applicants)
   } catch {
@@ -242,7 +242,7 @@ export async function updateVerification(req: AuthRequest, res: Response) {
       req.params.id,
       { verification_status: status },
       { new: true }
-    ).select('-password')
+    ).select('-password -password_reset_token -password_reset_expires -email_verification_token')
     if (!user) return res.status(404).json({ message: 'User not found' })
     res.json(user)
   } catch {
@@ -296,7 +296,7 @@ export async function getUsers(req: Request, res: Response) {
     if (verification_status) filter.verification_status = verification_status
 
     const users = await User.find(filter)
-      .select('-password')
+      .select('-password -password_reset_token -password_reset_expires -email_verification_token')
       .skip((Number(page) - 1) * Number(limit))
       .limit(Number(limit))
       .sort({ createdAt: -1 })

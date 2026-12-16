@@ -15,21 +15,26 @@ const UserSchema = new mongoose.Schema({
 }, { timestamps: true })
 
 async function main() {
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase()
+  const adminPassword = process.env.ADMIN_PASSWORD || ''
+  if (!adminEmail || adminPassword.length < 12) {
+    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters) to create an admin')
+  }
   await mongoose.connect(process.env.MONGO_URI)
   console.log('Connected to MongoDB')
 
   const User = mongoose.model('User', UserSchema)
 
-  const existing = await User.findOne({ email: 'admin@spacia.com' })
+  const existing = await User.findOne({ email: adminEmail })
   if (existing) {
     console.log('Admin already exists')
     process.exit(0)
   }
 
-  const hashed = await bcrypt.hash('Admin@1234', 12)
+  const hashed = await bcrypt.hash(adminPassword, 12)
   await User.create({
     full_name: 'Spacia Admin',
-    email: 'admin@spacia.com',
+    email: adminEmail,
     phone: '08000000000',
     password: hashed,
     role: 'admin',
@@ -40,8 +45,7 @@ async function main() {
   })
 
   console.log('✓ Admin created')
-  console.log('  Email:    admin@spacia.com')
-  console.log('  Password: Admin@1234')
+  console.log(`  Email:    ${adminEmail}`)
   process.exit(0)
 }
 

@@ -6,13 +6,31 @@ import User from '../models/User'
 import { sendVerificationEmail, sendWelcomeEmail, sendPasswordResetEmail } from '../services/email.service'
 import { AuthRequest } from '../middleware/auth'
 
+const SIGNUP_ROLES = ['student', 'landlord', 'agent']
+
+function normalizeEmail(email: unknown) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : ''
+}
+
 function signToken(id: string, role: string, email: string) {
   return jwt.sign({ id, role, email }, process.env.JWT_SECRET!, { expiresIn: '7d' })
 }
 
 export async function signup(req: Request, res: Response) {
   try {
-    const { full_name, email, phone, password, role, university, level, business_name } = req.body
+    const { full_name, phone, password, role, university, level, business_name } = req.body
+    const email = normalizeEmail(req.body.email)
+
+    // Admin accounts are created with scripts/create-admin, never through public signup.
+    if (!SIGNUP_ROLES.includes(role)) {
+      return res.status(400).json({ message: 'Choose student, landlord or agent' })
+    }
+    if (!email || typeof full_name !== 'string' || !full_name.trim()) {
+      return res.status(400).json({ message: 'Name and email are required' })
+    }
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' })
+    }
 
     const existing = await User.findOne({ email })
     if (existing) return res.status(400).json({ message: 'Email already in use' })
@@ -39,6 +57,7 @@ export async function signup(req: Request, res: Response) {
 export async function verifyEmail(req: Request, res: Response) {
   try {
     const { token } = req.query
+    if (typeof token !== 'string' || !token) return res.status(400).json({ message: 'Invalid or expired link' })
 
     const user = await User.findOne({ email_verification_token: token })
     if (!user) return res.status(400).json({ message: 'Invalid or expired link' })
@@ -57,7 +76,9 @@ export async function verifyEmail(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   try {
-    const { email, password } = req.body
+    const email = normalizeEmail(req.body.email)
+    const { password } = req.body
+    if (!email || typeof password !== 'string') return res.status(400).json({ message: 'Invalid credentials' })
 
     const user = await User.findOne({ email })
     if (!user) return res.status(400).json({ message: 'Invalid credentials' })
@@ -79,7 +100,8 @@ export async function login(req: Request, res: Response) {
 
 export async function forgotPassword(req: Request, res: Response) {
   try {
-    const { email } = req.body
+    const email = normalizeEmail(req.body.email)
+    if (!email) return res.json({ message: 'If that email exists, a reset link has been sent' })
     const user = await User.findOne({ email })
     // Always respond OK so we don't leak whether the email exists
     if (!user) return res.json({ message: 'If that email exists, a reset link has been sent' })
@@ -99,6 +121,12 @@ export async function forgotPassword(req: Request, res: Response) {
 export async function resetPassword(req: Request, res: Response) {
   try {
     const { token, password } = req.body
+    if (typeof token !== 'string' || !token) {
+      return res.status(400).json({ message: 'Reset link is invalid or has expired' })
+    }
+    if (typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' })
+    }
     const user = await User.findOne({
       password_reset_token: token,
       password_reset_expires: { $gt: new Date() },
@@ -118,7 +146,7 @@ export async function resetPassword(req: Request, res: Response) {
 
 export async function getMe(req: AuthRequest, res: Response) {
   try {
-    const user = await User.findById(req.user!.id).select('-password -email_verification_token')
+    const user = await User.findById(req.user!.id).select('-password -email_verification_token -password_reset_token -password_reset_expires -payout_recipient_code -nin')
     res.json(user)
   } catch {
     res.status(500).json({ message: 'Server error' })

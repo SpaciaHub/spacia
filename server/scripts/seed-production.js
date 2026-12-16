@@ -1,6 +1,15 @@
 const mongoose = require('mongoose')
 const bcrypt = require('bcryptjs')
 
+// Passwords are never stored in this public repo. Set SEED_PASSWORD when running this script.
+function seedPassword() {
+  if (!process.env.SEED_PASSWORD || process.env.SEED_PASSWORD.length < 10) {
+    throw new Error('Set SEED_PASSWORD (10+ characters) to run this seed script')
+  }
+  return process.env.SEED_PASSWORD
+}
+
+
 async function main() {
   const uri = process.env.MONGO_URI
   if (!uri) {
@@ -83,7 +92,7 @@ async function main() {
     full_name: 'Ada Nwosu',
     email: 'student@spacia.life',
     phone: '08000000011',
-    password: 'Spacia123!',
+    password: seedPassword(),
     role: 'student',
     university: 'UNILAG',
     level: '300',
@@ -93,7 +102,7 @@ async function main() {
     full_name: 'Spacia Admin',
     email: 'admin@spacia.life',
     phone: '08000000012',
-    password: 'SpaciaAdmin123!',
+    password: seedPassword(),
     role: 'admin',
     verification_status: 'verified',
   })
@@ -102,7 +111,7 @@ async function main() {
     full_name: 'Emeka Okafor',
     email: 'demo.landlord@spacia.ng',
     phone: '08012345678',
-    password: 'password123',
+    password: seedPassword(),
     role: 'landlord',
     business_name: 'Okafor Student Homes',
     verification_status: 'verified',
@@ -112,7 +121,7 @@ async function main() {
     full_name: 'Tolu Martins',
     email: 'agent@spacia.life',
     phone: '08000000013',
-    password: 'SpaciaAgent123!',
+    password: seedPassword(),
     role: 'agent',
     business_name: 'Campus Keys Agency',
     verification_status: 'verified',

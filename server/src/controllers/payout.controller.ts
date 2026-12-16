@@ -2,14 +2,7 @@ import { Response } from 'express'
 import User from '../models/User'
 import { AuthRequest } from '../middleware/auth'
 
-const PAYSTACK_SECRET = () => process.env.PAYSTACK_SECRET_KEY!
-
-function paystackHeaders() {
-  return {
-    Authorization: `Bearer ${PAYSTACK_SECRET()}`,
-    'Content-Type': 'application/json',
-  }
-}
+import { paystackHeaders } from '../services/paystack'
 
 // GET /payout/banks — list of Nigerian banks for the payout dropdown.
 export async function listBanks(_req: AuthRequest, res: Response) {
@@ -118,8 +111,10 @@ export async function getPayoutAccount(req: AuthRequest, res: Response) {
   }
 }
 
-// Initiates a Paystack transfer to a landlord. Returns { ok, reference } — never throws.
-export async function sendLandlordPayout(recipientCode: string, amountNaira: number, reason: string) {
+// Initiates a Paystack transfer to a landlord. Never throws.
+// `reference` is unique per attempt, so Paystack rejects an accidental duplicate of the same attempt.
+// 'otp' means the transfer is waiting for OTP approval in the Paystack dashboard: not paid yet.
+export async function sendLandlordPayout(recipientCode: string, amountNaira: number, reason: string, reference: string) {
   try {
     const response = await fetch('https://api.paystack.co/transfer', {
       method: 'POST',
@@ -129,13 +124,19 @@ export async function sendLandlordPayout(recipientCode: string, amountNaira: num
         amount: Math.round(amountNaira * 100), // kobo
         recipient: recipientCode,
         reason,
+        reference,
       }),
     })
     const data = await response.json() as any
-    if (!data.status) return { ok: false as const, reference: undefined }
-    // status can be 'success', 'pending', or 'otp' — treat success/pending as initiated.
-    return { ok: true as const, reference: data.data?.reference as string | undefined }
+    if (!data.status) return { ok: false as const, status: 'failed' as const, reference }
+    const transferStatus = data.data?.status
+    // 'success' is final; 'pending' / 'otp' stay 'processing' until the transfer webhook confirms them.
+    return {
+      ok: true as const,
+      status: transferStatus === 'success' ? 'paid' as const : 'processing' as const,
+      reference: (data.data?.reference as string | undefined) ?? reference,
+    }
   } catch {
-    return { ok: false as const, reference: undefined }
+    return { ok: false as const, status: 'failed' as const, reference }
   }
 }
