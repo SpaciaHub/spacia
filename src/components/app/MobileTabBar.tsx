@@ -27,21 +27,20 @@ export default function MobileTabBar() {
         { href: '/copilot', label: 'Copilot', icon: Bot },
       ]
 
-  const isActive = (href: string) => {
-    if (href === '/' || href === '/dashboard') return pathname === href
-    return pathname === href || pathname.startsWith(`${href}/`)
-  }
+  const activeHref = items.find(({ href }) =>
+    pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`))
+  )?.href ?? (pathname.startsWith('/dashboard/') ? '/dashboard' : null)
 
   return (
-    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden">
+    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden">
       <ul className="mx-auto flex max-w-md justify-around">
         {items.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href)
+          const active = activeHref === href
           return (
             <li key={href} className="min-w-0 flex-1">
               <Link href={href} aria-current={active ? 'page' : undefined} className={`flex flex-col items-center gap-1 py-1.5 transition-colors ${active ? 'text-[var(--mo-signal)]' : 'text-ink-muted hover:text-ink'}`}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
-                <span className="font-label text-[9px] uppercase tracking-[0.12em]">{label}</span>
+                <span className="font-label text-[10px] tracking-normal">{label}</span>
               </Link>
             </li>
           )

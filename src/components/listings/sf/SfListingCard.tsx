@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
+import { useSWRConfig } from 'swr'
 import { motion } from 'framer-motion'
 import { ArrowUpRight, Bookmark } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -15,7 +16,9 @@ const EASE = [0.22, 1, 0.36, 1] as const
 // A listing in the homepage's language: a big photo, a mono index line, the price and the full move-in cost on a receipt line.
 export default function SfListingCard({ listing, index, initialSaved = false }: { listing: ListingData; index: number; initialSaved?: boolean }) {
   const { user } = useAuth()
-  const [saved, setSaved] = useState(initialSaved)
+  const { mutate } = useSWRConfig()
+  const [changed, setChanged] = useState<boolean>()
+  const saved = changed ?? initialSaved
   const [saving, setSaving] = useState(false)
 
   const verified = listing.landlord_id?.verification_status === 'verified'
@@ -36,7 +39,20 @@ export default function SfListingCard({ listing, index, initialSaved = false }: 
     setSaving(true)
     try {
       const { saved: now } = await api.saved.toggle(listing._id)
-      setSaved(now)
+      setChanged(now)
+      void mutate('savedIds', (data?: { ids: string[] }) => {
+        if (!data) return
+        const ids = new Set(data.ids)
+        if (now) ids.add(listing._id)
+        else ids.delete(listing._id)
+        return { ids: [...ids] }
+      })
+      void mutate('saved', (data?: { listings: ListingData[] }) => {
+        if (!data) return
+        const others = data.listings.filter(room => room._id !== listing._id)
+        const listings = now ? [listing, ...others] : others
+        return { listings, total: listings.length }
+      })
     } catch {}
     finally {
       setSaving(false)

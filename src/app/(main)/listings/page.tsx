@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
+import { Suspense, useState, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, SlidersHorizontal } from 'lucide-react'
@@ -11,6 +11,8 @@ import SfFilters, { UNIVERSITIES } from '@/components/listings/sf/SfFilters'
 import RevealLines, { Em } from '@/components/landing/RevealLines'
 import { SCHOOLS } from '@/lib/schools'
 import { api } from '@/lib/api'
+import useSWR from 'swr'
+import { useTabData } from '@/lib/useTabData'
 import { useAuth } from '@/context/AuthContext'
 
 const SORT_OPTIONS = [
@@ -36,12 +38,9 @@ function ListingsContent() {
   const initialSearch = searchParams.get('search') ?? ''
   const initialUniversity = searchParams.get('university') ?? ''
 
-  const [savedIds, setSavedIds] = useState<string[]>([])
-  const [listings, setListings] = useState<ListingData[]>([])
-  const [total, setTotal] = useState(0)
-  const [pages, setPages] = useState(1)
+  const { data: savedData } = useTabData<{ ids: string[] }>(user?.role === 'student' ? 'savedIds' : null)
+  const savedIds = savedData?.ids ?? []
   const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState('verified')
   const [search, setSearch] = useState(initialSearch)
   const [showFilters, setShowFilters] = useState(false)
@@ -77,41 +76,25 @@ function ListingsContent() {
     filterDebounce.current = setTimeout(() => setDebouncedFilters(next), 500)
   }
 
-  const fetchListings = useCallback(async () => {
-    setLoading(true)
-    try {
-      const params: Record<string, string> = { sort, page: String(page) }
-      if (debouncedSearch) params.search = debouncedSearch
-      if (debouncedFilters.university) params.university = debouncedFilters.university
-      if (debouncedFilters.nearest_gate) params.nearest_gate = debouncedFilters.nearest_gate
-      if (debouncedFilters.min_price) params.min_price = debouncedFilters.min_price
-      if (debouncedFilters.max_price) params.max_price = debouncedFilters.max_price
-      if (debouncedFilters.max_total_cost) params.max_total_cost = debouncedFilters.max_total_cost
-      if (debouncedFilters.property_types.length) params.property_type = debouncedFilters.property_types.join(',')
-      if (debouncedFilters.max_distance) params.max_distance = debouncedFilters.max_distance
-      if (debouncedFilters.gender_policy) params.gender_policy = debouncedFilters.gender_policy
-      if (debouncedFilters.amenities.length) params.amenities = debouncedFilters.amenities.join(',')
-      if (debouncedFilters.verified_only) params.verified_only = 'true'
-      if (debouncedFilters.direct_owner_only) params.direct_owner_only = 'true'
+  const params: Record<string, string> = { sort, page: String(page) }
+  if (debouncedSearch) params.search = debouncedSearch
+  if (debouncedFilters.university) params.university = debouncedFilters.university
+  if (debouncedFilters.nearest_gate) params.nearest_gate = debouncedFilters.nearest_gate
+  if (debouncedFilters.min_price) params.min_price = debouncedFilters.min_price
+  if (debouncedFilters.max_price) params.max_price = debouncedFilters.max_price
+  if (debouncedFilters.max_total_cost) params.max_total_cost = debouncedFilters.max_total_cost
+  if (debouncedFilters.property_types.length) params.property_type = debouncedFilters.property_types.join(',')
+  if (debouncedFilters.max_distance) params.max_distance = debouncedFilters.max_distance
+  if (debouncedFilters.gender_policy) params.gender_policy = debouncedFilters.gender_policy
+  if (debouncedFilters.amenities.length) params.amenities = debouncedFilters.amenities.join(',')
+  if (debouncedFilters.verified_only) params.verified_only = 'true'
+  if (debouncedFilters.direct_owner_only) params.direct_owner_only = 'true'
 
-      const data = await api.listings.getAll(params) as { listings: ListingData[]; total: number; pages: number }
-      setListings(data.listings)
-      setTotal(data.total)
-      setPages(data.pages)
-    } catch {
-      setListings([])
-    } finally {
-      setLoading(false)
-    }
-  }, [sort, page, debouncedSearch, debouncedFilters])
-
-  useEffect(() => { fetchListings() }, [fetchListings])
-
-  useEffect(() => {
-    if (user) {
-      api.saved.getIds().then(({ ids }) => setSavedIds(ids)).catch(() => {})
-    }
-  }, [user])
+  const { data, isLoading: loading } = useSWR(
+    ['rooms', params],
+    () => api.listings.getAll(params) as Promise<{ listings: ListingData[]; total: number; pages: number }>
+  )
+  const { listings = [], total = 0, pages = 1 } = data ?? {}
 
   function clearFilters() {
     setFilters(DEFAULT_FILTERS)
@@ -277,7 +260,7 @@ function ListingsContent() {
             )}
           </div>
 
-          <AnimatePresence mode="wait">
+          <AnimatePresence initial={false} mode="wait">
             {loading ? (
               <motion.div key="skeletons" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => <SfCardSkeleton key={i} />)}
@@ -296,7 +279,7 @@ function ListingsContent() {
             ) : (
               <motion.div key={`grid-${page}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <motion.div
-                  initial="hidden"
+                  initial={false}
                   animate="show"
                   variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } } }}
                   className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3"

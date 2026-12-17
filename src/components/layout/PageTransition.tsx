@@ -5,6 +5,10 @@ import { usePathname } from 'next/navigation'
 
 export default function PageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  // The app tabs share a layout. Keep it visible while Next swaps their content.
+  if (pathname === '/listings' || pathname === '/messages' || pathname.startsWith('/dashboard')) {
+    return children
+  }
 
   return (
     <AnimatePresence mode="wait" initial={false}>

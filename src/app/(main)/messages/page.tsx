@@ -1,5 +1,7 @@
 'use client'
 
+import { useTabData } from '@/lib/useTabData'
+
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -52,22 +54,15 @@ function Avatar({ name, url }: { name: string; url?: string }) {
 
 function MessagesContent() {
   const { user } = useAuth()
-  const [conversations, setConversations] = useState<Conversation[]>([])
+  const { data: conversations = [], isLoading: loading, mutate } = useTabData<Conversation[]>('messages')
   const [active, setActive] = useState<Conversation | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    api.messages.getAll().then((data) => {
-      const list = data as Conversation[]
-      setConversations(list)
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -93,7 +88,7 @@ function MessagesContent() {
     try {
       const updated = await api.messages.send(active._id, { content: text }) as Conversation
       setActive(updated)
-      setConversations((prev) => prev.map((c) => c._id === updated._id ? updated : c))
+      await mutate((prev = []) => prev.map((c) => c._id === updated._id ? updated : c), { revalidate: false })
       setText('')
       inputRef.current?.focus()
     } catch {

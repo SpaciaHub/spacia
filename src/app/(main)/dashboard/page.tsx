@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useTabData } from '@/lib/useTabData'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
 import { HomeFigure, HomeList, HomeStrip, greeting, todayLabel, type HomeRow } from '@/components/dashboard/RooflineHome'
@@ -139,63 +140,24 @@ function PayNowButton({ listingId }: { listingId: string }) {
   )
 }
 
+const NO_LISTINGS: ListingItem[] = []
+const NO_VIEWINGS: ViewingItem[] = []
+const NO_RESERVATIONS: ReservationItem[] = []
+
 function DashboardContent() {
   const { user } = useAuth()
-  const [listings, setListings] = useState<ListingItem[]>([])
-  const [viewings, setViewings] = useState<ViewingItem[]>([])
-  const [savedCount, setSavedCount] = useState(0)
-  const [savedListings, setSavedListings] = useState<SavedListing[]>([])
-  const [conversations, setConversations] = useState<ConversationItem[]>([])
-  const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified')
-  const [reservations, setReservations] = useState<ReservationItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadedAt, setLoadedAt] = useState(0)
-
   const isStudent = user?.role === 'student'
-
-  useEffect(() => {
-    if (!user) return
-    const currentUser = user
-
-    async function load() {
-      setLoading(true)
-      try {
-        const [conversationsData, viewingsData] = await Promise.all([
-          api.messages.getAll() as Promise<ConversationItem[]>,
-          api.viewings.getAll() as Promise<ViewingItem[]>,
-        ])
-        setLoadedAt(Date.now())
-        setConversations(conversationsData)
-        setViewings(viewingsData)
-
-        if (currentUser.role === 'student') {
-          const [savedData, reservationData, savedList] = await Promise.all([
-            api.saved.getIds(),
-            api.reservations.mine() as Promise<ReservationItem[]>,
-            // Saved rooms for the list (same call the Saved page uses). The count still comes from getIds.
-            (api.saved.getAll() as Promise<{ listings: SavedListing[] }>).catch(() => ({ listings: [] as SavedListing[] })),
-          ])
-          setSavedCount(savedData.ids.length)
-          setReservations(reservationData)
-          setSavedListings(savedList.listings || [])
-        } else {
-          const [listingData, verificationData, reservationData] = await Promise.all([
-            api.listings.getMine() as Promise<ListingItem[]>,
-            api.verification.getStatus() as Promise<{ verification_status: VerificationStatus }>,
-            api.reservations.received() as Promise<ReservationItem[]>,
-          ])
-          setListings(listingData)
-          setVerificationStatus(verificationData.verification_status)
-          setReservations(reservationData)
-        }
-      } catch {
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    load()
-  }, [user])
+  const { data: listings = NO_LISTINGS, isLoading: loadingListings } = useTabData<ListingItem[]>(isStudent ? null : 'listings')
+  const { data: viewings = NO_VIEWINGS, isLoading: loadingViewings } = useTabData<ViewingItem[]>('viewings')
+  const { data: saved, isLoading: loadingSaved } = useTabData<{ listings: SavedListing[] }>(isStudent ? 'saved' : null)
+  const { data: conversations = [], isLoading: loadingMessages } = useTabData<ConversationItem[]>('messages')
+  const { data: verification, isLoading: loadingVerification } = useTabData<{ verification_status: VerificationStatus }>(isStudent ? null : 'verification')
+  const { data: reservations = NO_RESERVATIONS, isLoading: loadingReservations } = useTabData<ReservationItem[]>(
+    isStudent ? 'studentReservations' : 'receivedReservations'
+  )
+  const verificationStatus = verification?.verification_status ?? 'unverified'
+  const savedListings = saved?.listings ?? []
+  const [loadedAt] = useState(() => Date.now())
 
   const insight = useMemo(() => {
     const activeListings = listings.filter((listing) => listing.status === 'active')
@@ -272,7 +234,7 @@ function DashboardContent() {
   const held = insight.heldReservations
   const heldTotal = held.reduce((sum, reservation) => sum + (reservation.deposit_amount || 0), 0)
 
-  const studentSub = loading ? (
+  const studentSub = loadingViewings ? (
     ' '
   ) : next ? (
     <>
@@ -283,7 +245,7 @@ function DashboardContent() {
     'No viewings booked yet. Find a room you like, then book a viewing.'
   )
 
-  const listerSub = loading ? (
+  const listerSub = loadingViewings ? (
     ' '
   ) : insight.pendingViewings.length > 0 ? (
     <>
@@ -306,20 +268,17 @@ function DashboardContent() {
       eyebrow={todayLabel()}
       description={isStudent ? studentSub : listerSub}
       actions={
-        isStudent ? (
-          <Link href="/listings" className="db-btn">
-            Find rooms
-          </Link>
-        ) : (
-          <>
-            <Link href="/dashboard/listings/new" className="db-btn">
-              New listing
-            </Link>
-            <Link href="/dashboard/listings" className="db-btn-ghost">
-              Manage
-            </Link>
-          </>
-        )
+        <>
+          {isStudent ? (
+            <Link href="/listings" className="db-btn">Find rooms</Link>
+          ) : (
+            <>
+              <Link href="/dashboard/listings/new" className="db-btn">New listing</Link>
+              <span className="hidden md:inline"><Link href="/dashboard/listings" className="db-btn-ghost">Manage</Link></span>
+            </>
+          )}
+          <span className="md:hidden"><Link href="/dashboard/secured" className="db-btn-ghost">Secured</Link></span>
+        </>
       }
     >
       {isStudent ? (
@@ -330,15 +289,15 @@ function DashboardContent() {
               count={viewings.length}
               link={{ href: '/dashboard/viewings', label: 'All' }}
               rows={viewingRows}
-              loading={loading}
+              loading={loadingViewings}
               empty={<>No viewings yet. <Link href="/listings">Browse rooms</Link></>}
             />
             <HomeList
               label="Saved"
-              count={savedCount}
+              count={savedListings.length}
               link={{ href: '/dashboard/saved', label: 'Compare' }}
               rows={savedRows}
-              loading={loading}
+              loading={loadingSaved}
               empty={<>Nothing saved yet. Tap the bookmark on any room.</>}
             />
             <HomeList
@@ -346,12 +305,12 @@ function DashboardContent() {
               count={conversations.length}
               link={{ href: '/messages', label: 'Inbox' }}
               rows={messageRows}
-              loading={loading}
+              loading={loadingMessages}
               empty={<>No conversations yet.</>}
             />
           </div>
 
-          {!loading &&
+          {!loadingReservations &&
             (held.length > 0 ? (
               <HomeStrip href="/dashboard/secured" label="Secured spaces">
                 <b>{money(heldTotal)} deposit held</b>
@@ -368,13 +327,13 @@ function DashboardContent() {
           <div className="db-figs">
             <HomeFigure
               label="Viewing requests"
-              value={loading ? '–' : viewings.length}
+              value={loadingViewings ? '–' : viewings.length}
               note={insight.pendingViewings.length ? `${insight.pendingViewings.length} new` : undefined}
               tone="sig"
             />
             <HomeFigure
               label="Listings live"
-              value={loading ? '–' : insight.activeListings.length}
+              value={loadingListings ? '–' : insight.activeListings.length}
               note={
                 insight.staleListings.length
                   ? `${insight.staleListings.length} need${insight.staleListings.length === 1 ? 's' : ''} a fresh check`
@@ -384,10 +343,10 @@ function DashboardContent() {
               }
               tone="wait"
             />
-            <HomeFigure label="Deposits held" value={loading ? '–' : money(heldTotal)} note={held.length ? `${held.length} space${held.length === 1 ? '' : 's'}` : undefined} />
+            <HomeFigure label="Deposits held" value={loadingReservations ? '–' : money(heldTotal)} note={held.length ? `${held.length} space${held.length === 1 ? '' : 's'}` : undefined} />
             <HomeFigure
               label="Verification"
-              value={loading ? '–' : verificationStatus === 'verified' ? 'Verified' : verificationStatus === 'pending' ? 'In review' : verificationStatus === 'suspended' ? 'Resubmit' : 'Not yet'}
+              value={loadingVerification ? '–' : verificationStatus === 'verified' ? 'Verified' : verificationStatus === 'pending' ? 'In review' : verificationStatus === 'suspended' ? 'Resubmit' : 'Not yet'}
               tone={verificationStatus === 'verified' ? 'ok' : undefined}
             />
           </div>
@@ -398,7 +357,7 @@ function DashboardContent() {
               count={upcomingViewings.length}
               link={{ href: '/dashboard/viewings', label: 'All' }}
               rows={viewingRows}
-              loading={loading}
+              loading={loadingViewings}
               empty={<>No requests yet. Fresh, proof-backed listings get more.</>}
             />
             <HomeList
@@ -406,7 +365,7 @@ function DashboardContent() {
               count={listings.length}
               link={{ href: '/dashboard/listings', label: 'Manage' }}
               rows={listingRows}
-              loading={loading}
+              loading={loadingListings}
               empty={<>No listings yet. <Link href="/dashboard/listings/new">Create your first</Link></>}
             />
             <HomeList
@@ -414,12 +373,12 @@ function DashboardContent() {
               count={conversations.length}
               link={{ href: '/messages', label: 'Inbox' }}
               rows={messageRows}
-              loading={loading}
+              loading={loadingMessages}
               empty={<>No student messages yet.</>}
             />
           </div>
 
-          {!loading &&
+          {!loadingVerification && !loadingReservations &&
             (verificationStatus !== 'verified' ? (
               <HomeStrip href="/dashboard/verify" label={verificationStatus === 'pending' ? 'See status' : 'Get verified'}>
                 {verificationStatus === 'pending' ? (

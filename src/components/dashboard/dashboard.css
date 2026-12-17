@@ -72,7 +72,7 @@ a.db-row:hover .db-row-t { text-decoration: underline; text-decoration-color: va
   .db-head { flex-direction: column; align-items: flex-start; gap: 20px; margin-top: 16px; }
   .sf-app h1.db-title, .db-title { font-size: 2.5rem; }
   .db-sub { font-size: 15px; }
-  .db-nav { gap: 22px; margin-top: 28px; margin-right: -22px; padding-right: 22px; }
+  .db-nav { display: none; }
   .db-body { margin-top: 28px; }
   .db-thumb, .db-av { width: 42px; height: 42px; }
   .db-strip { flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 40px; }

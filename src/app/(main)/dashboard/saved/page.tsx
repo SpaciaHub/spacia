@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useTabData } from '@/lib/useTabData'
+
+import { useState } from 'react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
@@ -8,7 +10,6 @@ import { RpSection } from '@/components/roofline/RooflinePage'
 import '@/components/roofline/roofline.css'
 import type { ListingData } from '@/components/listings/ListingCard'
 import SfListingCard, { SfCardSkeleton } from '@/components/listings/sf/SfListingCard'
-import { api } from '@/lib/api'
 
 interface ComparableListing extends ListingData {
   bathroom_type?: string
@@ -37,16 +38,9 @@ function formatPrice(value: number) {
 }
 
 function SavedContent() {
-  const [listings, setListings] = useState<ComparableListing[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data, isLoading: loading } = useTabData<{ listings: ComparableListing[] }>('saved')
+  const listings = data?.listings ?? []
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-
-  useEffect(() => {
-    api.saved.getAll()
-      .then((data) => setListings((data as { listings: ComparableListing[] }).listings ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
 
   const selectedListings = selectedIds
     .map((id) => listings.find((listing) => listing._id === id))

@@ -1,7 +1,9 @@
 'use client'
 
+import { useTabData } from '@/lib/useTabData'
+
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -156,24 +158,17 @@ function PayNowButton({ listingId }: { listingId: string }) {
 }
 
 function MyListingsContent() {
-  const [listings, setListings] = useState<ListingItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: listings = [], isLoading: loading, mutate } = useTabData<ListingItem[]>('listings')
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [filter, setFilter] = useState<ListingFilter>('all')
   const [query, setQuery] = useState('')
 
-  useEffect(() => {
-    api.listings.getMine()
-      .then((data) => setListings(data as ListingItem[]))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
 
   async function confirmAvailability(id: string) {
     setConfirmingId(id)
     try {
       const updated = await api.listings.confirmAvailability(id) as ListingItem
-      setListings((prev) => prev.map((listing) => listing._id === id ? updated : listing))
+      await mutate((prev = []) => prev.map((listing) => listing._id === id ? updated : listing), { revalidate: false })
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Could not confirm availability.')
     } finally {

@@ -46,6 +46,7 @@ export default function AppHeader() {
   }, [pathname])
 
   const lister = user?.role === 'landlord' || user?.role === 'agent'
+  const hasSectionNav = ['/dashboard', '/dashboard/listings', '/dashboard/saved', '/dashboard/secured', '/dashboard/viewings', '/messages'].includes(pathname)
   const links: NavLink[] = [
     ['/listings', 'Rooms'],
     ['/schools', 'Schools'],
@@ -91,7 +92,7 @@ export default function AppHeader() {
           <div className="flex items-center gap-8">
             <SpaciaLogo size="sm" tone="editorial" />
             <nav aria-label="Main" className="hidden items-center gap-5 xl:flex">
-              {links.map(([href, label]) => (
+              {links.filter(([href]) => !hasSectionNav || (!href.startsWith('/dashboard/') && href !== '/messages')).map(([href, label]) => (
                 <Link
                   key={href}
                   href={href}
@@ -205,7 +206,7 @@ export default function AppHeader() {
             </ul>
             {accountLinks.length > 0 && (
               <ul className="mt-8 grid grid-cols-2 gap-x-4 border-t border-line pt-5">
-                {accountLinks.map(([href, label]) => (
+                {accountLinks.filter(([href]) => !links.some(([url]) => url === href)).map(([href, label]) => (
                   <li key={href}>
                     <Link href={href} onClick={() => setMenu(false)} className="block py-2 font-label text-xs uppercase tracking-[0.12em] text-ink-muted hover:text-ink">
                       {label}

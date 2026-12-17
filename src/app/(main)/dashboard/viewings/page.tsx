@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useTabData } from '@/lib/useTabData'
+
+import { useState } from 'react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
@@ -36,25 +38,18 @@ function when(value: string) {
 
 function ViewingsContent() {
   const { user } = useAuth()
-  const [viewings, setViewings] = useState<Viewing[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: viewings = [], isLoading: loading, mutate } = useTabData<Viewing[]>('viewings')
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [now] = useState(() => Date.now())
 
-  useEffect(() => {
-    api.viewings.getAll()
-      .then((data) => setViewings(data as Viewing[]))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
 
   async function updateStatus(id: string, status: string) {
     setUpdating(id)
     setError('')
     try {
       const updated = await api.viewings.updateStatus(id, status) as Viewing
-      setViewings((prev) => prev.map((v) => v._id === id ? updated : v))
+      await mutate((prev = []) => prev.map((v) => v._id === id ? updated : v), { revalidate: false })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update this viewing. Try again.')
     }

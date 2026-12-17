@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useTabData } from '@/lib/useTabData'
+
+import { useState } from 'react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
@@ -62,25 +64,18 @@ function Title({ r }: { r: Reservation }) {
 
 // ---------------- Student view ----------------
 function StudentView() {
-  const [reservations, setReservations] = useState<Reservation[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: reservations = [], isLoading: loading, mutate } = useTabData<Reservation[]>('studentReservations')
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    api.reservations.mine()
-      .then((data) => setReservations(data as Reservation[]))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
 
   async function confirmMoveIn(id: string) {
     if (!window.confirm('Confirm you have moved in? This releases your deposit to the landlord and cannot be undone.')) return
     setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.confirm(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      await mutate((prev = []) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r), { revalidate: false })
       setNotice('Move-in confirmed.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not confirm move-in')
@@ -92,7 +87,7 @@ function StudentView() {
     setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      await mutate((prev = []) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r), { revalidate: false })
       setNotice(refundLabel(res.reservation))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not request refund')
@@ -103,7 +98,7 @@ function StudentView() {
     setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.retryRefund(id) as { reservation: Reservation; refund_status?: string }
-      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      await mutate((prev = []) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r), { revalidate: false })
       setNotice(refundLabel(res.reservation))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry refund')
@@ -175,25 +170,18 @@ function StudentView() {
 
 // ---------------- Lister view ----------------
 function ListerView() {
-  const [reservations, setReservations] = useState<Reservation[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: reservations = [], isLoading: loading, mutate } = useTabData<Reservation[]>('receivedReservations')
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    api.reservations.received()
-      .then((data) => setReservations(data as Reservation[]))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
 
   async function cancelAndRefund(id: string) {
     if (!window.confirm('Cancel this secure and refund the student? The room goes back on the market.')) return
     setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
-      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      await mutate((prev = []) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r), { revalidate: false })
       setNotice(refundLabel(res.reservation))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not refund')
@@ -204,7 +192,7 @@ function ListerView() {
     setError(''); setNotice(''); setUpdating(id)
     try {
       const res = await api.reservations.retryPayout(id) as { reservation: Reservation; payout_status?: string }
-      setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
+      await mutate((prev = []) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r), { revalidate: false })
       if (res.payout_status === 'paid' || res.reservation?.payout_status === 'paid') {
         setNotice(`Payout sent. ${naira(res.reservation?.landlord_amount ?? 0)} is on its way to your bank account.`)
       } else if (res.payout_status === 'failed') {

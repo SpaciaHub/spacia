@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import { useSWRConfig } from 'swr'
 import dynamic from 'next/dynamic'
 
 import RevealLines from '@/components/landing/RevealLines'
@@ -207,6 +208,7 @@ function StarRow({ value, onChange, size = 5 }: { value: number; onChange?: (v: 
 export default function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const { user } = useAuth()
+  const { mutate } = useSWRConfig()
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -297,6 +299,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     try {
       const { saved: now } = await api.saved.toggle(id)
       setSaved(now)
+      void mutate('savedIds', undefined)
+      void mutate('saved', undefined)
     } catch {}
     finally { setSavingSave(false) }
   }
@@ -364,6 +368,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     setSending(true)
     try {
       await api.messages.start({ listing_id: listing._id, recipient_id: listing.landlord_id._id, content: message })
+      void mutate('messages', undefined)
       router.push('/messages')
     } catch {}
     finally { setSending(false) }
@@ -452,6 +457,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     setSubmittingViewing(true)
     try {
       await api.viewings.request({ listing_id: listing._id, requested_date: viewingDate, message: viewingMsg })
+      void mutate('viewings', undefined)
       setViewingSuccess(true)
       setShowViewingForm(false)
     } catch (err: unknown) {
