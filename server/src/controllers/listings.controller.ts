@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
-import User from '../models/User'
+import { enoughPhotos, publicListings, publicationError } from '../services/publication'
+import Reservation from '../models/Reservation'
 import Payment from '../models/Payment'
 import { AuthRequest } from '../middleware/auth'
 import { attachListerTrust } from '../utils/listerTrust'
@@ -83,11 +84,11 @@ export async function getListings(req: Request, res: Response) {
 
     const {
       search, university, nearest_gate, min_price, max_price, property_type,
-      max_total_cost, max_distance, gender_policy, amenities, verified_only, direct_owner_only,
+      max_total_cost, max_distance, gender_policy, amenities, direct_owner_only,
       sort = 'verified', page = 1, limit = 12,
     } = req.query
 
-    const filter: any = { status: 'active' }
+    const filter: any = await publicListings()
 
     const searchText = typeof search === 'string' ? escapeRegex(search) : ''
     const gateText = typeof nearest_gate === 'string' ? escapeRegex(nearest_gate) : ''
@@ -116,11 +117,6 @@ export async function getListings(req: Request, res: Response) {
     if (max_distance) filter.distance_minutes = { $lte: Number(max_distance) }
     if (amenities) filter.amenities = { $all: (amenities as string).split(',') }
     if (direct_owner_only === 'true') filter.lister_type = { $in: ['direct_owner', 'landlord'] }
-
-    if (verified_only === 'true') {
-      const verifiedLandlords = await User.find({ verification_status: 'verified' }).select('_id')
-      filter.landlord_id = { $in: verifiedLandlords.map((u) => u._id) }
-    }
 
     const sortMap: any = {
       verified: { createdAt: -1 },
@@ -173,12 +169,12 @@ export async function getListing(req: Request, res: Response) {
   try {
     await expireStaleListings()
 
-    const listing = await Listing.findById(req.params.id)
-      .populate('landlord_id', 'full_name verification_status avatar_url phone')
+    const listing = await Listing.findOne({ _id: req.params.id, ...await publicListings() })
+      .populate('landlord_id', 'full_name verification_status avatar_url')
 
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
 
-    await Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } })
+    await Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }, { timestamps: false })
     const [trustedListing] = await attachListerTrust([listing])
     ;(trustedListing as any).is_stale = isStaleListing(trustedListing)
     res.json(trustedListing)
@@ -187,8 +183,17 @@ export async function getListing(req: Request, res: Response) {
   }
 }
 
+export async function getOwnedListing(req: AuthRequest, res: Response) {
+  const listing = await Listing.findOne({ _id: req.params.id, landlord_id: req.user!.id })
+  if (!listing) return res.status(404).json({ message: 'Listing not found' })
+  res.json(listing)
+}
+
 export async function createListing(req: AuthRequest, res: Response) {
   try {
+    if (!enoughPhotos(req.body.photos)) {
+      return res.status(400).json({ message: 'Upload at least five different photos.' })
+    }
     const listing = await Listing.create(withComputedMoveInCost({
       ...listerEditableFields(req.body),
       landlord_id: req.user!.id,
@@ -203,25 +208,42 @@ export async function createListing(req: AuthRequest, res: Response) {
 
 export async function updateListing(req: AuthRequest, res: Response) {
   try {
-    const current = await Listing.findOne({ _id: req.params.id, landlord_id: req.user!.id }).select('status')
+    const current = await Listing.findOne({ _id: req.params.id, landlord_id: req.user!.id })
     if (!current) return res.status(404).json({ message: 'Listing not found' })
 
-    const nextBody = withComputedMoveInCost(listerEditableFields(req.body))
+    const fields = listerEditableFields(req.body)
+    if (fields.photos !== undefined && !enoughPhotos(fields.photos)) {
+      return res.status(400).json({ message: 'Upload at least five different photos.' })
+    }
+    const nextBody = withComputedMoveInCost({
+      price_per_year: current.price_per_year, transport_cost: current.transport_cost,
+      agency_fee: current.agency_fee, agreement_fee: current.agreement_fee,
+      caution_fee: current.caution_fee, service_charge: current.service_charge,
+      other_fees: current.other_fees, ...fields,
+    })
     if (nextBody.status !== undefined) {
       // Flagged listings stay flagged until an admin clears them; landlords can't pick admin statuses.
       if (current.status === 'flagged' || !LANDLORD_SETTABLE_STATUSES.includes(nextBody.status)) {
         delete nextBody.status
-      } else if (nextBody.status === 'active' && !(await hasSuccessfulListingPayment(req.params.id))) {
+      } else if (nextBody.status === 'active' && current.status !== 'active' && !(await hasSuccessfulListingPayment(req.params.id))) {
         nextBody.status = 'pending'
       }
     }
 
+    const previousStatus = current.status
+    current.set(nextBody)
+    if (current.status === 'active') {
+      const issue = await publicationError(current)
+      if (issue) return res.status(400).json({ message: issue })
+    }
+    const materialEdit = current.modifiedPaths().some(path =>
+      !['status', 'availability_date', 'rooms_available'].includes(path))
     const listing = await Listing.findOneAndUpdate(
-      { _id: req.params.id, landlord_id: req.user!.id },
-      nextBody,
+      { _id: current._id, landlord_id: req.user!.id, status: previousStatus, updatedAt: current.updatedAt },
+      materialEdit ? { $set: { ...nextBody, proof_verified: false, visited_by_spacia: false }, $unset: { ai_proof: 1 } } : nextBody,
       { new: true, runValidators: true }
     )
-    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    if (!listing) return res.status(409).json({ message: 'Listing changed. Refresh and try again.' })
     res.json(listing)
   } catch {
     res.status(500).json({ message: 'Server error' })
@@ -230,6 +252,9 @@ export async function updateListing(req: AuthRequest, res: Response) {
 
 export async function deleteListing(req: AuthRequest, res: Response) {
   try {
+    if (await Reservation.exists({ listing_id: req.params.id, landlord_id: req.user!.id, status: { $in: ['held', 'processing'] } })) {
+      return res.status(409).json({ message: 'Resolve existing reservations before deleting this listing.' })
+    }
     await Listing.findOneAndDelete({ _id: req.params.id, landlord_id: req.user!.id })
     res.json({ message: 'Listing deleted' })
   } catch {
@@ -241,8 +266,10 @@ export async function getMyListings(req: AuthRequest, res: Response) {
   try {
     await expireStaleListings()
 
-    const listings = await Listing.find({ landlord_id: req.user!.id }).sort({ createdAt: -1 })
-    res.json(listings)
+    const listings = await Listing.find({ landlord_id: req.user!.id }).sort({ createdAt: -1 }).lean()
+    const payments = await Payment.distinct('listing_id', { user_id: req.user!.id, status: 'success' })
+    const paid = new Set(payments.map(String))
+    res.json(listings.map(listing => ({ ...listing, fee_paid: paid.has(String(listing._id)) })))
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
@@ -255,14 +282,17 @@ export async function confirmAvailability(req: AuthRequest, res: Response) {
 
     const update: any = { availability_confirmed_at: new Date() }
     if (listing.status !== 'flagged' && (listing.status === 'active' || await hasSuccessfulListingPayment(listing._id))) {
+      const issue = await publicationError(listing)
+      if (issue) return res.status(400).json({ message: issue })
       update.status = 'active'
     }
 
-    const updated = await Listing.findByIdAndUpdate(
-      listing._id,
+    const updated = await Listing.findOneAndUpdate(
+      { _id: listing._id, status: listing.status, rooms_available: listing.rooms_available },
       update,
       { new: true }
     )
+    if (!updated) return res.status(409).json({ message: 'Listing changed. Refresh and try again.' })
     res.json(updated)
   } catch {
     res.status(500).json({ message: 'Server error' })

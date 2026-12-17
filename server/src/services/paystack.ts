@@ -19,11 +19,12 @@ export function paystackHeaders() {
 export async function fetchSuccessfulTransaction(reference: string, expectedKobo: number) {
   const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
     headers: paystackHeaders(),
+    signal: AbortSignal.timeout(10000),
   })
   const data = await response.json() as any
   const tx = data?.data
   if (!data?.status || tx?.status !== 'success') return null
-  if (Number(tx.amount) !== expectedKobo || (tx.currency && tx.currency !== 'NGN')) {
+  if (tx.reference !== reference || Number(tx.amount) !== expectedKobo || tx.currency !== 'NGN') {
     console.error(`[paystack] amount mismatch for ${reference}: got ${tx.amount} ${tx.currency}, expected ${expectedKobo}`)
     return null
   }

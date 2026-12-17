@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import User from '../models/User'
 import Listing from '../models/Listing'
+import { publicListings } from '../services/publication'
 import { AuthRequest } from '../middleware/auth'
 
 export async function getSaved(req: AuthRequest, res: Response) {
@@ -14,7 +15,7 @@ export async function getSaved(req: AuthRequest, res: Response) {
 
     const listings = await Listing.find({
       _id: { $in: user.saved_listings || [] },
-      status: 'active',
+      ...await publicListings(),
     }).populate('landlord_id', 'full_name verification_status')
 
     res.json({ listings, total: listings.length })

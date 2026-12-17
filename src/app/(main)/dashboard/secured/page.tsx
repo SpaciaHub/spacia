@@ -11,15 +11,19 @@ import { useAuth } from '@/context/AuthContext'
 
 interface Reservation {
   _id: string
-  status: 'pending' | 'held' | 'released' | 'refunded' | 'cancelled'
+  status: 'pending' | 'processing' | 'held' | 'released' | 'refunding' | 'refunded' | 'cancelled'
   deposit_amount: number
   platform_fee: number
   landlord_amount: number
-  payout_status?: 'none' | 'pending' | 'paid' | 'failed'
-  refund_status?: 'none' | 'done' | 'failed'
+  payout_status?: 'none' | 'pending' | 'processing' | 'paid' | 'failed'
+  refund_status?: 'none' | 'processing' | 'done' | 'failed'
   createdAt: string
   listing_id: { _id: string; title: string; address: string; photos?: string[]; price_per_year?: number } | null
   student_id?: { _id: string; full_name: string; phone?: string; email?: string }
+}
+
+function refundLabel(r: Reservation) {
+  return r.refund_status === 'done' ? 'Refund processed' : r.refund_status === 'failed' ? 'Refund failed' : 'Refund pending'
 }
 
 function naira(n: number) {
@@ -77,7 +81,7 @@ function StudentView() {
     try {
       const res = await api.reservations.confirm(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice('Move-in confirmed. Your deposit was released to the landlord.')
+      setNotice('Move-in confirmed.')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not confirm move-in')
     } finally { setUpdating(null) }
@@ -89,7 +93,7 @@ function StudentView() {
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice('Refund requested. Your deposit is on its way back to your card (allow a few days).')
+      setNotice(refundLabel(res.reservation))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not request refund')
     } finally { setUpdating(null) }
@@ -100,7 +104,7 @@ function StudentView() {
     try {
       const res = await api.reservations.retryRefund(id) as { reservation: Reservation; refund_status?: string }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice(res.reservation?.refund_status === 'done' ? 'Refund sent. It will reflect on your card in a few days.' : 'Refund retried.')
+      setNotice(refundLabel(res.reservation))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry refund')
     } finally { setUpdating(null) }
@@ -135,7 +139,7 @@ function StudentView() {
               </div>
             </>
           ) : r.status === 'released' ? (
-            <p className="rp-item-s">Moved in. Deposit released to the landlord.</p>
+            <p className="rp-item-s">Move-in confirmed.</p>
           ) : r.refund_status === 'failed' ? (
             <>
               <p className="rp-item-s">The refund didn&apos;t go through. Retry it, or contact support if it keeps failing.</p>
@@ -143,16 +147,16 @@ function StudentView() {
                 <button type="button" className="rp-act sig" disabled={busy} onClick={() => retryRefund(r._id)}>{busy ? 'Retrying…' : 'Retry refund'}</button>
               </div>
             </>
-          ) : r.status === 'pending' ? (
+          ) : r.status === 'pending' || r.status === 'processing' ? (
             <p className="rp-item-s">Waiting for your payment to clear.</p>
           ) : (
-            <p className="rp-item-s">Refunded to your card. Allow a few days for it to show.</p>
+            <p className="rp-item-s">{refundLabel(r)}</p>
           )}
         </div>
         <div className="rp-item-side">
           <span className="rp-amount">{naira(r.deposit_amount)}</span>
           <span className={`db-tag ${r.status === 'held' ? 'sig' : r.status === 'released' ? 'ok' : r.refund_status === 'failed' ? 'bad' : r.status === 'pending' ? 'wait' : ''}`}>
-            {r.status === 'held' ? 'Held' : r.status === 'released' ? 'Released' : r.refund_status === 'failed' ? 'Refund failed' : r.status === 'refunded' ? 'Refunded' : r.status}
+            {r.status === 'held' ? 'Held' : r.status === 'released' ? 'Moved in' : r.status.startsWith('refund') ? refundLabel(r) : r.status}
           </span>
         </div>
       </article>
@@ -164,7 +168,7 @@ function StudentView() {
       <RpNotice tone="ok">{notice}</RpNotice>
       <RpNotice tone="bad">{error}</RpNotice>
       {held.length > 0 && <RpSection label="Deposit held" count={held.length}>{held.map(row)}</RpSection>}
-      {rest.length > 0 && <RpSection label="Closed" count={rest.length}>{rest.map(row)}</RpSection>}
+      {rest.length > 0 && <RpSection label="Other reservations" count={rest.length}>{rest.map(row)}</RpSection>}
     </>
   )
 }
@@ -190,7 +194,7 @@ function ListerView() {
     try {
       const res = await api.reservations.refund(id) as { reservation: Reservation }
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
-      setNotice('Secure cancelled. The student was refunded and the room is back on the market.')
+      setNotice(refundLabel(res.reservation))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not refund')
     } finally { setUpdating(null) }
@@ -203,8 +207,10 @@ function ListerView() {
       setReservations((prev) => prev.map((r) => r._id === id ? mergeReservation(r, res.reservation) : r))
       if (res.payout_status === 'paid' || res.reservation?.payout_status === 'paid') {
         setNotice(`Payout sent. ${naira(res.reservation?.landlord_amount ?? 0)} is on its way to your bank account.`)
+      } else if (res.payout_status === 'failed') {
+        setError('Payout failed. Check your account or contact Spacia support.')
       } else {
-        setError('Payout still did not go through. Try again shortly, or contact Spacia support if it keeps failing.')
+        setNotice('Payout pending.')
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not retry payout')
@@ -259,13 +265,13 @@ function ListerView() {
                     )}
                   </>
                 ) : (
-                  <p className="rp-item-s">Deposit refunded to the student.</p>
+                  <p className="rp-item-s">{r.status.startsWith('refund') ? refundLabel(r) : 'Checking deposit.'}</p>
                 )}
               </div>
               <div className="rp-item-side">
                 <span className="rp-amount">{naira(r.deposit_amount)}</span>
                 <span className={`db-tag ${r.status === 'held' ? 'sig' : r.status === 'released' ? (r.payout_status === 'failed' ? 'bad' : 'ok') : ''}`}>
-                  {r.status === 'held' ? 'Awaiting move-in' : r.status === 'released' ? (r.payout_status === 'failed' ? 'Payout failed' : 'Moved in') : r.status === 'refunded' ? 'Refunded' : r.status}
+                  {r.status === 'held' ? 'Awaiting move-in' : r.status === 'released' ? (r.payout_status === 'failed' ? 'Payout failed' : 'Moved in') : r.status.startsWith('refund') ? refundLabel(r) : r.status}
                 </span>
               </div>
             </article>

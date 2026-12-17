@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
+import { Types } from 'mongoose'
 import User from '../models/User'
 import { sendVerificationEmail, sendWelcomeEmail, sendPasswordResetEmail } from '../services/email.service'
 import { AuthRequest } from '../middleware/auth'
@@ -12,8 +13,8 @@ function normalizeEmail(email: unknown) {
   return typeof email === 'string' ? email.trim().toLowerCase() : ''
 }
 
-function signToken(id: string, role: string, email: string) {
-  return jwt.sign({ id, role, email }, process.env.JWT_SECRET!, { expiresIn: '7d' })
+function signToken(id: string, role: string, email: string, version = 0) {
+  return jwt.sign({ id, role, email, version }, process.env.JWT_SECRET!, { expiresIn: '7d' })
 }
 
 export async function signup(req: Request, res: Response) {
@@ -38,7 +39,10 @@ export async function signup(req: Request, res: Response) {
     const hashed = await bcrypt.hash(password, 12)
     const email_verification_token = crypto.randomBytes(32).toString('hex')
 
+    const _id = new Types.ObjectId()
+    const token = signToken(String(_id), role, email)
     const user = await User.create({
+      _id,
       full_name, email, phone, password: hashed, role,
       university, level, business_name,
       email_verification_token,
@@ -47,7 +51,6 @@ export async function signup(req: Request, res: Response) {
     // Send verification email (non-blocking)
     sendVerificationEmail(email, full_name, email_verification_token).catch(() => {})
 
-    const token = signToken(user.id, user.role, email)
     res.status(201).json({ token, user: { id: user.id, full_name, email, role } })
   } catch (err) {
     console.error('[auth] signup failed:', err)
@@ -89,7 +92,7 @@ export async function login(req: Request, res: Response) {
 
     if (!user.is_active) return res.status(403).json({ message: 'Account suspended' })
 
-    const token = signToken(user.id, user.role, user.email)
+    const token = signToken(user.id, user.role, user.email, user.session_version)
     res.json({
       token,
       user: { id: user.id, full_name: user.full_name, email, role: user.role, email_verified: user.email_verified },
@@ -129,16 +132,15 @@ export async function resetPassword(req: Request, res: Response) {
     if (typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ message: 'Password must be at least 6 characters' })
     }
-    const user = await User.findOne({
+    const user = await User.findOneAndUpdate({
       password_reset_token: token,
       password_reset_expires: { $gt: new Date() },
+    }, {
+      $set: { password: await bcrypt.hash(password, 12) },
+      $unset: { password_reset_token: 1, password_reset_expires: 1 },
+      $inc: { session_version: 1 },
     })
     if (!user) return res.status(400).json({ message: 'Reset link is invalid or has expired' })
-
-    user.password = await bcrypt.hash(password, 12)
-    user.password_reset_token = undefined
-    user.password_reset_expires = undefined
-    await user.save()
 
     res.json({ message: 'Password reset successfully' })
   } catch {

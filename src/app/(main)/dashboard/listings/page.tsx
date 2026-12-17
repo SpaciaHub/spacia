@@ -21,6 +21,7 @@ import DashboardShell from '@/components/dashboard/DashboardShell'
 import { api } from '@/lib/api'
 
 interface ListingItem {
+  fee_paid?: boolean
   _id: string
   title: string
   property_type: string
@@ -137,7 +138,8 @@ function PayNowButton({ listingId }: { listingId: string }) {
     try {
       const { authorization_url } = await api.payments.initialize(listingId)
       window.location.href = authorization_url
-    } catch {
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not start payment.')
       setLoading(false)
     }
   }
@@ -172,7 +174,8 @@ function MyListingsContent() {
     try {
       const updated = await api.listings.confirmAvailability(id) as ListingItem
       setListings((prev) => prev.map((listing) => listing._id === id ? updated : listing))
-    } catch {
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not confirm availability.')
     } finally {
       setConfirmingId(null)
     }
@@ -369,7 +372,9 @@ function MyListingsContent() {
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {confirmingId === listing._id ? 'Confirming...' : 'Confirm'}
                       </button>
-                      {listing.status === 'pending' ? (
+                      {listing.status === 'pending' && listing.fee_paid ? (
+                        <span className="self-center text-xs text-emerald-300">Fee paid</span>
+                      ) : listing.status === 'pending' ? (
                         <PayNowButton listingId={listing._id} />
                       ) : (
                         <Link href={`/listings/${listing._id}`} className="inline-flex items-center justify-center rounded-xl border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white">

@@ -82,8 +82,7 @@ export default function SignupPage() {
     try {
       const body: Record<string, unknown> = { full_name: fullName, email, phone, password, role }
       if (role === 'student' && university) body.university = university
-      await api.auth.signup(body)
-      const { token, user } = await api.auth.login({ email, password }) as { token: string; user: { id: string; full_name: string; email: string; role: string } }
+      const { token, user } = await api.auth.signup(body) as { token: string; user: { id: string; full_name: string; email: string; role: string } }
       setAuth(token, user)
       router.push('/check-email')
     } catch (err: unknown) {

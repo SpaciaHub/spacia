@@ -9,6 +9,7 @@ import { AuthRequest } from '../middleware/auth'
 import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
 import { seedPilotListings } from '../utils/pilotSeed'
 import { analyzeListingMedia } from '../services/ai-proof.service'
+import { publicationError } from '../services/publication'
 
 export async function getStats(req: Request, res: Response) {
   try {
@@ -329,7 +330,17 @@ export async function getAllListings(req: Request, res: Response) {
 
 export async function adminUpdateListing(req: AuthRequest, res: Response) {
   try {
-    const listing = await Listing.findByIdAndUpdate(req.params.id, req.body, { new: true })
+    const { status } = req.body
+    if (!['pending', 'flagged', 'expired', 'active', 'rented'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid listing status' })
+    }
+    const current = await Listing.findById(req.params.id)
+    if (!current) return res.status(404).json({ message: 'Listing not found' })
+    if (status === 'active') {
+      const issue = await publicationError(current)
+      if (issue) return res.status(400).json({ message: issue })
+    }
+    const listing = await Listing.findOneAndUpdate({ _id: current._id, updatedAt: current.updatedAt }, { status }, { new: true })
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
     res.json(listing)
   } catch {

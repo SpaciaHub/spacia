@@ -1,5 +1,6 @@
 import Listing from '../models/Listing'
 import Report from '../models/Report'
+import { publicationError } from '../services/publication'
 
 const SERIOUS_REASONS = ['scam', 'fake_listing', 'already_rented', 'unsafe_agent', 'photos_dont_match']
 const AUTO_FLAG_THRESHOLD = 2
@@ -42,7 +43,7 @@ export async function restoreListingIfClear(listingId?: unknown) {
 
   if (openSeriousReports === 0) {
     const listing = await Listing.findById(listingId)
-    if (listing?.status === 'flagged') {
+    if (listing?.status === 'flagged' && !(await publicationError(listing))) {
       listing.status = 'active'
       await listing.save()
       return 'Listing restored because serious reports were cleared.'

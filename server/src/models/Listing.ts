@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose'
 
 export interface IListing extends Document {
+  updatedAt: Date
   landlord_id: mongoose.Types.ObjectId
   title: string
   property_type: 'single_room' | 'self_contain' | 'mini_flat' | 'flat' | 'shared_room'

@@ -8,6 +8,9 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
+    "test": "node --test -r ts-node/register/transpile-only test/backend.test.cjs",
+    "audit:settlements": "node scripts/audit-settlements.cjs",
+    "rotate:account": "node scripts/rotate-account.cjs",
     "start": "node dist/index.js",
     "seed:pilot": "node scripts/seed-pilot-listings.js"
   },

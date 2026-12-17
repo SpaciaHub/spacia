@@ -244,7 +244,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   // Secure this space
   const [securing, setSecuring] = useState(false)
   const [secureError, setSecureError] = useState('')
-  const [secureStatus, setSecureStatus] = useState<'idle' | 'verifying' | 'secured' | 'taken'>('idle')
+  const [secureStatus, setSecureStatus] = useState<'idle' | 'verifying' | 'secured' | 'processing' | 'refunded' | 'refunding' | 'refund_failed' | 'unknown'>('idle')
 
   // Reviews
   const [reviews, setReviews] = useState<Review[]>([])
@@ -325,13 +325,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     const ref = searchParams.get('secure_ref')
     if (!ref) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
+    const check = async (remaining: number) => {
+      try {
+        const result = await api.reservations.verify(ref)
+        if (cancelled) return
+        const state = result.listing_id === id ? result.state : 'unknown'
+        setSecureStatus(state)
+        if (state === 'processing' && remaining > 0) timer = setTimeout(() => check(remaining - 1), 3000)
+      } catch {
+        if (!cancelled) setSecureStatus('unknown')
+      }
+    }
     setSecureStatus('verifying')
-    api.reservations.verify(ref)
-      .then((r) => setSecureStatus(r.secured ? 'secured' : 'taken'))
-      .catch(() => setSecureStatus('taken'))
-      .finally(() => {
-        api.listings.getOne(id).then((data) => setListing(data as Listing)).catch(() => {})
-      })
+    void check(5)
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [searchParams, id])
 
   async function handleSecure() {
@@ -476,6 +485,22 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           </div>
           <div className="ls-skeleton h-72 rounded-[20px] lg:col-span-4 lg:col-start-9" />
         </div>
+      </div>
+    )
+  }
+
+  if (searchParams.get('secure_ref')) {
+    const message = {
+      idle: 'Checking your deposit…', verifying: 'Checking your deposit…',
+      secured: 'Your space is secured.', processing: 'Your deposit is still processing.',
+      refunding: 'The room was unavailable. Your refund is processing.',
+      refunded: 'Your refund has been processed.', refund_failed: 'Your refund needs attention.',
+      unknown: 'We couldn’t confirm your deposit. Check your secured spaces before paying again.',
+    }[secureStatus]
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center" role="status">
+        <h1 className="text-2xl font-semibold">{message}</h1>
+        <Link className="mt-6 inline-block underline" href="/dashboard/secured">View secured spaces</Link>
       </div>
     )
   }
@@ -644,7 +669,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             {securingUnitLabel === 'this apartment' ? 'This apartment is' : 'A room is'} held for you. Your {naira(secureDeposit)} deposit goes to the landlord only after you confirm move-in, and comes back to you if the place is not as described.
           </p>
         </div>
-      ) : canSecure || secureStatus === 'taken' || secureStatus === 'verifying' ? (
+      ) : canSecure ? (
         <div className="mt-6 border-t border-line pt-5">
           <div className="flex items-baseline justify-between gap-3">
             <p className="flex items-center gap-2 font-semibold text-ink"><Lock className="h-4 w-4 text-[var(--mo-signal)]" aria-hidden="true" /> Secure this space</p>
@@ -653,7 +678,6 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           <p className="mt-2 text-sm leading-6 text-ink-muted">
             Take {securingUnitLabel} off the market with a refundable deposit, 2% of the yearly rent. It counts toward your rent.
           </p>
-          {secureStatus === 'taken' && <p className="mt-2 text-sm" style={{ color: 'var(--ls-warn)' }}>This space was just taken. Your deposit is being refunded.</p>}
           {secureError && <p className="mt-2 text-sm" style={{ color: 'var(--ls-bad)' }}>{secureError}</p>}
           {canSecure && (
             <button type="button" onClick={handleSecure} disabled={securing || secureStatus === 'verifying'} className="mt-3 w-full rounded-full border border-ink py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper disabled:opacity-50">

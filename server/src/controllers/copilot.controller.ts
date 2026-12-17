@@ -1,5 +1,6 @@
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
+import { publicListings } from '../services/publication'
 
 const UNIVERSITY_ALIASES: Record<string, string> = {
   unilag: 'UNILAG',
@@ -184,7 +185,8 @@ export async function recommendListings(req: Request, res: Response) {
     if (!prompt) return res.status(400).json({ message: 'Tell Copilot what kind of room you need.' })
 
     const prefs = parsePreferences(prompt)
-    const filter: any = { status: 'active' }
+    const visible = await publicListings()
+    const filter: any = { ...visible }
     if (prefs.university) filter.nearest_university = prefs.university
     if (prefs.propertyType) filter.property_type = prefs.propertyType
     if (prefs.genderPolicy) filter.gender_policy = { $in: [prefs.genderPolicy, 'mixed'] }
@@ -195,7 +197,7 @@ export async function recommendListings(req: Request, res: Response) {
       .limit(30)
 
     if (listings.length < 3 && prefs.university) {
-      const relaxedSchoolFilter: any = { status: 'active', nearest_university: prefs.university }
+      const relaxedSchoolFilter: any = { ...visible, nearest_university: prefs.university }
       if (prefs.genderPolicy) relaxedSchoolFilter.gender_policy = { $in: [prefs.genderPolicy, 'mixed'] }
 
       listings = await Listing.find(relaxedSchoolFilter)
@@ -204,7 +206,7 @@ export async function recommendListings(req: Request, res: Response) {
     }
 
     if (listings.length < 3 && !prefs.university) {
-      listings = await Listing.find({ status: 'active' })
+      listings = await Listing.find(visible)
         .populate('landlord_id', 'full_name verification_status avatar_url')
         .limit(30)
     }

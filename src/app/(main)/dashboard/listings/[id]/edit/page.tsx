@@ -70,7 +70,7 @@ function EditListingForm() {
   const [status, setStatus] = useState('active')
 
   useEffect(() => {
-    api.listings.getOne(id)
+    api.listings.getOwned(id)
       .then((data) => {
         const l = data as ListingFull
         setListing(l)
@@ -93,6 +93,7 @@ function EditListingForm() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+    if (new Set(photos).size < 5) return setError('Upload at least five different photos.')
     setSaving(true)
     const form = e.currentTarget
     const get = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)?.value

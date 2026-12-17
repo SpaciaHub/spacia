@@ -204,11 +204,9 @@ export async function analyzeListingMedia(listingId: string) {
     result = fallbackAnalysis(listing.toObject(), reason)
   }
 
-  listing.ai_proof = result
-  if (result.status === 'fail') {
-    listing.suspicious = true
-  }
-  await listing.save()
-
-  return listing
+  return Listing.findOneAndUpdate(
+    { _id: listing._id, photos: listing.photos, updatedAt: listing.updatedAt },
+    { ai_proof: result, ...(result.status === 'fail' ? { suspicious: true } : {}) },
+    { new: true }
+  )
 }

@@ -2,7 +2,10 @@ import { Response } from 'express'
 import Listing from '../models/Listing'
 import Reservation from '../models/Reservation'
 import User from '../models/User'
-import { sendLandlordPayout } from './payout.controller'
+import mongoose from 'mongoose'
+import { randomUUID } from 'crypto'
+import { publicationError } from '../services/publication'
+import { startPayout, startRefund, settle, settlementResult, retryAt } from '../services/settlement'
 import { AuthRequest } from '../middleware/auth'
 
 import { clientUrl, fetchSuccessfulTransaction, paystackHeaders } from '../services/paystack'
@@ -40,7 +43,7 @@ export async function secureSpace(req: AuthRequest, res: Response) {
     if (String(listing.landlord_id) === req.user!.id) {
       return res.status(400).json({ message: 'You cannot secure your own listing' })
     }
-    if (listing.status !== 'active' || listing.rooms_available <= 0) {
+    if (listing.status !== 'active' || listing.is_demo || await publicationError(listing)) {
       return res.status(400).json({ message: 'This space is no longer available' })
     }
 
@@ -50,7 +53,7 @@ export async function secureSpace(req: AuthRequest, res: Response) {
       return res.status(400).json({ message: 'This listing cannot be secured online yet' })
     }
 
-    const reference = `secure_${listing_id}_${Date.now()}`
+    const reference = 'secure_' + randomUUID()
     const callbackUrl = `${clientUrl()}/listings/${listing_id}?secure_ref=${reference}`
 
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -76,7 +79,7 @@ export async function secureSpace(req: AuthRequest, res: Response) {
       deposit_amount: deposit,
       platform_fee: fee,
       landlord_amount: Math.max(0, deposit - fee),
-      status: 'pending',
+      status: 'pending', reconcile_at: retryAt(),
       expires_at: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
     })
 
@@ -101,145 +104,83 @@ export async function finalizeReservationPayment(reference: string) {
   const tx = await fetchSuccessfulTransaction(reference, Math.round(reservation.deposit_amount * 100))
   if (!tx) return reservation
 
-  // Only one caller gets past this line for a given reservation.
-  const locked = await Reservation.findOneAndUpdate(
-    { _id: reservation._id, status: { $in: ['pending', 'cancelled'] } },
-    { status: 'processing' },
-    { new: true }
-  )
-  if (!locked) return Reservation.findById(reservation._id)
-
-  const claimed = await Listing.findOneAndUpdate(
-    { _id: locked.listing_id, status: 'active', rooms_available: { $gt: 0 } },
-    { $inc: { rooms_available: -1 } },
-    { new: true }
-  )
-
-  if (!claimed) {
-    const refund = await refundDeposit(reference)
-    locked.status = 'refunded'
-    locked.refund_status = refund.ok ? 'done' : 'failed'
-    locked.refund_reference = refund.reference
-    await locked.save()
-    return locked
-  }
-
-  locked.status = 'held'
-  await locked.save()
-
-  if (claimed.rooms_available <= 0) {
-    await Listing.updateOne({ _id: claimed._id, status: 'active' }, { status: 'rented' })
-  }
-  return locked
-}
-
-// GET /reservations/verify/:reference — called when the student returns from Paystack.
-export async function verifyReservation(req: AuthRequest, res: Response) {
-  try {
-    const reference = String(req.params.reference)
-    const owned = await Reservation.findOne({ reference, student_id: req.user!.id })
-    if (!owned) return res.status(404).json({ message: 'Reservation not found' })
-
-    const reservation = await finalizeReservationPayment(reference)
-    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
-
-    if (reservation.status === 'held' || reservation.status === 'released') {
-      return res.json({ secured: true, reservation })
-    }
-    if (reservation.status === 'refunded') {
-      return res.json({ secured: false, message: 'This space was just taken — your deposit is being refunded.' })
-    }
-    if (reservation.status === 'processing') {
-      return res.status(202).json({ secured: false, message: 'Confirming your payment…' })
-    }
-    return res.status(400).json({ message: 'Payment not successful' })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
-}
-
-function payoutReference(reservationId: unknown) {
-  return `payout_${String(reservationId)}_${Date.now()}`
-}
-
-// POST /reservations/:id/confirm  — student confirms they moved in.
-// Releases the held deposit to the landlord (minus Spacia's fee).
-export async function confirmMoveIn(req: AuthRequest, res: Response) {
-  try {
-    // Atomic held → released: a double click, or a refund racing this, can't both win.
-    const reservation = await Reservation.findOneAndUpdate(
-      { _id: String(req.params.id), student_id: req.user!.id, status: 'held' },
-      { status: 'released', payout_status: 'processing' },
-      { new: true }
-    )
-    if (!reservation) {
-      const exists = await Reservation.exists({ _id: String(req.params.id), student_id: req.user!.id })
-      return exists
-        ? res.status(400).json({ message: 'This reservation cannot be confirmed' })
-        : res.status(404).json({ message: 'Reservation not found' })
-    }
-
-    reservation.landlord_amount = Math.max(0, reservation.deposit_amount - reservation.platform_fee)
-
-    const landlord = await User.findById(reservation.landlord_id).select('payout_recipient_code')
-    if (landlord?.payout_recipient_code) {
-      const payout = await sendLandlordPayout(
-        landlord.payout_recipient_code,
-        reservation.landlord_amount,
-        `Spacia deposit release for reservation ${reservation.reference}`,
-        payoutReference(reservation._id)
-      )
-      reservation.payout_status = payout.status
-      reservation.payout_reference = payout.reference
+  // The room count and reservation either commit together or both roll back.
+  // Never call the payment provider inside a retryable MongoDB transaction.
+  const result = await mongoose.connection.transaction(async session => {
+    const current = await Reservation.findById(reservation._id).session(session)
+    if (!current || !['pending', 'cancelled'].includes(current.status)) return current
+    const listing = await Listing.findOne({
+      _id: current.listing_id, landlord_id: current.landlord_id, status: 'active',
+      is_demo: { $ne: true }, rooms_available: { $gt: 0 },
+    }).session(session)
+    if (listing && depositFor(listing.price_per_year) === current.deposit_amount &&
+        !await publicationError(listing, session)) {
+      listing.rooms_available -= 1
+      if (!listing.rooms_available) listing.status = 'rented'
+      await listing.save({ session })
+      current.status = 'held'
+      current.reconcile_at = undefined
     } else {
-      // Landlord hasn't added payout details yet — funds stay in the platform balance
-      // and are settled once they set up payout. Flagged so it isn't lost.
-      reservation.payout_status = 'pending'
+      current.set(startRefund())
     }
-
-    await reservation.save()
-
-    res.json({ released: true, reservation, payout_status: reservation.payout_status })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
+    await current.save({ session })
+    return current
+  })
+  if (result?.refund_status === 'processing') {
+    await settle(result, true)
+    return Reservation.findById(result._id)
   }
+  return result
 }
 
-// POST /reservations/:id/refund — student, landlord or admin cancels: fake listing / no-show.
-// Refunds the deposit and puts the room back on the market.
+export async function verifyReservation(req: AuthRequest, res: Response) {
+  const reference = String(req.params.reference)
+  const owned = await Reservation.exists({ reference, student_id: req.user!.id })
+  if (!owned) return res.status(404).json({ message: 'Reservation not found' })
+  const reservation = await finalizeReservationPayment(reference)
+  if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
+  const secured = ['held', 'released'].includes(reservation.status)
+  const state = secured ? 'secured' : !['refunded', 'refunding'].includes(reservation.status) ? 'processing'
+    : reservation.refund_status === 'done' ? 'refunded'
+    : reservation.refund_status === 'failed' ? 'refund_failed' : 'refunding'
+  res.status(state === 'processing' ? 202 : 200).json({ secured, state, listing_id: reservation.listing_id })
+}
+
+export async function confirmMoveIn(req: AuthRequest, res: Response) {
+  const filter = { _id: req.params.id, student_id: req.user!.id, status: 'held' }
+  const held = await Reservation.findOne(filter)
+  if (!held) return res.status(409).json({ message: 'Reservation is no longer held' })
+  const landlord = await User.findById(held.landlord_id).select('payout_recipient_code')
+  const payout = landlord?.payout_recipient_code
+    ? startPayout(landlord.payout_recipient_code) : { payout_status: 'pending' }
+  const reservation = await Reservation.findOneAndUpdate(filter,
+    { status: 'released', ...payout }, { new: true }).select('+payout_recipient')
+  if (!reservation) return res.status(409).json({ message: 'Reservation already updated' })
+  await settle(reservation, true)
+  res.json(await settlementResult(reservation._id))
+}
+
+function participants(req: AuthRequest) {
+  return req.user!.role === 'admin' ? {} :
+    { $or: [{ student_id: req.user!.id }, { landlord_id: req.user!.id }] }
+}
+
 export async function refundReservation(req: AuthRequest, res: Response) {
-  try {
-    const existing = await Reservation.findById(String(req.params.id))
-    if (!existing) return res.status(404).json({ message: 'Reservation not found' })
-    const isStudent = String(existing.student_id) === req.user!.id
-    const isLandlord = String(existing.landlord_id) === req.user!.id
-    if (!isStudent && !isLandlord && req.user!.role !== 'admin') {
-      return res.status(403).json({ message: 'Not allowed' })
+  const reservation = await mongoose.connection.transaction(async session => {
+    const current = await Reservation.findOneAndUpdate(
+      { _id: req.params.id, status: 'held', ...participants(req) },
+      startRefund(), { new: true, session })
+    if (!current) return null
+    const listing = await Listing.findByIdAndUpdate(current.listing_id,
+      { $inc: { rooms_available: 1 } }, { new: true, session })
+    if (listing?.status === 'rented' && !await publicationError(listing, session)) {
+      await Listing.updateOne({ _id: listing._id }, { status: 'active' }, { session })
     }
-
-    // Atomic held → refunded so a move-in confirmation and a refund can't both go through.
-    const reservation = await Reservation.findOneAndUpdate(
-      { _id: existing._id, status: 'held' },
-      { status: 'refunded', refund_status: 'processing' },
-      { new: true }
-    )
-    if (!reservation) return res.status(400).json({ message: 'This reservation cannot be refunded' })
-
-    const refund = await refundDeposit(reservation.reference)
-
-    // Free the room. Only put a sold-out listing back on the market; a flagged or
-    // expired listing stays as an admin or the system left it.
-    await Listing.updateOne({ _id: reservation.listing_id }, { $inc: { rooms_available: 1 } })
-    await Listing.updateOne({ _id: reservation.listing_id, status: 'rented' }, { status: 'active' })
-
-    reservation.refund_status = refund.ok ? 'done' : 'failed'
-    reservation.refund_reference = refund.reference
-    await reservation.save()
-
-    res.json({ refunded: true, refund_status: reservation.refund_status, reservation })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
+    return current
+  })
+  if (!reservation) return res.status(409).json({ message: 'Reservation is no longer held' })
+  await settle(reservation, true)
+  res.json(await settlementResult(reservation._id))
 }
 
 // GET /reservations/mine — a student's own reservations.
@@ -281,82 +222,30 @@ export async function receivedReservations(req: AuthRequest, res: Response) {
   }
 }
 
-// POST /reservations/:id/retry-refund — re-attempt a failed deposit refund.
 export async function retryRefund(req: AuthRequest, res: Response) {
-  try {
-    const reservation = await Reservation.findById(String(req.params.id))
-    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
-    const isStudent = String(reservation.student_id) === req.user!.id
-    const isLandlord = String(reservation.landlord_id) === req.user!.id
-    if (!isStudent && !isLandlord && req.user!.role !== 'admin') {
-      return res.status(403).json({ message: 'Not allowed' })
-    }
-    const locked = await Reservation.updateOne(
-      { _id: reservation._id, refund_status: 'failed' },
-      { refund_status: 'processing' }
-    )
-    if (locked.modifiedCount !== 1) {
-      return res.status(400).json({ message: 'No failed refund to retry' })
-    }
-    const refund = await refundDeposit(reservation.reference)
-    reservation.refund_status = refund.ok ? 'done' : 'failed'
-    if (refund.reference) reservation.refund_reference = refund.reference
-    await reservation.save()
-    res.json({ refund_status: reservation.refund_status, reservation })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
+  const reservation = await Reservation.findOneAndUpdate(
+    { _id: req.params.id, ...participants(req), status: 'refunding', refund_status: 'failed', settlement_version: 1 },
+    startRefund(), { new: true })
+  if (!reservation) return res.status(409).json({ message: 'Refund needs review before retrying' })
+  await settle(reservation, true)
+  res.json(await settlementResult(reservation._id))
 }
 
-// POST /reservations/:id/retry-payout — re-attempt a failed/pending landlord payout.
 export async function retryPayout(req: AuthRequest, res: Response) {
-  try {
-    const reservation = await Reservation.findById(String(req.params.id))
-    if (!reservation) return res.status(404).json({ message: 'Reservation not found' })
-    const isLandlord = String(reservation.landlord_id) === req.user!.id
-    if (!isLandlord && req.user!.role !== 'admin') {
-      return res.status(403).json({ message: 'Not allowed' })
-    }
-    const landlord = await User.findById(reservation.landlord_id).select('payout_recipient_code')
-    if (!landlord?.payout_recipient_code) {
-      return res.status(400).json({ message: 'Set up your payout account first' })
-    }
-    // Only a released reservation whose payout failed or never started can be retried,
-    // and only one retry can run at a time.
-    const locked = await Reservation.updateOne(
-      { _id: reservation._id, status: 'released', payout_status: { $in: ['failed', 'pending'] } },
-      { payout_status: 'processing' }
-    )
-    if (locked.modifiedCount !== 1) {
-      return res.status(400).json({ message: 'Nothing to pay out for this reservation' })
-    }
-    const payout = await sendLandlordPayout(
-      landlord.payout_recipient_code,
-      reservation.landlord_amount,
-      `Spacia deposit release for reservation ${reservation.reference}`,
-      payoutReference(reservation._id)
-    )
-    reservation.payout_status = payout.status
-    reservation.payout_reference = payout.reference
-    await reservation.save()
-    res.json({ payout_status: reservation.payout_status, reservation })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
+  const filter = {
+    _id: req.params.id, status: 'released',
+    ...(req.user!.role === 'admin' ? {} : { landlord_id: req.user!.id }),
+    $or: [{ payout_status: 'pending', payout_reference: { $exists: false } },
+      { payout_status: 'failed', settlement_version: 1 }],
   }
-}
-
-// Calls Paystack to refund a deposit. Returns { ok, reference } — never throws.
-async function refundDeposit(reference: string): Promise<{ ok: boolean; reference?: string }> {
-  try {
-    const response = await fetch('https://api.paystack.co/refund', {
-      method: 'POST',
-      headers: paystackHeaders(),
-      body: JSON.stringify({ transaction: reference }),
-    })
-    const data = await response.json() as any
-    if (!data.status) return { ok: false }
-    return { ok: true, reference: data.data?.reference ?? data.data?.transaction?.reference }
-  } catch {
-    return { ok: false }
-  }
+  const previous = await Reservation.findOne(filter)
+  if (!previous) return res.status(409).json({ message: 'Payout needs review before retrying' })
+  const landlord = await User.findById(previous.landlord_id).select('payout_recipient_code')
+  if (!landlord?.payout_recipient_code) return res.status(400).json({ message: 'Set up your payout account first' })
+  const reservation = await Reservation.findOneAndUpdate(
+    { ...filter, payout_reference: previous.payout_reference ?? null },
+    startPayout(landlord.payout_recipient_code), { new: true }).select('+payout_recipient')
+  if (!reservation) return res.status(409).json({ message: 'Payout already updated' })
+  await settle(reservation, true)
+  res.json(await settlementResult(reservation._id))
 }

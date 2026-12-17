@@ -5,6 +5,7 @@ export interface IUser extends Document {
   email: string
   phone: string
   password: string
+  session_version: number
   role: 'student' | 'landlord' | 'agent' | 'admin'
   avatar_url?: string
   university?: string
@@ -37,6 +38,7 @@ const UserSchema = new Schema<IUser>({
   email: { type: String, required: true, unique: true, lowercase: true },
   phone: { type: String, required: true },
   password: { type: String, required: true },
+  session_version: { type: Number, default: 0 },
   role: { type: String, enum: ['student', 'landlord', 'agent', 'admin'], required: true },
   avatar_url: String,
   university: String,

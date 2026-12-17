@@ -25,6 +25,7 @@ function NewListingForm() {
   const [tourPhotos, setTourPhotos] = useState<string[]>([])
   const [tourUrl, setTourUrl] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
+  const [draftId, setDraftId] = useState('')
 
   function toggleAmenity(a: string) {
     setAmenities((prev) => prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a])
@@ -33,6 +34,7 @@ function NewListingForm() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+    if (new Set(photos).size < 5) return setError('Upload at least five different photos.')
     setLoading(true)
 
     const form = e.currentTarget
@@ -74,11 +76,12 @@ function NewListingForm() {
       tour_photos: has360 && tourMode === 'upload' ? tourPhotos : [],
       tour_url: has360 && tourMode === 'url' ? tourUrl.trim() : undefined,
       photos,
-      status: 'pending',
     }
 
     try {
-      const listing = await api.listings.create(body) as { _id: string }
+      const listing = draftId ? { _id: draftId } : await api.listings.create(body) as { _id: string }
+      if (draftId) await api.listings.update(draftId, body)
+      setDraftId(listing._id)
       const { authorization_url } = await api.payments.initialize(listing._id)
       window.location.href = authorization_url
     } catch (err: unknown) {
@@ -101,6 +104,10 @@ function NewListingForm() {
         {error && (
           <div className="mb-6 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400">
             {error}
+            {draftId && <p className="mt-2 text-white">
+              <Link href="/dashboard/listings" className="underline">View saved draft</Link>
+              {' · '}<Link href="/dashboard/verify" className="underline">Check verification</Link>
+            </p>}
           </div>
         )}
 
@@ -367,6 +374,9 @@ function NewListingForm() {
           </div>
 
           {/* Submit */}
+          {error && <p role="alert" className="text-sm text-red-400">{error} {draftId && (
+            <Link href="/dashboard/listings" className="underline">View saved draft</Link>
+          )}</p>}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/dashboard" className="flex-1 border border-zinc-700 text-zinc-300 py-3 rounded-xl text-sm font-medium hover:bg-zinc-800 transition-colors text-center">
               Cancel

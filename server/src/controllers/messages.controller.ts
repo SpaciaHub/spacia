@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import Conversation from '../models/Conversation'
 import Listing from '../models/Listing'
+import { publicListings } from '../services/publication'
 import { AuthRequest } from '../middleware/auth'
 
 export async function getConversations(req: AuthRequest, res: Response) {
@@ -45,7 +46,7 @@ export async function startConversation(req: AuthRequest, res: Response) {
     const student_id = req.user!.id
     if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ message: 'Message is empty' })
 
-    const listing = await Listing.findById(listing_id)
+    const listing = await Listing.findOne({ _id: listing_id, ...await publicListings() })
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
     if (String(listing.landlord_id) === student_id) {
       return res.status(400).json({ message: 'You cannot message your own listing' })

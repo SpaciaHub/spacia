@@ -110,33 +110,3 @@ export async function getPayoutAccount(req: AuthRequest, res: Response) {
     res.status(500).json({ message: 'Server error' })
   }
 }
-
-// Initiates a Paystack transfer to a landlord. Never throws.
-// `reference` is unique per attempt, so Paystack rejects an accidental duplicate of the same attempt.
-// 'otp' means the transfer is waiting for OTP approval in the Paystack dashboard: not paid yet.
-export async function sendLandlordPayout(recipientCode: string, amountNaira: number, reason: string, reference: string) {
-  try {
-    const response = await fetch('https://api.paystack.co/transfer', {
-      method: 'POST',
-      headers: paystackHeaders(),
-      body: JSON.stringify({
-        source: 'balance',
-        amount: Math.round(amountNaira * 100), // kobo
-        recipient: recipientCode,
-        reason,
-        reference,
-      }),
-    })
-    const data = await response.json() as any
-    if (!data.status) return { ok: false as const, status: 'failed' as const, reference }
-    const transferStatus = data.data?.status
-    // 'success' is final; 'pending' / 'otp' stay 'processing' until the transfer webhook confirms them.
-    return {
-      ok: true as const,
-      status: transferStatus === 'success' ? 'paid' as const : 'processing' as const,
-      reference: (data.data?.reference as string | undefined) ?? reference,
-    }
-  } catch {
-    return { ok: false as const, status: 'failed' as const, reference }
-  }
-}

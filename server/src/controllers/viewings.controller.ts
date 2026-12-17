@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import Viewing from '../models/Viewing'
 import Listing from '../models/Listing'
+import { publicListings } from '../services/publication'
 import Review from '../models/Review'
 import { AuthRequest } from '../middleware/auth'
 
@@ -8,7 +9,7 @@ export async function requestViewing(req: AuthRequest, res: Response) {
   try {
     const { listing_id, requested_date, message } = req.body
 
-    const listing = await Listing.findById(listing_id)
+    const listing = await Listing.findOne({ _id: listing_id, ...await publicListings() })
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
 
     const existing = await Viewing.findOne({

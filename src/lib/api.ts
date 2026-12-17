@@ -1,4 +1,4 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api-production-b586.up.railway.app/api'
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://spacia-api-1.onrender.com/api'
 
 export interface AiProofResult {
   score: number
@@ -49,6 +49,7 @@ export const api = {
       return request(`/listings${qs}`)
     },
     getOne: (id: string) => request(`/listings/${id}`),
+    getOwned: (id: string) => request(`/listings/mine/${id}`),
     getMine: () => request('/listings/mine'),
     create: (body: object) => request('/listings', { method: 'POST', body: JSON.stringify(body) }),
     update: (id: string, body: object) => request(`/listings/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -62,7 +63,7 @@ export const api = {
   },
   payments: {
     initialize: (listing_id: string) => request<{ authorization_url: string; reference: string }>('/payments/initialize', { method: 'POST', body: JSON.stringify({ listing_id }) }),
-    verify: (reference: string) => request(`/payments/verify/${reference}`),
+    verify: (reference: string) => request(`/payments/verify/${encodeURIComponent(reference)}`),
   },
   verification: {
     getStatus: () => request('/verification/status'),
@@ -105,7 +106,7 @@ export const api = {
         { method: 'POST', body: JSON.stringify({ listing_id }) }
       ),
     verify: (reference: string) =>
-      request<{ secured: boolean; message?: string }>(`/reservations/verify/${reference}`),
+      request<{ secured: boolean; listing_id: string; state: 'secured' | 'processing' | 'refunding' | 'refunded' | 'refund_failed' }>(`/reservations/verify/${encodeURIComponent(reference)}`),
     confirm: (id: string) => request(`/reservations/${id}/confirm`, { method: 'POST' }),
     refund: (id: string) => request(`/reservations/${id}/refund`, { method: 'POST' }),
     mine: () => request('/reservations/mine'),

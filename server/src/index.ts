@@ -14,6 +14,7 @@ import verificationRoutes from './routes/verification.routes'
 import reviewsRoutes from './routes/reviews.routes'
 import savedRoutes from './routes/saved.routes'
 import paymentsRoutes from './routes/payments.routes'
+import { startPaymentWorker } from './controllers/payments.controller'
 import viewingsRoutes from './routes/viewings.routes'
 import reportsRoutes from './routes/reports.routes'
 import copilotRoutes from './routes/copilot.routes'
@@ -31,7 +32,7 @@ if (missingEnv.length) {
   console.error(`[config] Missing environment variables: ${missingEnv.join(', ')}`)
 }
 if (!process.env.JWT_SECRET) {
-  console.error('[config] JWT_SECRET is not set: login and signup cannot work. Set it in the host environment.')
+  throw new Error('[config] JWT_SECRET is required before starting the API')
 }
 
 const app = express()
@@ -125,5 +126,6 @@ app.listen(PORT, () => {
   connectDB().then(() => {
     startViewingReminderWorker()
     startListingReminderWorker()
+    startPaymentWorker()
   })
 })

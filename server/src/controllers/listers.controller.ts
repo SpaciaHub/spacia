@@ -1,5 +1,6 @@
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
+import { publicListings } from '../services/publication'
 import User from '../models/User'
 import { attachListerTrust, buildListerTrustSummaries } from '../utils/listerTrust'
 import { buildVerificationLevels } from '../utils/verificationLevels'
@@ -16,7 +17,7 @@ export async function getListerProfile(req: Request, res: Response) {
 
     const [trustMap, listings] = await Promise.all([
       buildListerTrustSummaries([lister._id as any]),
-      Listing.find({ landlord_id: lister._id, status: 'active' })
+      Listing.find(await publicListings(lister._id))
         .populate('landlord_id', 'full_name verification_status avatar_url')
         .sort({ availability_confirmed_at: -1, createdAt: -1 }),
     ])

@@ -11,6 +11,7 @@ import { api } from '@/lib/api'
 type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'suspended'
 
 interface ListingItem {
+  fee_paid?: boolean
   _id: string
   title: string
   property_type: string
@@ -44,7 +45,7 @@ interface ViewingItem {
 
 interface ReservationItem {
   _id: string
-  status: 'pending' | 'held' | 'released' | 'refunded' | 'cancelled'
+  status: 'pending' | 'processing' | 'held' | 'released' | 'refunding' | 'refunded' | 'cancelled'
   deposit_amount: number
   listing_id?: {
     _id: string
@@ -125,7 +126,8 @@ function PayNowButton({ listingId }: { listingId: string }) {
     try {
       const { authorization_url } = await api.payments.initialize(listingId)
       window.location.href = authorization_url
-    } catch {
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not start payment.')
       setLoading(false)
     }
   }
@@ -197,7 +199,7 @@ function DashboardContent() {
 
   const insight = useMemo(() => {
     const activeListings = listings.filter((listing) => listing.status === 'active')
-    const pendingListings = listings.filter((listing) => listing.status === 'pending')
+    const pendingListings = listings.filter((listing) => listing.status === 'pending' && !listing.fee_paid)
     const staleListings = listings.filter((listing) => listing.status === 'expired' || daysSince(listing.availability_confirmed_at) >= 10)
     const heldReservations = reservations.filter((reservation) => reservation.status === 'held')
     const pendingViewings = viewings.filter((viewing) => viewing.status === 'pending')
@@ -261,7 +263,8 @@ function DashboardContent() {
       image: listing.photos?.[0],
       tag: stale ? 'Check' : listing.status === 'active' ? 'Live' : listing.status,
       tone: stale ? 'wait' : listing.status === 'active' ? 'ok' : listing.status === 'flagged' ? 'bad' : undefined,
-      action: listing.status === 'pending' ? <PayNowButton listingId={listing._id} /> : undefined,
+      action: listing.status === 'pending' && !listing.fee_paid && verificationStatus === 'verified'
+        ? <PayNowButton listingId={listing._id} /> : undefined,
     }
   })
 

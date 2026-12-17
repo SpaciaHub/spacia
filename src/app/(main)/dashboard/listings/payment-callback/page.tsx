@@ -11,7 +11,7 @@ import '@/app/(auth)/auth.css'
 function PaymentCallbackContent() {
   const searchParams = useSearchParams()
   const reference = searchParams.get('reference') || searchParams.get('trxref')
-  const [status, setStatus] = useState<'loading' | 'success' | 'failed'>('loading')
+  const [status, setStatus] = useState<'loading' | 'live' | 'paid' | 'processing' | 'failed'>('loading')
   const [listingId, setListingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -21,22 +21,22 @@ function PaymentCallbackContent() {
     }
     api.payments.verify(reference)
       .then((data: unknown) => {
-        const result = data as { listing_id?: string }
+        const result = data as { listing_id?: string; state: 'live' | 'paid' | 'processing' }
         setListingId(result.listing_id ?? null)
-        setStatus('success')
+        setStatus(result.state)
       })
       .catch(() => setStatus('failed'))
   }, [reference])
 
   if (status === 'loading') return <Confirming />
 
-  if (status === 'success') {
+  if (status === 'live' || status === 'paid') {
     return (
       <>
         <p className="au-step">Listing fee paid</p>
-        <h1 className="au-title">Your listing is <em>live.</em></h1>
-        <p className="au-ok">Students can find it now. Your order reference will be emailed to you.</p>
-        {listingId ? (
+        <h1 className="au-title">{status === 'live' ? 'Your listing is live.' : 'Your listing isn’t live yet.'}</h1>
+        <p className="au-ok">{status === 'live' ? 'Students can find it now.' : 'Check your listing and verification status. You’ve already paid.'}</p>
+        {listingId && status === 'live' ? (
           <>
             <Link href={`/listings/${listingId}`} className="au-btn">See your listing</Link>
             <div className="au-foot"><Link href="/dashboard" className="au-link">Go to dashboard</Link><span /></div>
@@ -50,9 +50,8 @@ function PaymentCallbackContent() {
 
   return (
     <>
-      <p className="au-step" style={{ color: 'var(--ls-bad)' }}>Payment not completed</p>
-      <h1 className="au-title">That didn&apos;t <em>go through.</em></h1>
-      <p className="au-ok">Your listing is saved as a draft. You can pay again from your dashboard when you&apos;re ready.</p>
+      <h1 className="au-title">{status === 'processing' ? 'Payment pending' : 'Payment unconfirmed'}</h1>
+      <p className="au-ok">Check your dashboard before paying again.</p>
       <Link href="/dashboard" className="au-btn">Back to dashboard</Link>
     </>
   )
