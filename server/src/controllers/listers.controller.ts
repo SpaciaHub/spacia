@@ -11,7 +11,7 @@ export async function getListerProfile(req: Request, res: Response) {
       _id: req.params.id,
       role: { $in: ['landlord', 'agent'] },
       is_active: true,
-    }).select('full_name business_name avatar_url role verification_status universities phone nin verification_docs createdAt')
+    }).select('full_name business_name avatar_url role verification_status universities phone nin verification_docs verification_method verification_id_checked verification_authority_checked createdAt')
 
     if (!lister) return res.status(404).json({ message: 'Lister not found' })
 
@@ -29,6 +29,9 @@ export async function getListerProfile(req: Request, res: Response) {
     delete plainLister.phone
     delete plainLister.nin
     delete plainLister.verification_docs
+    delete plainLister.verification_method
+    delete plainLister.verification_id_checked
+    delete plainLister.verification_authority_checked
 
     res.json({
       lister: {

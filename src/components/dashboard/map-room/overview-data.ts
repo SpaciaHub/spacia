@@ -29,6 +29,7 @@ export interface Place {
   status?: string
   views?: number
   inquiries?: number
+  pilot_status?: 'requested' | 'approved' | 'declined'
   fee_paid?: boolean
   availability_confirmed_at?: string
   landlord_id?: { _id?: string; full_name?: string } | string | null

@@ -32,11 +32,11 @@ async function verifyNINWithFace(nin: string, selfieBase64: string): Promise<{ v
       }
     }
 
-    if (!data.success) {
-      return { valid: false, faceMatch: false, reason: data.message || 'NIN verification failed' }
+    if (!res.ok || data.success !== true) {
+      return { valid: false, faceMatch: false, reason: 'NIN check unavailable or unsuccessful. Check your details or contact Spacia.' }
     }
 
-    const faceMatch = data.data?.faceData?.match ?? false
+    const faceMatch = data.data?.faceData?.match === true
     const name = [data.data?.firstName, data.data?.middleName, data.data?.lastName]
       .filter(Boolean).join(' ')
 
@@ -44,6 +44,26 @@ async function verifyNINWithFace(nin: string, selfieBase64: string): Promise<{ v
   } catch {
     return { valid: false, faceMatch: false, reason: 'Verification service unavailable' }
   }
+}
+
+export async function requestInPerson(req: AuthRequest, res: Response) {
+  if (req.body?.consent !== true) return res.status(400).json({ message: 'Consent is required.' })
+  if (await PilotWaiver.exists({})) return res.status(409).json({ message: 'The in-person pilot has closed.' })
+  const updated = await mongoose.connection.transaction(async session => {
+    const user = await User.findOneAndUpdate({
+      _id: req.user!.id, email_verified: true, role: 'agent', is_active: true,
+      verification_status: { $in: ['unverified', 'suspended'] },
+    }, {
+      verification_method: 'in_person', verification_consent_at: new Date(), verification_status: 'pending',
+      verification_docs: [], verification_id_checked: false, verification_authority_checked: false,
+      $unset: { nin: 1, verification_reviewed_at: 1, verification_reviewed_by: 1, verification_note: 1 },
+    }, { session })
+    if (!user) return false
+    await VerificationFile.deleteMany({ applicant: user._id }, { session })
+    return true
+  })
+  if (!updated) return res.status(409).json({ message: 'Check your email verification and application status.' })
+  res.json({ verification_status: 'pending', verification_method: 'in_person' })
 }
 
 export async function submitVerification(req: AuthRequest, res: Response) {
@@ -78,6 +98,7 @@ export async function submitVerification(req: AuthRequest, res: Response) {
         applicant: req.user!.id, mime: documentType(file.buffer), bytes: file.buffer,
       }))
       const user = await User.findOneAndUpdate(eligible, {
+        verification_method: 'automated', verification_id_checked: false, verification_authority_checked: false,
         nin: '*******' + nin.slice(-4), cac_number,
         verification_docs: docs.map(doc => doc.id), verification_status: 'pending',
         verification_consent_at: new Date(),
@@ -101,10 +122,11 @@ export async function submitVerification(req: AuthRequest, res: Response) {
 
 export async function getMyVerificationStatus(req: AuthRequest, res: Response) {
   try {
-    const user = await User.findById(req.user!.id).select('email_verified verification_status verification_note phone nin cac_number verification_docs')
+    const user = await User.findById(req.user!.id).select('verification_method verification_id_checked verification_authority_checked email_verified verification_status verification_note phone nin cac_number verification_docs')
     if (!user) return res.status(404).json({ message: 'User not found' })
     res.json({
       ...user.toObject(), nin: undefined, verification_docs: undefined,
+      automated_available: Boolean(process.env.YOUVERIFY_API_KEY?.trim()),
       pilot_available: req.user!.role === 'agent' && !(await PilotWaiver.exists({})),
       verification_levels: buildVerificationLevels(user),
     })

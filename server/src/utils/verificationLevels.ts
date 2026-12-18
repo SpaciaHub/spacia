@@ -5,6 +5,7 @@ export interface VerificationLevel {
 }
 
 export function buildVerificationLevels(user: any, trustSummary?: any): VerificationLevel[] {
+  const manual = user.verification_method === 'in_person'
   return [
     {
       key: 'contact',
@@ -13,13 +14,13 @@ export function buildVerificationLevels(user: any, trustSummary?: any): Verifica
     },
     {
       key: 'identity',
-      label: 'NIN and face check submitted',
-      passed: Boolean(user.nin),
+      label: manual ? 'Original ID checked in person' : 'NIN and face check submitted',
+      passed: manual ? user.verification_id_checked === true : Boolean(user.nin),
     },
     {
       key: 'property_docs',
-      label: 'Property or agency documents uploaded',
-      passed: Boolean(user.verification_docs?.length),
+      label: manual ? 'Property authorisation checked in person' : 'Property or agency documents uploaded',
+      passed: manual ? user.verification_authority_checked === true : Boolean(user.verification_docs?.length),
     },
     {
       key: 'admin_verified',

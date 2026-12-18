@@ -49,6 +49,7 @@ export interface IListing extends Document {
   reconfirm_reminder_sent_at?: Date
   proof_verified: boolean
   visited_by_spacia: boolean
+  pilot_status?: 'requested' | 'approved' | 'declined'
   is_demo: boolean
   suspicious: boolean
   ai_proof?: {
@@ -76,9 +77,8 @@ const ListingSchema = new Schema<IListing>({
   address: { type: String, required: true },
   nearest_university: { type: String, required: true },
   nearest_gate: String,
-  transport_cost: { type: Number, default: 0 },
+  transport_cost: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
   route_note: String,
-  distance_minutes: { type: Number, required: true },
   // The exact spot the lister pinned on the map. Optional: listings without one show an approximate pin.
   // Bounds keep pins inside Nigeria.
   location: {
@@ -88,13 +88,14 @@ const ListingSchema = new Schema<IListing>({
     }, { _id: false }),
     default: undefined,
   },
-  price_per_year: { type: Number, required: true },
-  agency_fee: { type: Number, default: 0 },
-  agreement_fee: { type: Number, default: 0 },
-  caution_fee: { type: Number, default: 0 },
-  service_charge: { type: Number, default: 0 },
-  other_fees: { type: Number, default: 0 },
-  total_move_in_cost: { type: Number, default: 0 },
+  distance_minutes: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  price_per_year: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  agency_fee: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  agreement_fee: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  caution_fee: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  service_charge: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  other_fees: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  total_move_in_cost: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
   lister_type: {
     type: String,
     enum: ['direct_owner', 'landlord', 'agent'],
@@ -102,7 +103,7 @@ const ListingSchema = new Schema<IListing>({
   },
   availability_date: { type: Date, required: true },
   min_stay_months: { type: Number, default: 6 },
-  rooms_available: { type: Number, required: true },
+  rooms_available: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
   bathroom_type: { type: String, enum: ['shared', 'private'], required: true },
   furnishing: { type: String, enum: ['furnished', 'semi_furnished', 'unfurnished'], required: true },
   gender_policy: { type: String, enum: ['mixed', 'female_only', 'male_only'], default: 'mixed' },
@@ -133,6 +134,7 @@ const ListingSchema = new Schema<IListing>({
   reconfirm_reminder_sent_at: Date,
   proof_verified: { type: Boolean, default: false },
   visited_by_spacia: { type: Boolean, default: false },
+  pilot_status: { type: String, enum: ['requested', 'approved', 'declined'] },
   is_demo: { type: Boolean, default: false },
   suspicious: { type: Boolean, default: false },
   ai_proof: {

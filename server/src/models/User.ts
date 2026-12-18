@@ -16,6 +16,9 @@ export interface IUser extends Document {
   cac_number?: string
   verification_docs?: string[]
   verification_note?: string
+  verification_method?: 'in_person' | 'automated'
+  verification_id_checked?: boolean
+  verification_authority_checked?: boolean
   verification_consent_at?: Date
   verification_reviewed_at?: Date
   verification_reviewed_by?: mongoose.Types.ObjectId
@@ -53,6 +56,9 @@ const UserSchema = new Schema<IUser>({
   cac_number: String,
   verification_docs: [String],
   verification_note: String,
+  verification_method: { type: String, enum: ['in_person', 'automated'] },
+  verification_id_checked: Boolean,
+  verification_authority_checked: Boolean,
   verification_consent_at: Date,
   verification_reviewed_at: Date,
   verification_reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' },

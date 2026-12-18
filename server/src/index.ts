@@ -44,6 +44,7 @@ app.set('trust proxy', 1)
 const DEFAULT_CLIENT_ORIGINS = [
   'http://localhost:3000',
   'http://localhost:3001',
+  'http://localhost:3002',
   'https://spacia.life',
   'https://www.spacia.life',
   'https://spacia-phi.vercel.app',
@@ -87,6 +88,7 @@ app.use('/api/auth/forgot-password', sensitiveLimiter)
 app.use('/api/auth/resend-verification', sensitiveLimiter)
 app.use('/api/auth/reset-password', authLimiter)
 app.use('/api/verification/submit', sensitiveLimiter)
+app.use('/api/verification/in-person', sensitiveLimiter)
 
 app.use('/api/payments/initialize', authLimiter)
 app.use('/api/payout', authLimiter)
@@ -112,7 +114,13 @@ app.use('/api/payout', payoutRoutes)
 
 app.get('/api/health', (_, res) => {
   const db = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
-  res.status(db === 'connected' ? 200 : 503).json({ status: db === 'connected' ? 'ok' : 'degraded', db, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) })
+  const email = Boolean(process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim() &&
+    !process.env.EMAIL_FROM.endsWith('@resend.dev') && process.env.CLIENT_URL?.startsWith('https://'))
+  const photos = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'].every(key => process.env[key]?.trim())
+  res.status(db === 'connected' ? 200 : 503).json({
+    status: db === 'connected' ? 'ok' : 'degraded', db, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12),
+    configured: { email, photos },
+  })
 })
 
 app.use((_req: Request, res: Response) => {

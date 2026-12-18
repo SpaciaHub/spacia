@@ -10,6 +10,9 @@ import { api } from '@/lib/api'
 interface VerificationStatus {
   verification_status: 'unverified' | 'pending' | 'verified' | 'suspended'
   verification_note?: string
+  verification_method?: 'in_person' | 'automated'
+  pilot_available?: boolean
+  automated_available?: boolean
   email_verified: boolean
   cac_number?: string
   verification_levels?: Array<{ key: string; label: string; passed: boolean }>
@@ -190,6 +193,18 @@ function VerifyContent() {
     }).catch(() => setError('Could not load your status. Please refresh.')).finally(() => setLoading(false))
   }, [])
 
+  async function requestReview() {
+    if (!window.confirm('I consent to Spacia checking my original ID and property authorisation in person and recording the result.')) return
+    setSubmitting(true)
+    setError('')
+    try {
+      await api.verification.requestInPerson()
+      setStatus(prev => prev ? { ...prev, verification_status: 'pending', verification_method: 'in_person', verification_levels: undefined } : null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not request review.')
+    } finally { setSubmitting(false) }
+  }
+
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || [])
     e.target.value = ''
@@ -221,7 +236,7 @@ function VerifyContent() {
       setSelfieBase64('')
       setSuccess(true)
       if (result.nin_name) setNinName(result.nin_name)
-      setStatus((prev) => prev ? { ...prev, verification_status: 'pending', verification_levels: undefined } : null)
+      setStatus((prev) => prev ? { ...prev, verification_status: 'pending', verification_method: 'automated', verification_levels: undefined } : null)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Submission failed')
     } finally { setSubmitting(false) }
@@ -255,7 +270,10 @@ function VerifyContent() {
 
         {status && status.verification_status !== 'unverified' && (
           <div className="mb-8">
-            <StatusBadge status={status.verification_status} />
+            {status.verification_status === 'pending' && status.verification_method === 'in_person' ? (
+              <p role="status" className="text-amber-300">In-person review requested. Bring your original photo ID and property authorisation to your meeting with Spacia.</p>
+            ) : <StatusBadge status={status.verification_status} />}
+            {status.verification_status === 'verified' && <Link className="mt-4 block underline" href="/dashboard/listings/new">Create a listing</Link>}
             {status.verification_note && (
               <p className="text-sm text-zinc-400 mt-3 px-1">Admin note: {status.verification_note}</p>
             )}
@@ -302,7 +320,17 @@ function VerifyContent() {
         {!isLocked && status?.email_verified === false && (
           <p>Verify your email first. <Link href="/check-email" className="underline">Resend link</Link></p>
         )}
-        {!isLocked && status?.email_verified && (
+        {!isLocked && status?.email_verified && status.pilot_available && (
+          <section className="mb-6 space-y-3 rounded-lg border border-zinc-800 p-5">
+            <h2 className="font-semibold text-white">Pilot agent</h2>
+            <p className="text-sm text-zinc-300">Meet Spacia with your original photo ID and signed property authorisation. No ID upload required.</p>
+            <button type="button" disabled={submitting} onClick={requestReview} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Request in-person review</button>
+          </section>
+        )}
+        {!isLocked && status?.email_verified && !status.pilot_available && status.automated_available === false && (
+          <p role="status">Online verification is temporarily unavailable. Please contact Spacia.</p>
+        )}
+        {!isLocked && status?.email_verified && status.automated_available !== false && (
           <form onSubmit={handleSubmit} className="space-y-6">
 
             {/* Step 1 — NIN & CAC */}

@@ -70,9 +70,9 @@ export function FootStrip({ o }: { o: Overview }) {
           {status === 'pending' ? (
             <><b>Verification is under review.</b> We&rsquo;ll email you when it&rsquo;s done.</>
           ) : status === 'suspended' ? (
-            <><b>Verification needs resubmitting.</b> Students see unverified listers last.</>
+            <><b>Verification needs resubmitting.</b> Verification is required before publishing.</>
           ) : (
-            <><b>Get verified</b> to earn the trust badge and rank higher.</>
+            <><b>Get verified</b> to publish your first room.</>
           )}
         </span>
         <Link href="/dashboard/verify">{status === 'pending' ? 'See status' : 'Get verified'}</Link>
@@ -85,10 +85,10 @@ export function FootStrip({ o }: { o: Overview }) {
         {o.held.length > 0 ? (
           <><b>{money(o.heldTotal)} held</b> for {o.held.length} secured space{o.held.length === 1 ? '' : 's'}. It pays out after move-in.</>
         ) : (
-          <>Add your bank details so deposits can pay out after move-in.</>
+          <>Your account is verified. Add your next room.</>
         )}
       </span>
-      <Link href="/dashboard/payout">Payout account</Link>
+      {o.held.length ? <Link href="/dashboard/payout">Payout account</Link> : <Link href="/dashboard/listings/new">List a room</Link>}
     </p>
   )
 }

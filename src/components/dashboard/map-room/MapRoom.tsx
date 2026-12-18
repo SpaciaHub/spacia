@@ -49,6 +49,8 @@ function status(pin: PlacePin, o: Overview): { text: string; tone: string } {
   if (pin.requests > 0) return { text: `${pin.requests} viewing request${pin.requests === 1 ? '' : 's'} waiting`, tone: 'mr-sig' }
   if (pin.kind === 'check') return { text: 'Needs a fresh availability check', tone: 'mr-wait' }
   if (pin.kind === 'live') return { text: `Live · ${p.views || 0} views · ${money(p.price_per_year)}`, tone: '' }
+  if (p.pilot_status === 'requested') return { text: 'Pilot review', tone: 'mr-wait' }
+  if (pin.kind === 'pending' && p.pilot_status === 'approved') return { text: 'Fee waived', tone: 'mr-wait' }
   if (pin.kind === 'pending') return { text: p.fee_paid ? 'In review' : 'Awaiting listing fee', tone: 'mr-wait' }
   return { text: p.status || 'Listing', tone: '' }
 }
@@ -348,7 +350,8 @@ export default function MapRoom() {
     : 'Your listings, nearest to the gate first.'
 
   const review = o.isStudent ? o.reviewable[0] : undefined
-  const canPay = !o.isStudent && selected?.place.status === 'pending' && !selected.place.fee_paid && o.verificationStatus === 'verified'
+  const canPay = !o.isStudent && selected?.place.status === 'pending' && !selected.place.fee_paid &&
+    (!selected.place.pilot_status || selected.place.pilot_status === 'declined') && o.verificationStatus === 'verified'
 
   return (
     <div className="mr">

@@ -14,6 +14,8 @@ interface Applicant {
   role: string
   nin?: string
   cac_number?: string
+  verification_method?: 'in_person' | 'automated'
+  verification_consent_at?: string
   verification_docs?: string[]
   verification_status: string
   createdAt: string
@@ -48,6 +50,8 @@ function QueueContent() {
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState<string | null>(null)
+  const [idChecked, setIdChecked] = useState(false)
+  const [authorityChecked, setAuthorityChecked] = useState(false)
   const [selected, setSelected] = useState<Applicant | null>(null)
 
   useEffect(() => {
@@ -68,11 +72,15 @@ function QueueContent() {
 
   async function handleDecision(id: string, status: 'verified' | 'suspended') {
     setUpdating(id)
+    setError('')
     try {
-      await request(`/admin/verifications/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+      await request(`/admin/verifications/${id}`, { method: 'PATCH', body: JSON.stringify({
+        status, method: selected?.verification_method, submitted_at: selected?.verification_consent_at,
+        id_checked: idChecked, authority_checked: authorityChecked,
+      }) })
       setApplicants((prev) => prev.filter((a) => a._id !== id))
       if (selected?._id === id) setSelected(null)
-    } catch { setError('Could not update this application. Refresh and check its status.') } finally { setUpdating(null) }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update this application.') } finally { setUpdating(null) }
   }
 
   function verificationLevels(applicant: Applicant) {
@@ -110,7 +118,7 @@ function QueueContent() {
             {applicants.map((a) => {
               const passed = verificationLevels(a).filter((l) => l.passed).length
               return (
-                <button key={a._id} type="button" onClick={() => setSelected(a)} className={`ad-row ${selected?._id === a._id ? 'on' : ''}`} aria-pressed={selected?._id === a._id}>
+                <button key={a._id} type="button" onClick={() => { setSelected(a); setIdChecked(false); setAuthorityChecked(false) }} className={`ad-row ${selected?._id === a._id ? 'on' : ''}`} aria-pressed={selected?._id === a._id}>
                   <span className="db-av" aria-hidden="true">{a.full_name.trim().charAt(0).toUpperCase()}</span>
                   <span className="ad-row-main">
                     <span className="ad-row-t">
@@ -120,7 +128,7 @@ function QueueContent() {
                     <span className="ad-row-s">{a.email}</span>
                   </span>
                   <span className="ad-row-side keep">
-                    <span className={`db-tag ${passed === 4 ? 'ok' : 'wait'}`}>{passed}/4 checks</span>
+                    <span className={`db-tag ${passed === 4 ? 'ok' : 'wait'}`}>{a.verification_method === 'in_person' ? 'In person' : passed + '/4 checks'}</span>
                     <span className="ad-meta ad-hide-m">{new Date(a.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</span>
                     <span className="ad-arrow" aria-hidden="true">→</span>
                   </span>
@@ -149,7 +157,12 @@ function QueueContent() {
 
               <div className="ad-sec">
                 <p className="db-fig-l">Checks</p>
-                <ul className="ad-checks">
+                {selected.verification_method === 'in_person' ? (
+                  <div className="my-4 space-y-4 text-sm">
+                    <label className="flex items-start gap-2"><input type="checkbox" checked={idChecked} onChange={e => setIdChecked(e.target.checked)} />I met this agent and matched their name and face to their original photo ID.</label>
+                    <label className="flex items-start gap-2"><input type="checkbox" checked={authorityChecked} onChange={e => setAuthorityChecked(e.target.checked)} />I checked the signed authorisation for this property in person.</label>
+                  </div>
+                ) : <ul className="ad-checks">
                   {verificationLevels(selected).map((level) => (
                     <li key={level.label} className={level.passed ? 'ok' : undefined}>
                       <i aria-hidden="true">{level.passed ? '✓' : ''}</i>
@@ -157,7 +170,7 @@ function QueueContent() {
                       <span className="sr-only">{level.passed ? ' (done)' : ' (missing)'}</span>
                     </li>
                   ))}
-                </ul>
+                </ul>}
               </div>
 
               {selected.verification_docs && selected.verification_docs.length > 0 && (
@@ -185,7 +198,7 @@ function QueueContent() {
                 <button
                   type="button"
                   onClick={() => handleDecision(selected._id, 'verified')}
-                  disabled={updating === selected._id}
+                  disabled={updating === selected._id || (selected.verification_method === 'in_person' ? !idChecked || !authorityChecked : selected.verification_method !== 'automated')}
                   className="db-btn"
                 >
                   {updating === selected._id ? 'Saving…' : 'Approve'}

@@ -1,3 +1,4 @@
+const localFetch = global.fetch
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID, createHmac } = require('node:crypto')
@@ -233,4 +234,183 @@ test('reservation transactions, charge callbacks, publication and signup', {
   assert.equal(unfinished.status, 'refunding')
   assert.equal(unfinished.refund_status, 'processing')
   assert.equal((await reservations.retryRefund(cancel, response())).code, 409)
+
+  await t.test('agent onboarding, pilot publication and student leads', async t => {
+    const express = require('express')
+    const app = express()
+    app.use(express.json())
+    for (const route of ['verification', 'admin', 'listings', 'messages', 'viewings', 'auth', 'payments', 'reservations']) {
+      app.use('/' + route, require('../src/routes/' + route + '.routes').default)
+    }
+    const http = app.listen(0, '127.0.0.1')
+    await once(http, 'listening')
+    t.after(() => http.close())
+    const request = async (who, path, method = 'GET', body, expected = 200) => {
+      const token = require('jsonwebtoken').sign({ id: who.id, version: who.version || 0 }, process.env.JWT_SECRET)
+      const multipart = body instanceof FormData
+      const res = await localFetch('http://127.0.0.1:' + http.address().port + path, {
+        method, headers: { Authorization: 'Bearer ' + token, ...(!multipart && { 'Content-Type': 'application/json' }) },
+        body: multipart ? body : JSON.stringify(body),
+      })
+      if (expected === null) return res
+      assert.equal(res.status, expected, method + ' ' + path + ' returned ' + res.status)
+      return res.json()
+    }
+    const studentUser = await User.findById(user.id)
+    const visitor = { id: studentUser.id, version: studentUser.session_version }
+    const actor = await User.create(account('agent'))
+    const reviewer = await User.create(account('admin'))
+    const notices = []
+    const email = require('../src/services/email.service')
+    t.mock.method(email, 'notifyAccount', async (...args) => notices.push(args))
+    t.mock.method(email, 'sendWelcomeEmail', async () => {})
+    const verifyPath = token => '/auth/verify-email?token=' + token
+    const expired = actor.email_verification_token = randomUUID()
+    actor.email_verification_expires = new Date(0)
+    await actor.save()
+    await request(actor, verifyPath(expired), 'GET', undefined, 400)
+    process.env.YOUVERIFY_API_KEY = 'test-only'
+    const form = new FormData()
+    form.append('nin', '01234567890')
+    form.append('selfie', 'test')
+    form.append('consent', 'yes')
+    await request(actor, '/verification/submit', 'POST', form, 400)
+    const bytes = Buffer.from('ffd8ff00', 'hex')
+    form.append('documents', new Blob([bytes], { type: 'image/jpeg' }), 'proof.jpg')
+    await request(visitor, '/verification/submit', 'POST', form, 403)
+    await request(actor, '/verification/submit', 'POST', form, 403)
+    await request(actor, '/auth/resend-verification', 'POST')
+    const link = verifyPath((await User.findById(actor.id)).email_verification_token)
+    const links = await Promise.all([1, 2].map(() => request(actor, link, 'GET', undefined, null)))
+    assert.deepEqual(links.map(r => r.status).sort(), [200, 400])
+    global.fetch = async () => Response.json({ success: true, data: { faceData: { match: false } } })
+    await request(actor, '/verification/submit', 'POST', form, 400)
+    global.fetch = async () => Response.json({ success: true, data: { faceData: { match: true } } })
+    const submitted = await request(actor, '/verification/submit', 'POST', form)
+    assert.equal(submitted.verification_status, 'pending')
+    const pendingUser = await User.findById(actor.id)
+    assert.equal(pendingUser.nin, '*******7890')
+    const docPath = '/verification/documents/' + pendingUser.verification_docs[0]
+    assert.equal((await request(visitor, docPath, 'GET', undefined, null)).status, 404)
+    const doc = await request(reviewer, docPath, 'GET', undefined, null)
+    assert.match(doc.headers.get('cache-control'), /no-store/)
+    assert.deepEqual(Buffer.from(await doc.arrayBuffer()), bytes)
+    const decide = code => request(reviewer, '/admin/verifications/' + actor.id, 'PATCH', { status: 'verified' }, code)
+    await decide(200)
+    await decide(409)
+    assert.equal(String((await User.findById(actor.id)).verification_reviewed_by), reviewer.id)
+
+    const room = {
+      title: 'Test room', address: 'Street', photos, property_type: 'single_room', nearest_university: 'Campus',
+      price_per_year: 500000, distance_minutes: 5, rooms_available: 1, availability_date: new Date(),
+      bathroom_type: 'private', furnishing: 'furnished', agency_fee: 4000, lister_type: 'direct_owner',
+    }
+    const create = (extra, code = 201) => request(actor, '/listings', 'POST', { ...room, ...extra }, code)
+    await create({ agency_fee: -1 }, 400)
+    const draft = await create({ pilot_status: 'approved' })
+    assert.equal(draft.pilot_status, undefined)
+    assert.equal(draft.total_move_in_cost, 504000)
+    const id = draft._id
+    await request(reviewer, '/admin/listings/' + id, 'PATCH', { status: 'active' }, 409)
+    process.env.CLIENT_URL = 'https://example.invalid'
+    process.env.PAYSTACK_SECRET_KEY = 'sk_test_' + randomUUID()
+    let checkouts = 0
+    global.fetch = async (url, opt) => {
+      if (url.includes('/verify/')) return success({ reference: url.split('/').pop(), status: 'pending' })
+      const payload = JSON.parse(opt.body)
+      assert.match(payload.reference, /^spacia-[a-z0-9-]+$/)
+      assert.equal(payload.amount, 1000000)
+      checkouts++
+      return success({ reference: payload.reference, authorization_url: 'https://checkout.paystack.com/fixture' })
+    }
+    const checkout = (listing_id, expected) => request(actor, '/payments/initialize', 'POST', { listing_id }, expected)
+    const starts = await Promise.all([1, 2].map(() => checkout(id, null)))
+    const { reference } = await starts.find(r => r.ok).json()
+    assert.equal((await checkout(id)).reference, reference)
+    assert.equal(checkouts, 1)
+    global.fetch = async () => success({ reference, status: 'success', currency: 'NGN', amount: 1000000, domain: 'test' })
+    const event = { event: 'charge.success', data: { reference } }
+    const raw = Buffer.from(JSON.stringify(event))
+    const webhook = { body: event, rawBody: raw, headers: { 'x-paystack-signature':
+      createHmac('sha512', process.env.PAYSTACK_SECRET_KEY).update(raw).digest('hex') } }
+    await Promise.all([1, 2].map(() => payments.paystackWebhook(webhook, response())))
+    assert.equal((await Listing.findById(id)).status, 'active')
+    assert.equal(notices.filter(([, subject]) => subject === 'Listing fee receipt').length, 1)
+    assert.equal((await reservations.secureSpace({ user, body: { listing_id: id } }, response())).code, 403)
+    const manual = await User.create({ ...account('agent'), email_verified: true })
+    const apply = (who, code, consent = true) => request(who, '/verification/in-person', 'POST', { consent }, code)
+    await apply(visitor, 403)
+    await apply(manual, 400, false)
+    await apply(manual, 200)
+    await apply(manual, 409)
+    const record = (await request(reviewer, '/admin/verifications')).find(a => a._id === manual.id)
+    assert.equal(record.verification_method, 'in_person')
+    const review = (body, code) => request(reviewer, '/admin/verifications/' + manual.id, 'PATCH', { status: 'verified', ...body }, code)
+    await review({}, 409)
+    const attended = { method: 'in_person', id_checked: true, submitted_at: record.verification_consent_at }
+    await review(attended, 400)
+    await review({ ...attended, authority_checked: true }, 200)
+    const verified = await User.findById(manual.id)
+    assert.equal(verified.verification_status, 'verified')
+    assert.equal(verified.nin, undefined)
+    assert.equal(verified.verification_authority_checked, true)
+    assert.equal(String(verified.verification_reviewed_by), reviewer.id)
+    const PilotWaiver = require('../src/models/PilotWaiver').default
+    await PilotWaiver.init()
+    const pilots = await Promise.all([1, 2].map(() => create({ pilot_request: true })))
+    const first = pilots[0]
+    assert.equal(first.pilot_status, 'requested')
+    assert.equal(first.lister_type, 'agent')
+    const bid = '/listings/' + first._id
+    await request(visitor, bid, 'GET', undefined, 404)
+    const approve = (p, who = reviewer, decision = 'approved', updatedAt = p.updatedAt) =>
+      request(who, '/admin/listings/' + p._id + '/pilot', 'PATCH', { decision, updatedAt }, null)
+    assert.equal((await approve(first, actor)).status, 403)
+    assert.equal((await approve(first, reviewer, 'approved', new Date(0).toISOString())).status, 409)
+    Object.assign(first, await request(actor, bid, 'PUT', { status: 'active', pilot_status: 'approved' }))
+    assert.equal(first.status, 'pending')
+    assert.equal(first.pilot_status, 'requested')
+    await checkout(first._id, 409)
+    await User.updateOne({ _id: actor.id }, { verification_status: 'suspended' })
+    assert.equal((await approve(first)).status, 409)
+    await create({ pilot_request: true }, 400)
+    await User.updateOne({ _id: actor.id }, { verification_status: 'verified' })
+    const results = await Promise.all(pilots.map(p => approve(p)))
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409])
+    const win = pilots[results.findIndex(r => r.ok)]
+    const lose = pilots.find(p => p !== win)
+    assert.equal((await approve(win)).status, 409)
+    assert.equal((await approve(lose, reviewer, 'declined')).status, 200)
+    assert.equal((await Listing.findById(lose._id)).pilot_status, 'declined')
+    const waiver = await PilotWaiver.findOne()
+    assert.equal(String(waiver.approved_by), reviewer.id)
+    assert.equal(String(waiver.listing_id), win._id)
+    await request(visitor, '/listings/' + win._id)
+    assert.equal(await Payment.countDocuments({ listing_id: win._id }), 0)
+    await create({ pilot_request: true }, 409)
+    await apply(await User.create({ ...account('agent'), email_verified: true }), 409)
+    assert.equal((await request(actor, '/verification/status')).pilot_available, false)
+    const msg = { listing_id: win._id, content: 'Is this room available?' }
+    const chats = await Promise.all([1, 2].map(() => request(visitor, '/messages', 'POST', msg, 201)))
+    assert.equal(chats[0]._id, chats[1]._id)
+    assert.equal((await Listing.findById(win._id)).inquiries, 1)
+    const readPath = '/messages/' + chats[0]._id + '/read'
+    const seen = { last_message_at: chats.map(c => c.last_message_at).sort().at(-1) }
+    await request(agent, readPath, 'PATCH', seen, 404)
+    await request(actor, readPath, 'PATCH', seen)
+    const slot = { listing_id: win._id, requested_date: new Date(Date.now() + 7200000).toISOString() }
+    await request(visitor, '/viewings', 'POST', msg, 400)
+    const requests = await Promise.all([1, 2].map(() => request(visitor, '/viewings', 'POST', slot, null)))
+    assert.deepEqual(requests.map(r => r.status).sort(), [201, 409])
+    const visit = await requests.find(r => r.ok).json()
+    const change = (who, status, code) => request(who, '/viewings/' + visit._id, 'PATCH', { status }, code)
+    await change(visitor, 'confirmed', 403)
+    await change(actor, 'confirmed')
+    await change(visitor, 'cancelled')
+    await change(actor, 'confirmed', 409)
+    await request(visitor, '/viewings', 'POST', slot, 201)
+    const readiness = await request(reviewer, '/admin/launch-readiness')
+    assert.equal(readiness.metrics.successful_payments, 1)
+    assert.equal(readiness.checks.find(c => c.key === 'payment_path').status, 'warn')
+  })
 })

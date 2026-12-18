@@ -111,7 +111,8 @@ export async function getLaunchReadiness(req: Request, res: Response) {
     const staleRate = activeListings > 0 ? Math.round((staleListings / activeListings) * 100) : 0
     const activeListers = activeListerIds.length
 
-    const settings = ['RESEND_API_KEY', 'EMAIL_FROM', 'YOUVERIFY_API_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']
+    const freePilot = !await PilotWaiver.exists({})
+    const settings = ['CLIENT_URL', 'RESEND_API_KEY', 'EMAIL_FROM', ...(!freePilot ? ['YOUVERIFY_API_KEY'] : []), 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']
     const missing = settings.filter(k => !process.env[k]?.trim())
     const checks = [
       {
@@ -165,9 +166,15 @@ export async function getLaunchReadiness(req: Request, res: Response) {
         detail: "This is one of Spacia's strongest differentiators.",
       },
       {
+        key: 'pilot_waiver',
+        label: 'First agent fee waiver',
+        value: freePilot ? 1 : 0, target: 1, status: 'pass',
+        detail: freePilot ? 'Available. Confirm ID and property authorisation in person or review automated verification first.' : 'Used. Further listings require payment.',
+      },
+      {
         key: 'payment_path',
         label: 'Listing fee checkout',
-        status: !paymentConfigured ? 'fail' : paymentMode === 'live' && successfulPayments > 0 ? 'pass' : 'warn',
+        status: !paymentConfigured ? (freePilot ? 'warn' : 'fail') : paymentMode === 'live' && successfulPayments > 0 ? 'pass' : 'warn',
         value: successfulPayments,
         target: 1,
         detail: paymentConfigured
@@ -236,7 +243,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
 export async function getVerificationQueue(req: Request, res: Response) {
   try {
     const applicants = await User.find({ verification_status: 'pending' })
-      .select('full_name email phone role nin cac_number verification_docs verification_status createdAt')
+      .select('full_name email phone role nin cac_number verification_docs verification_method verification_consent_at verification_status createdAt')
       .sort({ createdAt: 1 })
       .lean()
     res.json(applicants.map(a => ({ ...a, nin: a.nin ? '*******' + a.nin.slice(-4) : undefined })))
@@ -248,10 +255,25 @@ export async function getVerificationQueue(req: Request, res: Response) {
 export async function updateVerification(req: AuthRequest, res: Response) {
   const { status } = req.body
   if (!['verified', 'suspended'].includes(status)) return res.status(400).json({ message: 'Invalid decision.' })
+  const manual = req.body.method === 'in_person'
+  const approved = status === 'verified'
+  if (manual && typeof req.body.submitted_at !== 'string') return res.status(400).json({ message: 'Reload this application.' })
+  if (manual && approved) {
+    if (req.body.id_checked !== true || req.body.authority_checked !== true) {
+      return res.status(400).json({ message: 'Confirm the original ID and property authorisation in person.' })
+    }
+    if (await PilotWaiver.exists({})) return res.status(409).json({ message: 'The in-person pilot has closed.' })
+  }
   const user = await User.findOneAndUpdate({
-    _id: req.params.id, verification_status: 'pending', role: { $in: ['landlord', 'agent'] },
-    ...(status === 'verified' ? { verification_consent_at: { $exists: true }, 'verification_docs.0': { $exists: true } } : {}),
+    _id: req.params.id, verification_status: 'pending', is_active: true,
+    role: manual ? 'agent' : { $in: ['landlord', 'agent'] },
+    verification_method: manual ? 'in_person' : { $ne: 'in_person' },
+    ...(manual ? { verification_consent_at: req.body.submitted_at } : {}),
+    ...(approved ? { email_verified: true, ...(!manual && {
+      verification_method: 'automated', verification_consent_at: { $exists: true }, 'verification_docs.0': { $exists: true },
+    }) } : {}),
   }, {
+    verification_id_checked: manual && approved, verification_authority_checked: manual && approved,
     verification_status: status, verification_reviewed_at: new Date(), verification_reviewed_by: req.user!.id,
   }, { new: true }).select('verification_status')
   if (!user) return res.status(409).json({ message: 'Already reviewed or requires a new private submission.' })

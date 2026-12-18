@@ -68,6 +68,7 @@ export const api = {
   },
   verification: {
     getStatus: () => request('/verification/status'),
+    requestInPerson: () => request('/verification/in-person', { method: 'POST', body: JSON.stringify({ consent: true }) }),
     submit: async (body: FormData) => {
       const res = await fetch(`${API_BASE_URL}/verification/submit`, {
         method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') }, body,

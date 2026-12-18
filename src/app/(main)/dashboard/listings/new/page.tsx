@@ -1,5 +1,9 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
+import { useSWRConfig } from 'swr'
+import { useTabData } from '@/lib/useTabData'
+import { useAuth } from '@/context/AuthContext'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
@@ -19,6 +23,14 @@ const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
 const AMENITY_OPTIONS = ['Generator', 'WiFi', 'Running water', 'CCTV', 'Security', 'Parking']
 
 function NewListingForm() {
+  const router = useRouter()
+  const { user } = useAuth()
+  const { mutate } = useSWRConfig()
+  const { data: eligibility, isLoading, error: checkError, mutate: recheck } = useTabData<{
+    verification_status: string; pilot_available?: boolean
+  }>('verification')
+  const [pilot, setPilot] = useState(false)
+  const verified = eligibility?.verification_status === 'verified'
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [amenities, setAmenities] = useState<string[]>([])
@@ -37,6 +49,7 @@ function NewListingForm() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (loading || !verified || (pilot && !eligibility?.pilot_available)) return
     setError('')
     if (new Set(photos).size < 5) return setError('Upload at least five different photos.')
     setLoading(true)
@@ -46,6 +59,7 @@ function NewListingForm() {
     const checked = (name: string) => (form.elements.namedItem(name) as HTMLInputElement)?.checked
 
     const body = {
+      pilot_request: pilot,
       title: get('title'),
       property_type: get('property_type'),
       nearest_university: get('nearest_university'),
@@ -86,6 +100,11 @@ function NewListingForm() {
     try {
       const listing = draftId ? { _id: draftId } : await api.listings.create(body) as { _id: string }
       if (draftId) await api.listings.update(draftId, body)
+      void mutate('listings', undefined)
+      if (pilot) {
+        router.push('/dashboard/listings')
+        return
+      }
       setDraftId(listing._id)
       const { authorization_url } = await api.payments.initialize(listing._id)
       window.location.href = authorization_url
@@ -116,6 +135,12 @@ function NewListingForm() {
           </div>
         )}
 
+        {!verified && (
+          <p className="mb-6 text-sm text-amber-300">
+            {isLoading ? 'Checking verification...' : checkError ? <button onClick={() => recheck()}>Retry verification check</button> :
+              <Link className="underline" href="/dashboard/verify">Complete verification before publishing</Link>}
+          </p>
+        )}
         <form className="space-y-6" onSubmit={handleSubmit}>
           {/* Basic info */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
@@ -184,7 +209,7 @@ function NewListingForm() {
               </div>
               <div>
                 <label className={labelClass}>Who is listing this property?</label>
-                <select name="lister_type" required className={selectClass}>
+                <select name="lister_type" disabled={user?.role === 'agent'} defaultValue={user?.role === 'agent' ? 'agent' : 'landlord'} required className={selectClass}>
                   <option value="agent">Agent</option>
                   <option value="landlord">Landlord</option>
                   <option value="direct_owner">Direct property owner</option>
@@ -379,7 +404,13 @@ function NewListingForm() {
             </div>
           </div>
 
-          {/* Submit */}
+          {verified && !draftId && (eligibility?.pilot_available || pilot) && (
+            <label className="flex items-center gap-3 text-sm text-white">
+              <input type="checkbox" checked={pilot} disabled={loading} onChange={e => setPilot(e.target.checked)} />
+              {eligibility?.pilot_available ? 'Request a free pilot listing (admin approval required)' : 'Pilot place taken. Uncheck to continue with the paid listing.'}
+            </label>
+          )}
+          {!verified && <Link className="block text-sm text-amber-300 underline" href="/dashboard/verify">Check verification status</Link>}
           {error && <p role="alert" className="text-sm text-red-400">{error} {draftId && (
             <Link href="/dashboard/listings" className="underline">View saved draft</Link>
           )}</p>}
@@ -389,10 +420,10 @@ function NewListingForm() {
             </Link>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !verified || (pilot && !eligibility?.pilot_available)}
               className="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creating listing…' : 'Publish listing — ₦10,000'}
+              {loading ? 'Creating listing…' : pilot ? 'Submit for review' : 'Publish listing — ₦10,000'}
             </button>
           </div>
         </form>

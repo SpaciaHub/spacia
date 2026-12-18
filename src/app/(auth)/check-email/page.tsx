@@ -28,7 +28,9 @@ export default function CheckEmailPage() {
       </p>
       {user && <button type="button" disabled={busy} onClick={resend} className="au-link">{busy ? 'Sending…' : 'Resend verification link'}</button>}
       {notice && <p role="status" className="au-ok">{notice}</p>}
-      <Link href="/dashboard" className="au-btn">Continue to dashboard</Link>
+      {user?.role === 'agent' || user?.role === 'landlord' ?
+        <Link href="/dashboard/verify" className="au-btn">Continue verification</Link> :
+        <Link href="/dashboard" className="au-btn">Continue to dashboard</Link>}
     </AuthShell>
   )
 }

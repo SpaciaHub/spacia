@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
-import { enoughPhotos, publicListings, publicationError } from '../services/publication'
+import PilotWaiver from '../models/PilotWaiver'
+import { hasPublicationAccess, enoughPhotos, publicListings, publicationError } from '../services/publication'
 import Reservation from '../models/Reservation'
 import Payment from '../models/Payment'
 import { AuthRequest } from '../middleware/auth'
@@ -37,14 +38,14 @@ async function expireStaleListings() {
 
 // Fields only Spacia (admins, payments, the system) may set. Landlords can never write these.
 const PROTECTED_LISTING_FIELDS = [
-  '_id', 'landlord_id', 'views', 'inquiries', 'proof_verified', 'visited_by_spacia', 'is_demo',
+  '_id', 'landlord_id', 'pilot_status', 'pilot_request', 'views', 'inquiries', 'proof_verified', 'visited_by_spacia', 'is_demo',
   'suspicious', 'ai_proof', 'availability_confirmed_at', 'reconfirm_reminder_sent_at',
   'createdAt', 'updatedAt', '__v', 'total_move_in_cost',
 ]
 const LANDLORD_SETTABLE_STATUSES = ['active', 'pending', 'rented']
 
 function listerEditableFields(body: any) {
-  const clean: any = { ...(body || {}) }
+  const clean: any = Object.fromEntries(Object.entries(body || {}).filter(([key]) => !key.includes('.') && !key.startsWith('$')))
   for (const field of PROTECTED_LISTING_FIELDS) delete clean[field]
   return clean
 }
@@ -80,10 +81,6 @@ function withComputedMoveInCost(body: any) {
     other_fees: other,
     total_move_in_cost: price + agency + agreement + caution + service + other,
   }
-}
-
-async function hasSuccessfulListingPayment(listingId: unknown) {
-  return Boolean(await Payment.exists({ listing_id: listingId, status: 'success' }))
 }
 
 export async function getListings(req: Request, res: Response) {
@@ -139,6 +136,7 @@ export async function getListings(req: Request, res: Response) {
     const pageNumber = Math.max(Number(page) || 1, 1)
     const skip = (pageNumber - 1) * pageSize
 
+    if (await Listing.exists({ ...filter, is_demo: { $ne: true } })) filter.is_demo = { $ne: true }
     const listings = await Listing.find(filter)
       .populate('landlord_id', 'full_name verification_status avatar_url')
       .sort(sortMap[sort as string] || sortMap.newest)
@@ -204,14 +202,28 @@ export async function createListing(req: AuthRequest, res: Response) {
     }
     const pinIssue = locationIssue(req.body)
     if (pinIssue) return res.status(400).json({ message: pinIssue })
+    if (!Number.isSafeInteger(req.body.rooms_available) || req.body.rooms_available < 1) {
+      return res.status(400).json({ message: 'Enter the number of available rooms.' })
+    }
+    const pilot = req.body.pilot_request === true
+    if (pilot && (req.user!.role !== 'agent' || await PilotWaiver.exists({}))) {
+      return res.status(409).json({ message: 'The pilot waiver is not available.' })
+    }
+    const fields = listerEditableFields(req.body)
+    if (req.user!.role === 'agent') fields.lister_type = 'agent'
+    if (pilot) {
+      const issue = await publicationError({ landlord_id: req.user!.id, photos: fields.photos, rooms_available: fields.rooms_available })
+      if (issue) return res.status(400).json({ message: issue })
+    }
     const listing = await Listing.create(withComputedMoveInCost({
-      ...listerEditableFields(req.body),
+      ...fields, pilot_status: pilot ? 'requested' : undefined,
       landlord_id: req.user!.id,
       status: 'pending',
       availability_confirmed_at: new Date(),
     }))
     res.status(201).json(listing)
-  } catch {
+  } catch (err: any) {
+    if (err.name === 'ValidationError') return res.status(400).json({ message: 'Check the rent, fees, location and room details.' })
     res.status(500).json({ message: 'Server error' })
   }
 }
@@ -222,6 +234,7 @@ export async function updateListing(req: AuthRequest, res: Response) {
     if (!current) return res.status(404).json({ message: 'Listing not found' })
 
     const fields = listerEditableFields(req.body)
+    if (req.user!.role === 'agent') fields.lister_type = 'agent'
     if (fields.photos !== undefined && !enoughPhotos(fields.photos)) {
       return res.status(400).json({ message: 'Upload at least five different photos.' })
     }
@@ -240,9 +253,9 @@ export async function updateListing(req: AuthRequest, res: Response) {
     })
     if (nextBody.status !== undefined) {
       // Flagged listings stay flagged until an admin clears them; landlords can't pick admin statuses.
-      if (current.status === 'flagged' || !LANDLORD_SETTABLE_STATUSES.includes(nextBody.status)) {
+      if (current.pilot_status === 'requested' || current.status === 'flagged' || !LANDLORD_SETTABLE_STATUSES.includes(nextBody.status)) {
         delete nextBody.status
-      } else if (nextBody.status === 'active' && current.status !== 'active' && !(await hasSuccessfulListingPayment(req.params.id))) {
+      } else if (nextBody.status === 'active' && current.status !== 'active' && !(await hasPublicationAccess(req.params.id))) {
         nextBody.status = 'pending'
       }
     }
@@ -265,7 +278,8 @@ export async function updateListing(req: AuthRequest, res: Response) {
     )
     if (!listing) return res.status(409).json({ message: 'Listing changed. Refresh and try again.' })
     res.json(listing)
-  } catch {
+  } catch (err: any) {
+    if (err.name === 'ValidationError') return res.status(400).json({ message: 'Check the rent, fees, location and room details.' })
     res.status(500).json({ message: 'Server error' })
   }
 }
@@ -274,6 +288,9 @@ export async function deleteListing(req: AuthRequest, res: Response) {
   try {
     if (await Reservation.exists({ listing_id: req.params.id, landlord_id: req.user!.id, status: { $in: ['held', 'processing'] } })) {
       return res.status(409).json({ message: 'Resolve existing reservations before deleting this listing.' })
+    }
+    if (await Payment.exists({ listing_id: req.params.id, user_id: req.user!.id, status: 'pending' })) {
+      return res.status(409).json({ message: 'Resolve the pending checkout before deleting.' })
     }
     await Listing.findOneAndDelete({ _id: req.params.id, landlord_id: req.user!.id })
     res.json({ message: 'Listing deleted' })
@@ -301,7 +318,7 @@ export async function confirmAvailability(req: AuthRequest, res: Response) {
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
 
     const update: any = { availability_confirmed_at: new Date() }
-    if (listing.status !== 'flagged' && (listing.status === 'active' || await hasSuccessfulListingPayment(listing._id))) {
+    if (listing.status !== 'flagged' && (listing.status === 'active' || await hasPublicationAccess(listing._id))) {
       const issue = await publicationError(listing)
       if (issue) return res.status(400).json({ message: issue })
       update.status = 'active'
