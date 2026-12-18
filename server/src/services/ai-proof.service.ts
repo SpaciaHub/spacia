@@ -25,15 +25,6 @@ const PROOF_LABELS: Record<string, string> = {
   meter: 'meter/power setup',
 }
 
-const AMENITY_HINTS: Record<string, string[]> = {
-  generator: ['generator', 'power generator'],
-  wifi: ['router', 'wifi router', 'internet router'],
-  'running water': ['tap', 'sink', 'shower', 'water source'],
-  cctv: ['cctv', 'security camera'],
-  security: ['gate', 'security post', 'guard', 'compound entrance'],
-  parking: ['parking', 'car park', 'driveway'],
-}
-
 function clampScore(score: number) {
   return Math.max(0, Math.min(100, Math.round(score)))
 }
@@ -44,53 +35,12 @@ function statusFromScore(score: number): ProofStatus {
   return 'fail'
 }
 
-function normalize(item: string) {
-  return item.trim().toLowerCase()
-}
-
-function fallbackAnalysis(listing: any, reason?: string): AiProofResult {
-  const photos = Array.isArray(listing.photos) ? listing.photos : []
-  const detected = Object.entries(listing.room_proof ?? {})
-    .filter(([, value]) => Boolean(value))
-    .map(([key]) => PROOF_LABELS[key] ?? key)
-  const claimedProof = Object.keys(PROOF_LABELS)
-  const missing = claimedProof
-    .filter((key) => !Boolean(listing.room_proof?.[key]))
-    .map((key) => PROOF_LABELS[key])
-  const amenities = (listing.amenities ?? []).map(normalize)
-  const matchedAmenities = amenities.filter((amenity: string) => {
-    const hints = AMENITY_HINTS[amenity] ?? [amenity]
-    return detected.some((item) => hints.some((hint) => item.includes(hint)))
-  })
-  const unverifiedAmenities = amenities.filter((amenity: string) => !matchedAmenities.includes(amenity))
-  const warnings: string[] = []
-
-  if (photos.length < 5) warnings.push('Fewer than 5 listing photos uploaded')
-  if (missing.includes('bathroom')) warnings.push('Bathroom proof is missing')
-  if (missing.includes('compound/entrance')) warnings.push('Entrance or compound proof is missing')
-  if (unverifiedAmenities.length) warnings.push(`${unverifiedAmenities.length} claimed amenity signal${unverifiedAmenities.length === 1 ? '' : 's'} need admin review`)
-  if (reason) warnings.push(reason)
-
-  const score = clampScore(
-    20 +
-    Math.min(30, photos.length * 6) +
-    detected.length * 7 -
-    unverifiedAmenities.length * 4 -
-    warnings.length * 3
-  )
-
+// An upload count or a lister's checklist is not evidence of what is in the images.
+function manualReview(): AiProofResult {
   return {
-    score,
-    status: statusFromScore(score),
-    provider: 'heuristic',
-    detected,
-    missing,
-    matched_amenities: matchedAmenities,
-    unverified_amenities: unverifiedAmenities,
-    warnings,
-    summary: photos.length
-      ? `Checked ${photos.length} photo${photos.length === 1 ? '' : 's'} against listing proof claims. ${detected.length}/6 proof areas are marked as shown.`
-      : 'No listing photos were available for AI proof analysis.',
+    score: 0, status: 'review', provider: 'heuristic',
+    detected: [], missing: [], matched_amenities: [], unverified_amenities: [], warnings: [],
+    summary: 'Photo analysis unavailable. Review photos manually.',
     analyzed_at: new Date(),
   }
 }
@@ -109,7 +59,7 @@ async function openAiAnalysis(listing: any): Promise<AiProofResult | null> {
   if (!apiKey) return null
 
   const photos = (listing.photos ?? []).slice(0, 8)
-  if (!photos.length) return fallbackAnalysis(listing, 'Vision model skipped because no photos were uploaded')
+  if (!photos.length) return null
 
   const claimedProof = Object.entries(listing.room_proof ?? {})
     .filter(([, value]) => Boolean(value))
@@ -117,7 +67,7 @@ async function openAiAnalysis(listing: any): Promise<AiProofResult | null> {
   const amenities = listing.amenities ?? []
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
+    method: 'POST', signal: AbortSignal.timeout(10000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
@@ -148,14 +98,13 @@ async function openAiAnalysis(listing: any): Promise<AiProofResult | null> {
     }),
   })
 
-  if (!response.ok) {
-    const body = await response.text().catch(() => '')
-    throw new Error(`Vision provider failed: ${response.status} ${body.slice(0, 160)}`)
-  }
+  if (!response.ok) return null
 
   const data = await response.json() as any
   const parsed = safeJson(data.choices?.[0]?.message?.content ?? '{}')
-  const score = clampScore(Number(parsed.score ?? 0))
+  if (!Number.isFinite(parsed?.score) || parsed.score < 0 || parsed.score > 100 ||
+      !Array.isArray(parsed.detected) || !Array.isArray(parsed.warnings)) return null
+  const score = clampScore(parsed.score)
 
   return {
     score,
@@ -178,35 +127,27 @@ export async function analyzeUploadedPhotos(photos: string[], context: any = {})
     amenities: context.amenities ?? [],
   }
 
-  let result: AiProofResult
   try {
-    result = await openAiAnalysis(listingLike) ?? fallbackAnalysis(listingLike)
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : 'Vision provider failed'
-    result = fallbackAnalysis(listingLike, reason)
+    return await openAiAnalysis(listingLike) ?? manualReview()
+  } catch {
+    return manualReview()
   }
-
-  return result
 }
 
 export async function analyzeListingMedia(listingId: string) {
   const listing = await Listing.findById(listingId)
   if (!listing) return null
 
-  let result: AiProofResult
-  try {
-    result = await analyzeUploadedPhotos(listing.photos ?? [], {
-      room_proof: listing.room_proof,
-      amenities: listing.amenities,
-    })
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : 'Vision provider failed'
-    result = fallbackAnalysis(listing.toObject(), reason)
-  }
+  const result = await analyzeUploadedPhotos(listing.photos ?? [], {
+    room_proof: listing.room_proof,
+    amenities: listing.amenities,
+  })
+  // A temporary outage must not overwrite a completed assessment.
+  if (result.provider === 'heuristic' && listing.ai_proof?.provider === 'openai') return listing
 
   return Listing.findOneAndUpdate(
     { _id: listing._id, photos: listing.photos, updatedAt: listing.updatedAt },
-    { ai_proof: result, ...(result.status === 'fail' ? { suspicious: true } : {}) },
+    { ai_proof: result, ...(result.provider === 'openai' && result.status === 'fail' ? { suspicious: true } : {}) },
     { new: true }
   )
 }

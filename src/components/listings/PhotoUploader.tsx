@@ -17,21 +17,28 @@ export default function PhotoUploader({ value, onChange }: Props) {
   const [aiProof, setAiProof] = useState<AiProofResult | null>(null)
 
   async function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return
+    if (uploading || !files || files.length === 0) return
+    if (files.length > 20 || Array.from(files).some(f => f.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))) {
+      setError('Select up to 20 JPEG, PNG or WebP images, 10 MB each.')
+      if (inputRef.current) inputRef.current.value = ''
+      return
+    }
     setError('')
     setUploading(true)
     try {
       const { urls, ai_proof } = await api.upload.photos(Array.from(files))
       onChange([...value, ...urls])
-      if (ai_proof) setAiProof(ai_proof)
+      setAiProof(ai_proof?.provider === 'openai' ? ai_proof : null)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
+      if (inputRef.current) inputRef.current.value = ''
       setUploading(false)
     }
   }
 
   function removePhoto(url: string) {
+    setAiProof(null)
     onChange(value.filter((u) => u !== url))
   }
 
@@ -50,6 +57,8 @@ export default function PhotoUploader({ value, onChange }: Props) {
               <Image src={url} alt="" fill sizes="180px" className="object-cover" />
               <button
                 type="button"
+                disabled={uploading}
+                aria-label="Remove photo"
                 onClick={() => removePhoto(url)}
                 className="absolute top-1.5 right-1.5 w-6 h-6 bg-zinc-900/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity border border-zinc-700"
               >
@@ -119,6 +128,7 @@ export default function PhotoUploader({ value, onChange }: Props) {
 
       <input
         ref={inputRef}
+        disabled={uploading}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         multiple

@@ -197,8 +197,8 @@ function AdminListingsContent() {
                     {listing.is_demo && <span className="db-tag wait">Demo</span>}
                     {listing.suspicious && <span className="db-tag bad">Suspicious</span>}
                     {ai && (
-                      <span className={`db-tag ${ai.status === 'pass' ? 'ok' : ai.status === 'fail' ? 'bad' : 'wait'}`} title={ai.summary}>
-                        AI {ai.score}
+                      <span className={`db-tag ${ai.status === 'pass' ? 'ok' : ai.status === 'fail' ? 'bad' : 'wait'}`} title={ai.provider === 'openai' ? ai.summary : 'Review photos manually'}>
+                        {ai.provider === 'openai' ? 'AI ' + ai.score : 'Manual review'}
                       </span>
                     )}
                   </span>

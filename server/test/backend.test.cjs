@@ -384,6 +384,24 @@ test('reservation transactions, charge callbacks, publication and signup', {
     assert.equal(first.pilot_status, 'requested')
     assert.equal(first.lister_type, 'agent')
     const bid = '/listings/' + first._id
+    const aiKey = process.env.OPENAI_API_KEY
+    const savedFetch = global.fetch
+    try {
+      process.env.OPENAI_API_KEY = 'test-only'
+      global.fetch = async () => new Response('provider internal detail', { status: 429 })
+      const reviewPath = '/admin' + bid + '/analyze-proof'
+      const fallback = await request(reviewer, reviewPath, 'POST')
+      assert.equal(fallback.ai_proof.status, 'review')
+      assert.equal(fallback.suspicious, false)
+      assert.deepEqual(fallback.ai_proof.detected, [])
+      assert.ok(!JSON.stringify(fallback).includes('provider internal detail'))
+      global.fetch = async () => Response.json({ choices: [{ message: { content: '{}' } }] })
+      assert.equal((await request(reviewer, reviewPath, 'POST')).suspicious, false)
+    } finally {
+      global.fetch = savedFetch
+      if (aiKey === undefined) delete process.env.OPENAI_API_KEY
+      else process.env.OPENAI_API_KEY = aiKey
+    }
     await request(visitor, bid, 'GET', undefined, 404)
     const approve = (p, who = reviewer, decision = 'approved', updatedAt = p.updatedAt) =>
       request(who, '/admin/listings/' + p._id + '/pilot', 'PATCH', { decision, updatedAt }, null)

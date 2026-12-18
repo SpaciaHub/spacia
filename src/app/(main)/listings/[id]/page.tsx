@@ -848,7 +848,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <SignalList title="In its favour" tone="good" items={proofRank.reasons.length ? proofRank.reasons : ['Basic listing details available']} />
                 <SignalList title="Worth checking" tone="warn" items={proofRank.warnings.length ? proofRank.warnings : ['No major caution signals right now']} />
               </div>
-              {listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' && (
+              {listing.ai_proof?.provider === 'openai' && listing.ai_proof.status !== 'not_run' && (
                 <p className="mt-6 border-t border-line pt-4 text-sm leading-6 text-ink-muted">
                   <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink">Photo check {listing.ai_proof.score}/100</span>
                   {listing.ai_proof.summary ? ` · ${listing.ai_proof.summary}` : ''}
