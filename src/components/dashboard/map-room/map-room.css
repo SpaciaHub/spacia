@@ -24,12 +24,8 @@
 .mr-skel::before { content: ''; display: block; width: 60%; height: 12px; margin-top: 24px; border-radius: 6px; background: var(--sp-paper-2); animation: mr-pulse 1.4s ease-in-out infinite; }
 @keyframes mr-pulse { 50% { opacity: .45; } }
 
-/* The dashboard's section links, as one ruled row above the map. */
-.mr-nav { position: relative; z-index: 6; padding: 14px clamp(20px, 3vw, 40px) 0; background: var(--sp-paper); border-bottom: 1px solid var(--sp-line); }
-.mr-nav .db-nav { display: flex; margin-top: 0; border-bottom: 0; }
-
 /* The map fills the rest of the screen; pins, labels and the popover float over it. */
-.mr-map { position: relative; height: calc(100svh - 68px - 45px); min-height: 600px; overflow: hidden; background: var(--sp-paper-2); }
+.mr-map { position: relative; height: calc(100svh - 68px); min-height: 600px; overflow: hidden; background: var(--sp-paper-2); }
 .mr-gl { position: absolute; inset: 0; }
 .mr-gl .maplibregl-ctrl-attrib { font-size: 11px; }
 .mr-overlay { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
@@ -53,7 +49,7 @@
 .mr-legend .mr-dot { width: 18px; height: 18px; box-shadow: none; color: var(--sp-ink-muted); }
 
 /* The list beside the map. */
-.mr-panel { position: absolute; z-index: 5; top: calc(45px + 20px); left: 20px; bottom: 20px; width: 380px; display: flex; flex-direction: column; box-sizing: border-box; padding: 22px 22px 18px; border-radius: 20px; background: var(--sp-paper); border: 1px solid var(--sp-line); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.mr-panel { position: absolute; z-index: 5; top: 20px; left: 20px; bottom: 20px; width: 380px; display: flex; flex-direction: column; box-sizing: border-box; padding: 22px 22px 18px; border-radius: 20px; background: var(--sp-paper); border: 1px solid var(--sp-line); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
 .mr-panel-list { flex: 1; min-height: 0; overflow-y: auto; margin: 14px -10px 0; padding: 0 10px; overscroll-behavior: contain; }
 .mr-item { display: flex; width: 100%; align-items: center; gap: 12px; padding: 10px; margin: 0 -10px; border: 0; border-radius: 10px; background: none; color: var(--sp-ink); text-align: left; cursor: pointer; font: inherit; }
 .mr-item:hover, .mr-item[aria-pressed='true'] { background: var(--sp-paper-2); }
@@ -72,7 +68,6 @@
   .mr-legend { left: 12px; bottom: 12px; max-width: calc(100% - 80px); }
 }
 @media (max-width: 767px) {
-  .mr-nav { padding-top: 12px; }
   .mr-map-top { top: 12px; right: 12px; }
   .mr-pop { display: flex; width: 270px; height: 86px; }
   .mr-pop img, .mr-pop .ph { width: 86px; height: 86px; flex-shrink: 0; }

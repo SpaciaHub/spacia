@@ -71,6 +71,8 @@ export default function PinPicker({
       created = m
       m.touchZoomRotate.disableRotation()
       m.addControl(new loaded.NavigationControl({ showCompass: false }), 'bottom-right')
+      // The map is small, so its credits start folded behind their (i) button.
+      m.once('idle', () => el.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
       m.on('click', (e) => latest.current.choose({ lat: e.lngLat.lat, lng: e.lngLat.lng }))
       setMap(m)
     })
@@ -144,7 +146,7 @@ export default function PinPicker({
       <p className="mb-3 text-xs text-zinc-500">
         Tap the building&rsquo;s entrance on the map, then drag the pin to fine-tune. Students see the exact spot on their map.
       </p>
-      <div ref={holder} className="h-64 w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 sm:h-72" />
+      <div ref={holder} className="sp-map h-64 w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 sm:h-72" />
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <button type="button" onClick={locate} disabled={locating} className="rounded-lg border border-zinc-700 px-3 py-2 text-zinc-200 transition-colors hover:border-zinc-500 disabled:opacity-60">
           {locating ? 'Finding you…' : 'Use my current location'}

@@ -31,8 +31,7 @@ function roleLabel(role?: string) {
   return 'Dashboard'
 }
 
-// The dashboard's section links. Exported so the Map room home can show the same row.
-export function DashboardNav({ className }: { className?: string }) {
+export default function DashboardShell({ title, description, eyebrow, actions, children }: DashboardShellProps) {
   const pathname = usePathname()
   const { user } = useAuth()
   const isStudent = user?.role === 'student'
@@ -69,23 +68,6 @@ export function DashboardNav({ className }: { className?: string }) {
   }
 
   return (
-    <nav aria-label="Dashboard" className={`db-nav no-scrollbar${className ? ` ${className}` : ''}`}>
-      {navItems.map((item) => {
-        const active = isActive(item)
-        return (
-          <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={active ? 'on' : undefined}>
-            {item.label}
-          </Link>
-        )
-      })}
-    </nav>
-  )
-}
-
-export default function DashboardShell({ title, description, eyebrow, actions, children }: DashboardShellProps) {
-  const { user } = useAuth()
-
-  return (
     <div className="db">
       <div className="db-roof" aria-hidden="true">
         <svg className="d" viewBox="0 0 1440 140" preserveAspectRatio="none">
@@ -109,7 +91,16 @@ export default function DashboardShell({ title, description, eyebrow, actions, c
           {actions ? <div className="db-actions">{actions}</div> : null}
         </header>
 
-        <DashboardNav />
+        <nav aria-label="Dashboard" className="db-nav no-scrollbar">
+          {navItems.map((item) => {
+            const active = isActive(item)
+            return (
+              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={active ? 'on' : undefined}>
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
 
         <div className="db-body">{children}</div>
       </div>

@@ -46,7 +46,8 @@ export default function AppHeader() {
   }, [pathname])
 
   const lister = user?.role === 'landlord' || user?.role === 'agent'
-  const hasSectionNav = ['/dashboard', '/dashboard/listings', '/dashboard/saved', '/dashboard/secured', '/dashboard/viewings', '/messages'].includes(pathname)
+  // Pages with their own section row skip those links here. The map dashboard has no row, so it keeps them.
+  const hasSectionNav = ['/dashboard/listings', '/dashboard/saved', '/dashboard/secured', '/dashboard/viewings', '/messages'].includes(pathname)
   const links: NavLink[] = [
     ['/listings', 'Rooms'],
     ['/schools', 'Schools'],

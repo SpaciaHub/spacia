@@ -407,3 +407,12 @@ body.light .invert {
 .glow-emerald {
   animation: glow-pulse 2.5s ease-in-out infinite;
 }
+
+/* Map controls in Spacia's colours; MapLibre ships them white. */
+.sp-map .maplibregl-ctrl-group { background: var(--sp-paper); }
+.sp-map .maplibregl-ctrl-group:not(:empty) { box-shadow: 0 0 0 1px var(--sp-line); }
+.sp-map .maplibregl-ctrl-group button + button { border-top-color: var(--sp-line); }
+.sp-map .maplibregl-ctrl-attrib.maplibregl-compact { background-color: var(--sp-paper); color: color-mix(in srgb, var(--sp-ink) 70%, transparent); box-shadow: 0 0 0 1px var(--sp-line); }
+.sp-map .maplibregl-ctrl-attrib a { color: inherit; }
+html:not(.light) .sp-map .maplibregl-ctrl-icon,
+html:not(.light) .sp-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
