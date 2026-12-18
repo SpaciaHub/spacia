@@ -3,6 +3,7 @@ import express, { NextFunction, Request, Response } from 'express'
 import cors from 'cors'
 import rateLimit from 'express-rate-limit'
 import mongoose from 'mongoose'
+import { emailConfigIssues } from './services/email.service'
 import { connectDB } from './config/db'
 import { stripMongoOperators } from './middleware/sanitize'
 import authRoutes from './routes/auth.routes'
@@ -114,8 +115,7 @@ app.use('/api/payout', payoutRoutes)
 
 app.get('/api/health', (_, res) => {
   const db = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
-  const email = Boolean(process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim() &&
-    !process.env.EMAIL_FROM.endsWith('@resend.dev') && process.env.CLIENT_URL?.startsWith('https://'))
+  const email = emailConfigIssues().length === 0
   const photos = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'].every(key => process.env[key]?.trim())
   res.status(db === 'connected' ? 200 : 503).json({
     status: db === 'connected' ? 'ok' : 'degraded', db, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12),

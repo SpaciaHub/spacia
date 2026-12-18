@@ -31,6 +31,16 @@ process.env.PAYSTACK_SECRET_KEY = randomUUID()
 process.env.JWT_SECRET = randomUUID()
 global.fetch = async () => { throw new Error('Unexpected network access') }
 
+test('production email checks catch test senders and invalid link origins', t => {
+  const { emailConfigIssues } = require('../src/services/email.service')
+  const original = process.env
+  process.env = { ...original, EMAIL_FROM: 'Spacia <onboarding@resend.dev>', CLIENT_URL: 'http://localhost:3001', RESEND_API_KEY: '' }
+  t.after(() => { process.env = original })
+  assert.deepEqual(emailConfigIssues(), ['RESEND_API_KEY', 'EMAIL_FROM', 'CLIENT_URL'])
+  Object.assign(process.env, { RESEND_API_KEY: 're_' + randomUUID(), CLIENT_URL: 'https://spacia.life,https://www.spacia.life', EMAIL_FROM: 'Spacia <mail@spacia.life>' })
+  assert.deepEqual(emailConfigIssues(), [])
+})
+
 test('minimum distinct media and public signup guards', async () => {
   assert.ok(enoughPhotos(photos))
   assert.equal(enoughPhotos([...photos.slice(0, 4), photos[0] + '?copy=1']), false)
@@ -98,7 +108,7 @@ test('reservation transactions, charge callbacks, publication and signup', {
   } finally { await client.close() }
   await mongoose.connect(uri)
   await Promise.all([User.init(), Listing.init(), Payment.init(), Reservation.init()])
-  t.mock.method(require('../src/services/email.service'), 'sendVerificationEmail', async () => {})
+  const mailer = t.mock.method(require('../src/services/email.service'), 'sendVerificationEmail', async () => {})
   const student = account('student')
   const signup = response()
   delete process.env.JWT_SECRET
@@ -108,6 +118,18 @@ test('reservation transactions, charge callbacks, publication and signup', {
   process.env.JWT_SECRET = randomUUID()
   await auth.signup({ body: student }, signup)
   assert.equal(signup.code, 201)
+  assert.equal(signup.data.verification_email, 'accepted')
+  const retryAccount = account('agent')
+  mailer.mock.mockImplementationOnce(async () => { throw new Error('test rejection') })
+  const retry = response()
+  await auth.signup({ body: retryAccount }, retry)
+  assert.equal(retry.code, 201)
+  assert.equal(retry.data.verification_email, 'unconfirmed')
+  assert.ok(retry.data.token)
+  mailer.mock.mockImplementationOnce(async () => { throw new Error('test rejection') })
+  assert.equal((await auth.resendVerification({ user: retry.data.user }, response())).code, 503)
+  assert.equal((await auth.resendVerification({ user: retry.data.user }, response())).code, 200)
+  assert.equal(await User.countDocuments({ email: retryAccount.email }), 1)
   const login = response()
   await auth.login({ body: student }, login)
   assert.ok(login.data.token)

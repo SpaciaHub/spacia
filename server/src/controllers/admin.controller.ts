@@ -9,7 +9,7 @@ import { AuthRequest } from '../middleware/auth'
 import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
 import { seedPilotListings } from '../utils/pilotSeed'
 import { analyzeListingMedia } from '../services/ai-proof.service'
-import { notifyAccount } from '../services/email.service'
+import { emailConfigIssues, notifyAccount } from '../services/email.service'
 import { listingCheckoutReady, paymentMode as currentMode } from '../services/paystack'
 import mongoose from 'mongoose'
 import PilotWaiver, { FIRST_LISTING } from '../models/PilotWaiver'
@@ -113,7 +113,8 @@ export async function getLaunchReadiness(req: Request, res: Response) {
 
     const freePilot = !await PilotWaiver.exists({})
     const settings = ['CLIENT_URL', 'RESEND_API_KEY', 'EMAIL_FROM', ...(!freePilot ? ['YOUVERIFY_API_KEY'] : []), 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']
-    const missing = settings.filter(k => !process.env[k]?.trim())
+    const emailIssues = emailConfigIssues()
+    const missing = settings.filter(k => !process.env[k]?.trim() || emailIssues.includes(k))
     const checks = [
       {
         key: 'listing_supply',
@@ -186,7 +187,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
         label: 'Agent onboarding configuration',
         value: settings.length - missing.length, target: settings.length,
         status: missing.length ? 'fail' : 'pass',
-        detail: missing.length ? 'Missing: ' + missing.join(', ') : 'Settings present. Test delivery, identity checks and photo uploads before launch.',
+        detail: missing.length ? 'Missing or invalid: ' + missing.join(', ') : 'Settings present. Test delivery, identity checks and photo uploads before launch.',
       },
     ]
 

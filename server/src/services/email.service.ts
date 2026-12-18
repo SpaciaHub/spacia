@@ -1,13 +1,32 @@
 import { Resend } from 'resend'
 import User from '../models/User'
 
-async function deliver(message: { from: string; to: string; subject: string; html: string }) {
-  const result = await new Resend(process.env.RESEND_API_KEY).emails.send(message)
-  if (result.error) throw new Error('Email provider rejected delivery')
+import { clientUrl as CLIENT_URL } from './paystack'
+
+function FROM() {
+  const value = process.env.EMAIL_FROM?.trim() || ''
+  return value.match(/^[^<>\r\n]*<([^<>]+)>$/)?.[1] || value
 }
 
-const FROM = () => process.env.EMAIL_FROM || 'onboarding@resend.dev'
-import { clientUrl as CLIENT_URL } from './paystack'
+export function emailConfigIssues() {
+  const issues: string[] = []
+  if (!process.env.RESEND_API_KEY?.trim().startsWith('re_')) issues.push('RESEND_API_KEY')
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(FROM()) || /@resend\.dev$/i.test(FROM())) issues.push('EMAIL_FROM')
+  try {
+    const url = new URL(CLIENT_URL())
+    if (url.protocol !== 'https:' || url.origin !== CLIENT_URL()) issues.push('CLIENT_URL')
+  } catch { issues.push('CLIENT_URL') }
+  return issues
+}
+
+async function deliver(message: { from: string; to: string; subject: string; html: string }) {
+  if (process.env.NODE_ENV === 'production' && emailConfigIssues().length) {
+    throw new Error('Check email settings in launch readiness')
+  }
+  const provider = new Resend(process.env.RESEND_API_KEY?.trim())
+  const result = await provider.emails.send(message)
+  if (result.error || !result.data?.id) throw new Error('Email provider did not accept delivery')
+}
 
 // User-supplied text (names, titles, addresses) must never be read as HTML in our emails.
 function esc(value: unknown) {
@@ -67,7 +86,8 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
   })
 }
 
-export async function sendWelcomeEmail(email: string, name: string) {
+export async function sendWelcomeEmail(email: string, name: string, role: string) {
+  const lister = role === 'agent' || role === 'landlord'
   name = esc(name)
   await deliver({
     from: `Spacia <${FROM()}>`,
@@ -78,10 +98,10 @@ export async function sendWelcomeEmail(email: string, name: string) {
         <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>
         <h2 style="font-size:18px;font-weight:600;margin:24px 0 8px;">You're in, ${name.split(' ')[0]}! 🎉</h2>
         <p style="color:#a1a1aa;font-size:14px;margin:0 0 24px;">
-          Your email is verified. Start browsing student accommodation near your university.
+          Your email is verified. ${lister ? 'Complete your identity check to list your first room.' : 'Start browsing student accommodation near your university.'}
         </p>
-        <a href="${CLIENT_URL()}/listings" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;">
-          Browse listings
+        <a href="${CLIENT_URL()}${lister ? '/dashboard/verify' : '/listings'}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;">
+          ${lister ? 'Continue verification' : 'Browse listings'}
         </a>
       </div>
     `,

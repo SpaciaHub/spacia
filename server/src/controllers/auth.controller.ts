@@ -17,6 +17,21 @@ function signToken(id: string, role: string, email: string, version = 0) {
   return jwt.sign({ id, role, email, version }, process.env.JWT_SECRET!, { expiresIn: '7d' })
 }
 
+async function attemptVerificationEmail(email: string, name: string, token: string) {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      sendVerificationEmail(email, name, token).then(() => 'accepted'),
+      new Promise<string>(resolve => { timer = setTimeout(() => resolve('unconfirmed'), 6000) }),
+    ])
+  } catch {
+    console.warn('[email] verification not sent')
+    return 'unconfirmed'
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function signup(req: Request, res: Response) {
   try {
     const { full_name, phone, password, role, university, level, business_name } = req.body
@@ -51,10 +66,9 @@ export async function signup(req: Request, res: Response) {
       email_verification_token, email_verification_expires: new Date(Date.now() + 86400000),
     })
 
-    // Send verification email (non-blocking)
-    sendVerificationEmail(email, full_name, email_verification_token).catch(() => console.warn('[email] verification not sent'))
-
-    res.status(201).json({ token, user: { id: user.id, full_name, email, role } })
+    // Account creation has committed. A provider timeout must not prompt a second signup.
+    const verification_email = await attemptVerificationEmail(email, full_name, email_verification_token)
+    res.status(201).json({ token, user: { id: user.id, full_name, email, role }, verification_email })
   } catch (err) {
     if ((err as { code?: number }).code === 11000) return res.status(409).json({ message: 'Email already in use' })
     console.error('[auth] signup failed')
@@ -74,7 +88,7 @@ export async function verifyEmail(req: Request, res: Response) {
     }, { $set: { email_verified: true }, $unset: { email_verification_token: 1, email_verification_expires: 1 } })
     if (!user) return res.status(400).json({ message: 'Invalid or expired link' })
 
-    sendWelcomeEmail(user.email, user.full_name).catch(() => {})
+    sendWelcomeEmail(user.email, user.full_name, user.role).catch(() => {})
 
     res.json({ message: 'Email verified' })
   } catch {
@@ -92,12 +106,10 @@ export async function resendVerification(req: AuthRequest, res: Response) {
       { email_verification_token: token, email_verification_expires: new Date(Date.now() + 86400000) })
     if (!update.matchedCount) return res.status(409).json({ message: 'Email verification changed. Please refresh.' })
   }
-  try {
-    await sendVerificationEmail(user.email, user.full_name, token)
-    return res.json({ message: 'Check your email for a verification link.' })
-  } catch {
-    return res.status(503).json({ message: 'We could not send the email. Try again later.' })
+  if (await attemptVerificationEmail(user.email, user.full_name, token) !== 'accepted') {
+    return res.status(503).json({ message: 'We could not confirm sending. Please try again later.' })
   }
+  return res.json({ message: 'Check your email for a verification link.' })
 }
 
 export async function login(req: Request, res: Response) {
