@@ -6,10 +6,9 @@ import { useAuth } from '@/context/AuthContext'
 import { useTabData } from '@/lib/useTabData'
 import { api } from '@/lib/api'
 
-// Data for the trial dashboard layouts (Split view, Map room). It reads the same tab data as the
-// roofline overview, so nothing new is stored. One extra read fills in walking minutes and prices for
-// viewed rooms the student hasn't saved: the public listings search, which, unlike opening a
-// listing, doesn't count as a view.
+// Data for the dashboard home (Map room). It reads the same tab data as the other dashboard pages.
+// One extra read fills in walking minutes, prices and map pins for viewed rooms the student hasn't saved:
+// the public listings search, which, unlike opening a listing, doesn't count as a view.
 
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'suspended'
 
@@ -21,6 +20,7 @@ export interface Place {
   price_per_year?: number
   total_move_in_cost?: number
   distance_minutes?: number
+  location?: { lat: number; lng: number } | null
   nearest_gate?: string
   nearest_university?: string
   has_360_tour?: boolean
@@ -68,14 +68,6 @@ export interface PlacePin {
   requests: number
 }
 
-export const TYPE_LABELS: Record<string, string> = {
-  single_room: 'Single room',
-  self_contain: 'Self-contain',
-  mini_flat: 'Mini flat',
-  flat: 'Flat',
-  shared_room: 'Shared room',
-}
-
 export function money(value = 0) {
   return `₦${Math.round(value).toLocaleString('en-NG')}`
 }
@@ -93,15 +85,6 @@ export function areaOf(address?: string) {
 
 const LAGOS = 'Africa/Lagos'
 
-export function dayParts(value: string) {
-  const date = new Date(value)
-  return {
-    day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: LAGOS }).format(date),
-    weekday: new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: LAGOS }).format(date),
-    time: new Intl.DateTimeFormat('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: LAGOS }).format(date),
-  }
-}
-
 export function formatWhen(value: string, now: number) {
   // "Friday at 11:00 AM" within the week, otherwise "Fri 18 Dec at 11:00 AM".
   const date = new Date(value)
@@ -111,14 +94,6 @@ export function formatWhen(value: string, now: number) {
     ? new Intl.DateTimeFormat('en-NG', { weekday: 'long', timeZone: LAGOS }).format(date)
     : new Intl.DateTimeFormat('en-NG', { weekday: 'short', day: 'numeric', month: 'short', timeZone: LAGOS }).format(date)
   return `${day} at ${time}`
-}
-
-export function ago(value?: string) {
-  if (!value) return ''
-  const mins = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000))
-  if (mins < 60) return `${mins || 1}m`
-  if (mins < 60 * 24) return `${Math.round(mins / 60)}h`
-  return new Intl.DateTimeFormat('en-NG', { weekday: 'short' }).format(new Date(value))
 }
 
 export function isStale(place: Place) {
@@ -151,6 +126,7 @@ export function useOverview() {
         .sort((a, b) => new Date(a.requested_date).getTime() - new Date(b.requested_date).getTime()),
     [viewings, now]
   )
+  const reviewable = useMemo(() => viewings.filter((v) => v.can_review && v.listing_id?._id), [viewings])
   const held = useMemo(() => reservations.filter((r) => r.status === 'held'), [reservations])
   const heldTotal = held.reduce((sum, r) => sum + (r.deposit_amount || 0), 0)
 
@@ -229,6 +205,7 @@ export function useOverview() {
     upcoming,
     pending: upcoming.filter((v) => v.status === 'pending'),
     next: upcoming[0],
+    reviewable,
     saved: saved.map((p) => places.get(p._id) || p),
     listings,
     conversations,
@@ -241,11 +218,3 @@ export function useOverview() {
 }
 
 export type Overview = ReturnType<typeof useOverview>
-
-export function otherParty(c: ConversationItem, isStudent: boolean) {
-  return (isStudent ? c.landlord_id?.full_name : c.student_id?.full_name) || c.listing_id?.title || 'Conversation'
-}
-
-export function lastMessage(c: ConversationItem) {
-  return c.messages?.[c.messages.length - 1]
-}

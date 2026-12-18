@@ -3,94 +3,20 @@ import Listing from '../models/Listing'
 import Reservation from '../models/Reservation'
 import User from '../models/User'
 import mongoose from 'mongoose'
-import { randomUUID } from 'crypto'
 import { publicationError } from '../services/publication'
 import { startPayout, startRefund, settle, settlementResult, retryAt } from '../services/settlement'
 import { AuthRequest } from '../middleware/auth'
 
-import { clientUrl, fetchSuccessfulTransaction, paystackHeaders } from '../services/paystack'
+import { fetchSuccessfulTransaction } from '../services/paystack'
 
-// Money rules for "Secure this space" — percentages of the listing's annual rent,
-// so the deposit scales per listing. Tune these two numbers (fee must be < deposit).
-const SECURE_DEPOSIT_PCT = 2 // % of annual rent the student pays to secure (credited toward rent)
-const PLATFORM_FEE_PCT = 1   // % of annual rent Spacia keeps, taken from the deposit on release
-const HOLD_MINUTES = 15       // how long the unpaid hold is shown as live
-
-function roundToNaira(amount: number) {
-  return Math.max(0, Math.round(amount / 100) * 100) // nearest ₦100
+// Keep verification and refunds for outstanding checkouts. A successful charge
+// is not an escrow service, so the pilot must never initiate a new deposit.
+export function secureSpace(_req: AuthRequest, res: Response) {
+  return res.status(403).json({ message: 'Online deposits are unavailable. Request a viewing instead.' })
 }
+
 function depositFor(rent: number) {
-  return roundToNaira((rent || 0) * SECURE_DEPOSIT_PCT / 100)
-}
-function platformFeeFor(rent: number) {
-  return roundToNaira((rent || 0) * PLATFORM_FEE_PCT / 100)
-}
-
-// POST /reservations/secure  { listing_id }
-// Student starts securing a space: we create a pending reservation and a Paystack
-// checkout for the deposit. The room is NOT reserved yet — that happens only once
-// the deposit is actually paid (see verifyReservation), which is what makes two
-// students racing for the last room safe.
-export async function secureSpace(req: AuthRequest, res: Response) {
-  try {
-    if (req.user!.role !== 'student') {
-      return res.status(403).json({ message: 'Only students can secure a space' })
-    }
-
-    const { listing_id } = req.body
-    const listing = await Listing.findById(listing_id)
-    if (!listing) return res.status(404).json({ message: 'Listing not found' })
-    if (String(listing.landlord_id) === req.user!.id) {
-      return res.status(400).json({ message: 'You cannot secure your own listing' })
-    }
-    if (listing.status !== 'active' || listing.is_demo || await publicationError(listing)) {
-      return res.status(400).json({ message: 'This space is no longer available' })
-    }
-
-    const deposit = depositFor(listing.price_per_year)
-    const fee = platformFeeFor(listing.price_per_year)
-    if (deposit <= 0) {
-      return res.status(400).json({ message: 'This listing cannot be secured online yet' })
-    }
-
-    const reference = 'secure_' + randomUUID()
-    const callbackUrl = `${clientUrl()}/listings/${listing_id}?secure_ref=${reference}`
-
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
-      headers: paystackHeaders(),
-      body: JSON.stringify({
-        email: req.user!.email,
-        amount: deposit * 100, // Paystack works in kobo
-        reference,
-        metadata: { purpose: 'secure_space', listing_id, student_id: req.user!.id },
-        callback_url: callbackUrl,
-      }),
-    })
-
-    const data = await response.json() as any
-    if (!data.status) return res.status(400).json({ message: data.message || 'Could not start payment' })
-
-    await Reservation.create({
-      listing_id,
-      student_id: req.user!.id,
-      landlord_id: listing.landlord_id,
-      reference,
-      deposit_amount: deposit,
-      platform_fee: fee,
-      landlord_amount: Math.max(0, deposit - fee),
-      status: 'pending', reconcile_at: retryAt(),
-      expires_at: new Date(Date.now() + HOLD_MINUTES * 60 * 1000),
-    })
-
-    res.json({
-      authorization_url: data.data.authorization_url,
-      reference,
-      deposit_amount: deposit,
-    })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
+  return Math.max(0, Math.round((rent * 0.02) / 100) * 100)
 }
 
 // Applies a paid deposit exactly once, whether it arrives from the student's redirect or the
@@ -113,7 +39,10 @@ export async function finalizeReservationPayment(reference: string) {
       _id: current.listing_id, landlord_id: current.landlord_id, status: 'active',
       is_demo: { $ne: true }, rooms_available: { $gt: 0 },
     }).session(session)
-    if (listing && depositFor(listing.price_per_year) === current.deposit_amount &&
+    const alreadyHeld = await Reservation.exists({
+      listing_id: current.listing_id, student_id: current.student_id, status: 'held',
+    }).session(session)
+    if (!alreadyHeld && listing && depositFor(listing.price_per_year) === current.deposit_amount &&
         !await publicationError(listing, session)) {
       listing.rooms_available -= 1
       if (!listing.rooms_available) listing.status = 'rented'

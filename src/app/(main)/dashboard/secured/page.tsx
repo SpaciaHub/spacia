@@ -109,7 +109,7 @@ function StudentView() {
   if (reservations.length === 0) return (
     <div className="rp-empty">
       <p className="rp-empty-t">No secured spaces yet.</p>
-      <p className="rp-empty-s">Use Secure this space on a room to hold it with a refundable deposit. It counts toward your rent and stays with Spacia until you move in.</p>
+      <p className="rp-empty-s">Online deposits are unavailable. You can still arrange viewings.</p>
       <Link href="/listings" className="db-btn">Browse rooms</Link>
     </div>
   )
@@ -209,7 +209,7 @@ function ListerView() {
   if (reservations.length === 0) return (
     <div className="rp-empty">
       <p className="rp-empty-t">No secured rooms yet.</p>
-      <p className="rp-empty-s">When a student holds one of your rooms with a deposit, they show up here with their contact details.</p>
+      <p className="rp-empty-s">Student deposits are currently unavailable.</p>
     </div>
   )
 

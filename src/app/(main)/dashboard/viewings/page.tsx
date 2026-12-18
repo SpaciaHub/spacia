@@ -31,14 +31,14 @@ const STATUS: Record<Viewing['status'], { label: string; tone: string }> = {
 
 function when(value: string) {
   const d = new Date(value)
-  const day = d.toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short' })
-  const time = d.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true })
-  return `${day}, ${time}`
+  const day = d.toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short' })
+  const time = d.toLocaleTimeString('en-NG', { timeZone: 'Africa/Lagos', hour: 'numeric', minute: '2-digit', hour12: true })
+  return `${day}, ${time} WAT`
 }
 
 function ViewingsContent() {
   const { user } = useAuth()
-  const { data: viewings = [], isLoading: loading, mutate } = useTabData<Viewing[]>('viewings')
+  const { data: viewings = [], isLoading: loading, mutate, error: loadError } = useTabData<Viewing[]>('viewings', 20000)
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [now] = useState(() => Date.now())
@@ -81,14 +81,14 @@ function ViewingsContent() {
       description={description}
       actions={!isLandlord ? <Link href="/listings" className="db-btn">Find rooms</Link> : undefined}
     >
-      <RpNotice tone="bad">{error}</RpNotice>
+      <RpNotice tone="bad">{error || (loadError ? 'Could not refresh viewings. Check your connection.' : '')}</RpNotice>
       {loading ? (
         <div>{[1, 2, 3].map((n) => <div key={n} className="db-skel" aria-hidden="true" />)}</div>
-      ) : viewings.length === 0 ? (
+      ) : viewings.length === 0 ? loadError ? null : (
         <div className="rp-empty">
           <p className="rp-empty-t">No viewings yet.</p>
           <p className="rp-empty-s">
-            {isLandlord ? 'When a student asks to see one of your rooms, the request lands here.' : 'Open any room and choose Schedule viewing. You will see the reply here.'}
+            {isLandlord ? 'When a student asks to see one of your rooms, the request lands here.' : 'Open a room and choose Request a viewing. You will see the reply here.'}
           </p>
           {!isLandlord && <Link href="/listings" className="db-btn">Browse rooms</Link>}
         </div>
@@ -96,12 +96,12 @@ function ViewingsContent() {
         <>
           {pending.length > 0 && (
             <RpSection label={isLandlord ? 'Needs your reply' : 'Waiting for reply'} count={pending.length}>
-              {pending.map((v) => <ViewingRow key={v._id} viewing={v} isLandlord={isLandlord} updating={updating} onUpdate={updateStatus} />)}
+              {pending.map((v) => <ViewingRow key={v._id} viewing={v} now={now} isLandlord={isLandlord} updating={updating} onUpdate={updateStatus} />)}
             </RpSection>
           )}
           {others.length > 0 && (
             <RpSection label="Answered" count={others.length}>
-              {others.map((v) => <ViewingRow key={v._id} viewing={v} isLandlord={isLandlord} updating={updating} onUpdate={updateStatus} />)}
+              {others.map((v) => <ViewingRow key={v._id} viewing={v} now={now} isLandlord={isLandlord} updating={updating} onUpdate={updateStatus} />)}
             </RpSection>
           )}
         </>
@@ -110,16 +110,20 @@ function ViewingsContent() {
   )
 }
 
-function ViewingRow({ viewing, isLandlord, updating, onUpdate }: {
+function ViewingRow({ viewing, now, isLandlord, updating, onUpdate }: {
   viewing: Viewing
+  now: number
   isLandlord: boolean
   updating: string | null
   onUpdate: (id: string, status: string) => void
 }) {
   const listing = viewing.listing_id
+  if (!listing) return <p className="rp-item-s">{when(viewing.requested_date)} · Listing removed</p>
   const photo = listing?.photos?.[0]
   const status = STATUS[viewing.status] ?? { label: viewing.status, tone: '' }
   const busy = updating === viewing._id
+  const future = new Date(viewing.requested_date).getTime() > now
+  const canCancel = future && viewing.status === 'confirmed'
   const isPending = viewing.status === 'pending'
 
   return (
@@ -140,11 +144,12 @@ function ViewingRow({ viewing, isLandlord, updating, onUpdate }: {
           </p>
         )}
         {viewing.message && <p className="rp-item-q">&ldquo;{viewing.message}&rdquo;</p>}
-        {(isPending || (!isLandlord && viewing.can_review)) && (
+        {(isPending || canCancel || (!isLandlord && viewing.can_review)) && (
           <div className="rp-acts">
+            {canCancel && <button type="button" className="rp-act quiet" disabled={busy} onClick={() => onUpdate(viewing._id, 'cancelled')}>Cancel viewing</button>}
             {isPending && isLandlord && (
               <>
-                <button type="button" className="rp-act sig" disabled={busy} onClick={() => onUpdate(viewing._id, 'confirmed')}>{busy ? 'Saving…' : 'Confirm'}</button>
+                <button type="button" className="rp-act sig" disabled={busy || !future} onClick={() => onUpdate(viewing._id, 'confirmed')}>{busy ? 'Saving…' : 'Confirm'}</button>
                 <button type="button" className="rp-act quiet" disabled={busy} onClick={() => onUpdate(viewing._id, 'declined')}>Decline</button>
               </>
             )}

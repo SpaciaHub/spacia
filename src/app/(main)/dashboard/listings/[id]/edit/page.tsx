@@ -6,7 +6,9 @@ import { useRouter, useParams } from 'next/navigation'
 import { ChevronLeft, Trash2 } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
+import PinPicker from '@/components/listings/PinPicker'
 import dynamic from 'next/dynamic'
+import { insideNigeria, type LatLng } from '@/lib/campus-geo'
 import { api } from '@/lib/api'
 
 const PanoPreview = dynamic(() => import('@/components/listings/PanoPreview'), { ssr: false })
@@ -27,6 +29,7 @@ interface ListingFull {
   transport_cost?: number
   route_note?: string
   distance_minutes: number
+  location?: LatLng | null
   price_per_year: number
   agency_fee?: number
   agreement_fee?: number
@@ -68,6 +71,8 @@ function EditListingForm() {
   const [tourPhotos, setTourPhotos] = useState<string[]>([])
   const [tourUrl, setTourUrl] = useState('')
   const [status, setStatus] = useState('active')
+  const [university, setUniversity] = useState('')
+  const [pin, setPin] = useState<LatLng | null>(null)
 
   useEffect(() => {
     api.listings.getOwned(id)
@@ -81,6 +86,8 @@ function EditListingForm() {
         setTourPhotos(l.tour_photos || [])
         setTourUrl(l.tour_url || '')
         setStatus(l.status)
+        setUniversity(l.nearest_university)
+        setPin(insideNigeria(l.location) ? { lat: l.location.lat, lng: l.location.lng } : null)
       })
       .catch(() => setError('Failed to load listing'))
       .finally(() => setLoading(false))
@@ -108,6 +115,7 @@ function EditListingForm() {
       transport_cost: Number(get('transport_cost') || 0),
       route_note: get('route_note'),
       distance_minutes: Number(get('distance_minutes')),
+      location: pin,
       price_per_year: Number(get('price_per_year')),
       agency_fee: Number(get('agency_fee') || 0),
       agreement_fee: Number(get('agreement_fee') || 0),
@@ -232,7 +240,7 @@ function EditListingForm() {
                 </div>
                 <div>
                   <label className={labelClass}>Nearest university</label>
-                  <select name="nearest_university" required defaultValue={listing.nearest_university} className={selectClass}>
+                  <select name="nearest_university" required defaultValue={listing.nearest_university} className={selectClass} onChange={(e) => setUniversity(e.target.value)}>
                     <option value="UNILAG">UNILAG</option>
                     <option value="UI">UI</option>
                     <option value="ABU">ABU</option>
@@ -250,6 +258,7 @@ function EditListingForm() {
                 <label className={labelClass}>Full address</label>
                 <input name="address" type="text" required defaultValue={listing.address} className={inputClass} />
               </div>
+              <PinPicker university={university} value={pin} onChange={setPin} />
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Campus route</h3>
                 <p className="mb-4 text-xs text-zinc-500">Make the listing feel student-native by saying the exact gate and likely transport cost.</p>

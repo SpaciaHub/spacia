@@ -9,7 +9,11 @@ import { AuthRequest } from '../middleware/auth'
 import { applyReportConsequences, restoreListingIfClear } from '../utils/reportConsequences'
 import { seedPilotListings } from '../utils/pilotSeed'
 import { analyzeListingMedia } from '../services/ai-proof.service'
-import { publicationError } from '../services/publication'
+import { notifyAccount } from '../services/email.service'
+import { listingCheckoutReady, paymentMode as currentMode } from '../services/paystack'
+import mongoose from 'mongoose'
+import PilotWaiver, { FIRST_LISTING } from '../models/PilotWaiver'
+import { hasPublicationAccess, publicListings, publicationError } from '../services/publication'
 
 export async function getStats(req: Request, res: Response) {
   try {
@@ -38,10 +42,12 @@ export async function getLaunchReadiness(req: Request, res: Response) {
   try {
     const staleSince = new Date()
     staleSince.setDate(staleSince.getDate() - 14)
-    const paystackKey = process.env.PAYSTACK_SECRET_KEY || ''
-    const clientUrl = process.env.CLIENT_URL || ''
-    const paymentConfigured = paystackKey.startsWith('sk_') && Boolean(clientUrl)
-    const paymentMode = paystackKey.startsWith('sk_live_') ? 'live' : paystackKey.startsWith('sk_test_') ? 'test' : 'missing'
+    const paymentConfigured = listingCheckoutReady()
+    const paymentMode = currentMode()
+    const real = { is_demo: { $ne: true } }
+    const visible = { ...await publicListings(), ...real }
+    const realIds = await Listing.distinct('_id', real)
+    const realActivity = { listing_id: { $in: realIds } }
 
     const [
       totalListings,
@@ -65,26 +71,19 @@ export async function getLaunchReadiness(req: Request, res: Response) {
       latestListings,
       activeListerIds,
     ] = await Promise.all([
-      Listing.countDocuments(),
-      Listing.countDocuments({ status: 'active' }),
-      Listing.countDocuments({ status: 'pending' }),
-      Listing.countDocuments({ status: 'flagged' }),
+      Listing.countDocuments(real),
+      Listing.countDocuments(visible),
+      Listing.countDocuments({ ...real, status: 'pending' }),
+      Listing.countDocuments({ ...real, status: 'flagged' }),
+      Listing.countDocuments({ ...visible, $or: [
+        { availability_confirmed_at: { $exists: false } },
+        { availability_confirmed_at: { $lt: staleSince } },
+      ] }),
+      Listing.countDocuments({ ...real, 'photos.4': { $exists: true } }),
       Listing.countDocuments({
-        status: 'active',
-        $or: [
-          { availability_confirmed_at: { $exists: false } },
-          { availability_confirmed_at: { $lt: staleSince } },
-        ],
+        ...real, $or: [{ tour_url: { $type: 'string', $ne: '' } }, { 'tour_photos.0': { $exists: true } }],
       }),
-      Listing.countDocuments({ 'photos.0': { $exists: true } }),
-      Listing.countDocuments({
-        $or: [
-          { has_360_tour: true },
-          { tour_url: { $exists: true, $ne: '' } },
-          { 'tour_photos.0': { $exists: true } },
-        ],
-      }),
-      Listing.countDocuments({ proof_verified: true }),
+      Listing.countDocuments({ ...real, proof_verified: true }),
       User.countDocuments({ role: { $in: ['landlord', 'agent'] } }),
       User.countDocuments({ role: { $in: ['landlord', 'agent'] }, verification_status: 'verified' }),
       User.countDocuments({ verification_status: 'pending' }),
@@ -93,16 +92,16 @@ export async function getLaunchReadiness(req: Request, res: Response) {
         status: { $in: ['pending', 'reviewing'] },
         reason: { $in: ['scam', 'fake_listing', 'already_rented', 'unsafe_agent', 'hidden_fee'] },
       }),
-      Conversation.countDocuments(),
-      Viewing.countDocuments(),
-      Viewing.countDocuments({ status: 'pending' }),
-      Payment.countDocuments({ status: 'success' }),
-      Payment.countDocuments({ status: 'failed' }),
-      Listing.find()
+      Conversation.countDocuments(realActivity),
+      Viewing.countDocuments(realActivity),
+      Viewing.countDocuments({ ...realActivity, status: 'pending' }),
+      Payment.countDocuments({ ...realActivity, status: 'success', mode: paymentMode, paid_at: { $exists: true } }),
+      Payment.countDocuments({ ...realActivity, status: 'failed', mode: paymentMode }),
+      Listing.find(real)
         .select('title status nearest_university nearest_gate availability_confirmed_at proof_verified photos tour_url has_360_tour createdAt')
         .sort({ createdAt: -1 })
         .limit(5),
-      Listing.distinct('landlord_id', { status: 'active' }),
+      Listing.distinct('landlord_id', visible),
     ])
 
     const photoCoverage = totalListings > 0 ? Math.round((listingsWithPhotos / totalListings) * 100) : 0
@@ -112,6 +111,8 @@ export async function getLaunchReadiness(req: Request, res: Response) {
     const staleRate = activeListings > 0 ? Math.round((staleListings / activeListings) * 100) : 0
     const activeListers = activeListerIds.length
 
+    const settings = ['RESEND_API_KEY', 'EMAIL_FROM', 'YOUVERIFY_API_KEY', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']
+    const missing = settings.filter(k => !process.env[k]?.trim())
     const checks = [
       {
         key: 'listing_supply',
@@ -165,13 +166,20 @@ export async function getLaunchReadiness(req: Request, res: Response) {
       },
       {
         key: 'payment_path',
-        label: 'Payment path',
-        status: paymentConfigured ? 'pass' : failedPayments > 0 ? 'warn' : 'fail',
-        value: paymentConfigured ? 1 : successfulPayments,
+        label: 'Listing fee checkout',
+        status: !paymentConfigured ? 'fail' : paymentMode === 'live' && successfulPayments > 0 ? 'pass' : 'warn',
+        value: successfulPayments,
         target: 1,
         detail: paymentConfigured
-          ? `Paystack is configured in ${paymentMode} mode. ${successfulPayments} successful payment${successfulPayments === 1 ? '' : 's'} recorded.`
-          : `${failedPayments} failed payment${failedPayments === 1 ? '' : 's'} recorded and Paystack is not configured.`,
+          ? `${paymentMode} mode: ${successfulPayments} verified listing payments. Student deposits are disabled.`
+          : 'Check the payment key and callback origin. Student deposits are disabled.',
+      },
+      {
+        key: 'onboarding_services',
+        label: 'Agent onboarding configuration',
+        value: settings.length - missing.length, target: settings.length,
+        status: missing.length ? 'fail' : 'pass',
+        detail: missing.length ? 'Missing: ' + missing.join(', ') : 'Settings present. Test delivery, identity checks and photo uploads before launch.',
       },
     ]
 
@@ -181,7 +189,7 @@ export async function getLaunchReadiness(req: Request, res: Response) {
 
     res.json({
       score,
-      status: failed === 0 && warnings <= 1 ? 'ready' : failed <= 1 ? 'almost_ready' : 'not_ready',
+      status: failed === 0 && warnings <= 1 && paymentMode === 'live' && successfulPayments > 0 ? 'ready' : failed <= 1 ? 'almost_ready' : 'not_ready',
       generated_at: new Date(),
       launch_mode: 'controlled_pilot',
       public_launch_target: {
@@ -228,27 +236,29 @@ export async function getLaunchReadiness(req: Request, res: Response) {
 export async function getVerificationQueue(req: Request, res: Response) {
   try {
     const applicants = await User.find({ verification_status: 'pending' })
-      .select('-password -password_reset_token -password_reset_expires -email_verification_token')
+      .select('full_name email phone role nin cac_number verification_docs verification_status createdAt')
       .sort({ createdAt: 1 })
-    res.json(applicants)
+      .lean()
+    res.json(applicants.map(a => ({ ...a, nin: a.nin ? '*******' + a.nin.slice(-4) : undefined })))
   } catch {
     res.status(500).json({ message: 'Server error' })
   }
 }
 
 export async function updateVerification(req: AuthRequest, res: Response) {
-  try {
-    const { status } = req.body
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { verification_status: status },
-      { new: true }
-    ).select('-password -password_reset_token -password_reset_expires -email_verification_token')
-    if (!user) return res.status(404).json({ message: 'User not found' })
-    res.json(user)
-  } catch {
-    res.status(500).json({ message: 'Server error' })
-  }
+  const { status } = req.body
+  if (!['verified', 'suspended'].includes(status)) return res.status(400).json({ message: 'Invalid decision.' })
+  const user = await User.findOneAndUpdate({
+    _id: req.params.id, verification_status: 'pending', role: { $in: ['landlord', 'agent'] },
+    ...(status === 'verified' ? { verification_consent_at: { $exists: true }, 'verification_docs.0': { $exists: true } } : {}),
+  }, {
+    verification_status: status, verification_reviewed_at: new Date(), verification_reviewed_by: req.user!.id,
+  }, { new: true }).select('verification_status')
+  if (!user) return res.status(409).json({ message: 'Already reviewed or requires a new private submission.' })
+  void notifyAccount(user._id, 'Spacia verification update',
+    status === 'verified' ? 'Your account is verified. You can now publish rooms.' : 'Please resubmit your verification documents.',
+    '/dashboard/verify')
+  res.json(user)
 }
 
 export async function getReports(req: Request, res: Response) {
@@ -297,7 +307,7 @@ export async function getUsers(req: Request, res: Response) {
     if (verification_status) filter.verification_status = verification_status
 
     const users = await User.find(filter)
-      .select('-password -password_reset_token -password_reset_expires -email_verification_token')
+      .select('full_name email phone role university verification_status is_active createdAt business_name')
       .skip((Number(page) - 1) * Number(limit))
       .limit(Number(limit))
       .sort({ createdAt: -1 })
@@ -328,6 +338,43 @@ export async function getAllListings(req: Request, res: Response) {
   }
 }
 
+export async function decidePilot(req: AuthRequest, res: Response) {
+  const { decision, updatedAt } = req.body
+  if (!['approved', 'declined'].includes(decision) || typeof updatedAt !== 'string') {
+    return res.status(400).json({ message: 'Review a current request first.' })
+  }
+  try {
+    const result = await mongoose.connection.transaction(async session => {
+      const listing = await Listing.findOne({
+        _id: req.params.id, updatedAt, status: 'pending', pilot_status: 'requested', is_demo: { $ne: true },
+      }).session(session)
+      if (!listing) return { error: 'Request changed. Refresh and review it again.' }
+      if (decision === 'approved') {
+        const issue = await publicationError(listing, session)
+        if (issue) return { error: issue }
+        if (listing.suspicious || await Payment.exists({ listing_id: listing._id }).session(session)) {
+          return { error: 'Resolve flags or payments before approval.' }
+        }
+        await new PilotWaiver({
+          _id: FIRST_LISTING, listing_id: listing._id, landlord_id: listing.landlord_id, approved_by: req.user!.id,
+        }).save({ session })
+        listing.status = 'active'
+      }
+      listing.pilot_status = decision
+      await listing.save({ session })
+      return { listing }
+    })
+    if (!result.listing) return res.status(409).json({ message: result.error })
+    void notifyAccount(result.listing.landlord_id, 'Pilot listing decision', decision === 'approved'
+      ? 'Your room is live. The listing fee was waived.'
+      : 'Your pilot request was declined. No charge was made.', '/dashboard/listings')
+    res.json({ status: result.listing.status, pilot_status: decision })
+  } catch (err: any) {
+    if (err.code === 11000) return res.status(409).json({ message: 'The pilot waiver was already used.' })
+    throw err
+  }
+}
+
 export async function adminUpdateListing(req: AuthRequest, res: Response) {
   try {
     const { status } = req.body
@@ -337,6 +384,9 @@ export async function adminUpdateListing(req: AuthRequest, res: Response) {
     const current = await Listing.findById(req.params.id)
     if (!current) return res.status(404).json({ message: 'Listing not found' })
     if (status === 'active') {
+      if (!current.is_demo && current.status !== 'active' && !await hasPublicationAccess(current._id)) {
+        return res.status(409).json({ message: 'Approve a pilot waiver or collect the listing fee first.' })
+      }
       const issue = await publicationError(current)
       if (issue) return res.status(400).json({ message: issue })
     }
@@ -354,6 +404,9 @@ export async function updateListingProof(req: AuthRequest, res: Response) {
     const update: any = {}
     if (typeof proof_verified === 'boolean') update.proof_verified = proof_verified
     if (typeof visited_by_spacia === 'boolean') update.visited_by_spacia = visited_by_spacia
+    if (is_demo === false && await Listing.exists({ _id: req.params.id, is_demo: true }) && !await hasPublicationAccess(req.params.id)) {
+      return res.status(409).json({ message: 'Demo listings cannot be converted into unpaid live rooms.' })
+    }
     if (typeof is_demo === 'boolean') update.is_demo = is_demo
     if (typeof suspicious === 'boolean') update.suspicious = suspicious
 

@@ -33,6 +33,9 @@ export async function signup(req: Request, res: Response) {
       return res.status(400).json({ message: 'Password must be at least 6 characters' })
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof phone !== 'string' || !phone.trim()) {
+      return res.status(400).json({ message: 'Enter a valid email and phone number.' })
+    }
     const existing = await User.findOne({ email })
     if (existing) return res.status(400).json({ message: 'Email already in use' })
 
@@ -45,15 +48,16 @@ export async function signup(req: Request, res: Response) {
       _id,
       full_name, email, phone, password: hashed, role,
       university, level, business_name,
-      email_verification_token,
+      email_verification_token, email_verification_expires: new Date(Date.now() + 86400000),
     })
 
     // Send verification email (non-blocking)
-    sendVerificationEmail(email, full_name, email_verification_token).catch(() => {})
+    sendVerificationEmail(email, full_name, email_verification_token).catch(() => console.warn('[email] verification not sent'))
 
     res.status(201).json({ token, user: { id: user.id, full_name, email, role } })
   } catch (err) {
-    console.error('[auth] signup failed:', err)
+    if ((err as { code?: number }).code === 11000) return res.status(409).json({ message: 'Email already in use' })
+    console.error('[auth] signup failed')
     res.status(500).json({ message: 'Server error' })
   }
 }
@@ -63,18 +67,36 @@ export async function verifyEmail(req: Request, res: Response) {
     const { token } = req.query
     if (typeof token !== 'string' || !token) return res.status(400).json({ message: 'Invalid or expired link' })
 
-    const user = await User.findOne({ email_verification_token: token })
+    const user = await User.findOneAndUpdate({
+      email_verification_token: token, is_active: true, email_verified: false,
+      $or: [{ email_verification_expires: { $gt: new Date() } },
+        { email_verification_expires: { $exists: false }, createdAt: { $gt: new Date(Date.now() - 86400000) } }],
+    }, { $set: { email_verified: true }, $unset: { email_verification_token: 1, email_verification_expires: 1 } })
     if (!user) return res.status(400).json({ message: 'Invalid or expired link' })
-
-    user.email_verified = true
-    user.email_verification_token = undefined
-    await user.save()
 
     sendWelcomeEmail(user.email, user.full_name).catch(() => {})
 
     res.json({ message: 'Email verified' })
   } catch {
     res.status(500).json({ message: 'Server error' })
+  }
+}
+
+export async function resendVerification(req: AuthRequest, res: Response) {
+  const user = await User.findById(req.user!.id)
+  if (!user || user.email_verified) return res.status(409).json({ message: 'Email already verified.' })
+  const fresh = user.email_verification_expires && user.email_verification_expires.getTime() > Date.now() + 300000
+  const token = fresh && user.email_verification_token ? user.email_verification_token : crypto.randomBytes(32).toString('hex')
+  if (user.email_verification_token !== token) {
+    const update = await User.updateOne({ _id: user._id, email_verified: false, email_verification_token: user.email_verification_token ?? null },
+      { email_verification_token: token, email_verification_expires: new Date(Date.now() + 86400000) })
+    if (!update.matchedCount) return res.status(409).json({ message: 'Email verification changed. Please refresh.' })
+  }
+  try {
+    await sendVerificationEmail(user.email, user.full_name, token)
+    return res.json({ message: 'Check your email for a verification link.' })
+  } catch {
+    return res.status(503).json({ message: 'We could not send the email. Try again later.' })
   }
 }
 
@@ -150,7 +172,7 @@ export async function resetPassword(req: Request, res: Response) {
 
 export async function getMe(req: AuthRequest, res: Response) {
   try {
-    const user = await User.findById(req.user!.id).select('-password -email_verification_token -password_reset_token -password_reset_expires -payout_recipient_code -nin')
+    const user = await User.findById(req.user!.id).select('-password -email_verification_token -password_reset_token -password_reset_expires -payout_recipient_code -nin -verification_docs -bank_account_number -bank_account_name')
     res.json(user)
   } catch {
     res.status(500).json({ message: 'Server error' })

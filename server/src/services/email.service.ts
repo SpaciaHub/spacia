@@ -1,7 +1,9 @@
 import { Resend } from 'resend'
+import User from '../models/User'
 
-function getResend() {
-  return new Resend(process.env.RESEND_API_KEY)
+async function deliver(message: { from: string; to: string; subject: string; html: string }) {
+  const result = await new Resend(process.env.RESEND_API_KEY).emails.send(message)
+  if (result.error) throw new Error('Email provider rejected delivery')
 }
 
 const FROM = () => process.env.EMAIL_FROM || 'onboarding@resend.dev'
@@ -18,7 +20,7 @@ export async function sendVerificationEmail(email: string, name: string, token: 
   name = esc(name)
   const link = `${CLIENT_URL()}/verify-email?token=${token}`
 
-  await getResend().emails.send({
+  await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: 'Verify your Spacia account',
@@ -43,7 +45,7 @@ export async function sendVerificationEmail(email: string, name: string, token: 
 export async function sendPasswordResetEmail(email: string, name: string, token: string) {
   name = esc(name)
   const link = `${CLIENT_URL()}/reset-password?token=${token}`
-  await getResend().emails.send({
+  await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: 'Reset your Spacia password',
@@ -67,7 +69,7 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
 
 export async function sendWelcomeEmail(email: string, name: string) {
   name = esc(name)
-  await getResend().emails.send({
+  await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: 'Welcome to Spacia!',
@@ -95,7 +97,7 @@ export async function sendListingReconfirmEmail(
   name = esc(name)
   listing = { ...listing, listingTitle: esc(listing.listingTitle) }
   const link = `${CLIENT_URL()}/dashboard/listings`
-  await getResend().emails.send({
+  await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: `Still available? Confirm your listing: ${subjectTitle}`,
@@ -152,7 +154,7 @@ export async function sendViewingReminderEmail(
     ? `You have a viewing with ${viewing.counterpartName}.`
     : `${viewing.counterpartName} is coming for a viewing.`
 
-  await getResend().emails.send({
+  await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: `Viewing reminder: ${subjectTitle}`,
@@ -180,4 +182,21 @@ export async function sendViewingReminderEmail(
       </div>
     `,
   })
+}
+
+// Never put chat contents, bank details or identity numbers in notifications.
+export async function notifyAccount(id: unknown, subject: string, text: string, path: string) {
+  if (!process.env.RESEND_API_KEY) return
+  try {
+    const user = await User.findOne({ _id: id, is_active: true }).select('email')
+    if (!user) return
+    await deliver({
+      from: `Spacia <${FROM()}>`, to: user.email, subject,
+      html: `<div style="font:16px/1.6 Arial,sans-serif;max-width:530px;margin:auto">
+        <h2>${esc(subject)}</h2><p>${esc(text)}</p>
+        <a href="${esc(CLIENT_URL() + path)}">Open Spacia</a></div>`,
+    })
+  } catch {
+    console.warn('[email] notification failed:', subject)
+  }
 }

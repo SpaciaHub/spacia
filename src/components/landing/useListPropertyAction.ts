@@ -3,11 +3,11 @@
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
-// Signed in: go straight to the new-listing form. Signed out: sign up as a landlord.
+// Signed in: go straight to the new-listing form. Signed out: choose a lister role.
 export function useListPropertyAction(onNavigate?: () => void) {
   const router = useRouter()
   const { user } = useAuth()
-  const href = user ? '/dashboard/listings/new' : '/signup?role=landlord'
+  const href = user ? '/dashboard/listings/new' : '/signup?role=lister'
 
   function handleClick(e: React.MouseEvent<HTMLAnchorElement>) {
     const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'))

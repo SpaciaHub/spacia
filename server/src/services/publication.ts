@@ -1,6 +1,13 @@
 import { ClientSession } from 'mongoose'
 import User from '../models/User'
 
+import Payment from '../models/Payment'
+import PilotWaiver from '../models/PilotWaiver'
+
+export async function hasPublicationAccess(listingId: unknown) {
+  return Boolean(await Payment.exists({ listing_id: listingId, status: 'success' }) || await PilotWaiver.exists({ listing_id: listingId }))
+}
+
 export function enoughPhotos(value: unknown) {
   if (!Array.isArray(value)) return false
   const photos = new Set<string>()

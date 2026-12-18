@@ -231,6 +231,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   // Viewing request
   const [showViewingForm, setShowViewingForm] = useState(false)
+  const [messageError, setMessageError] = useState('')
   const [viewingDate, setViewingDate] = useState('')
   const [viewingMsg, setViewingMsg] = useState('')
   const [submittingViewing, setSubmittingViewing] = useState(false)
@@ -243,9 +244,6 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const [submittingReport, setSubmittingReport] = useState(false)
   const [reportDone, setReportDone] = useState(false)
 
-  // Secure this space
-  const [securing, setSecuring] = useState(false)
-  const [secureError, setSecureError] = useState('')
   const [secureStatus, setSecureStatus] = useState<'idle' | 'verifying' | 'secured' | 'processing' | 'refunded' | 'refunding' | 'refund_failed' | 'unknown'>('idle')
 
   // Reviews
@@ -347,30 +345,19 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     return () => { cancelled = true; clearTimeout(timer) }
   }, [searchParams, id])
 
-  async function handleSecure() {
-    if (!user) { router.push('/login'); return }
-    if (!listing) return
-    setSecureError('')
-    setSecuring(true)
-    try {
-      const { authorization_url } = await api.reservations.secure(listing._id)
-      window.location.href = authorization_url
-    } catch (err: unknown) {
-      setSecureError(err instanceof Error ? err.message : 'Could not start securing this space')
-      setSecuring(false)
-    }
-  }
-
   async function submitMessage() {
     if (!user) { router.push('/login'); return }
     if (listing?.landlord_id?._id === user.id) return
     if (!message.trim() || !listing) return
+    setMessageError('')
     setSending(true)
     try {
       await api.messages.start({ listing_id: listing._id, recipient_id: listing.landlord_id._id, content: message })
       void mutate('messages', undefined)
       router.push('/messages')
-    } catch {}
+    } catch (err) {
+      setMessageError(err instanceof Error ? err.message : 'Could not send your message.')
+    }
     finally { setSending(false) }
   }
 
@@ -456,7 +443,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
     if (!listing || !viewingDate) return
     setSubmittingViewing(true)
     try {
-      await api.viewings.request({ listing_id: listing._id, requested_date: viewingDate, message: viewingMsg })
+      await api.viewings.request({ listing_id: listing._id, requested_date: new Date(viewingDate + ':00+01:00').toISOString(), message: viewingMsg })
       void mutate('viewings', undefined)
       setViewingSuccess(true)
       setShowViewingForm(false)
@@ -525,10 +512,6 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const verified = listing.landlord_id?.verification_status === 'verified'
   const isOwner = Boolean(user && listing.landlord_id?._id === user.id)
   const canRequestViewing = Boolean(user?.role === 'student' && !isOwner)
-  const canSecure = canRequestViewing && listing.status === 'active' && listing.rooms_available > 0
-  // Deposit = 2% of annual rent (must match SECURE_DEPOSIT_PCT on the server), rounded to ₦100.
-  const secureDeposit = Math.round((listing.price_per_year * 0.02) / 100) * 100
-  const securingUnitLabel = listing.rooms_available > 1 ? 'one room' : 'this apartment'
   const alreadyReviewed = reviews.some((r) => r.student_id._id === user?.id)
   const tourPhotos = listing.tour_photos?.length ? listing.tour_photos : []
   const externalTourUrl = normalizeTourUrl(listing.tour_url)
@@ -598,7 +581,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   let section = 0
   const tag = () => `[${String(++section).padStart(2, '0')}]`
 
-  const actionPanel = isOwner ? (
+  const actionPanel = listing.is_demo ? (
+    <p className="text-sm text-ink-muted">Sample room only. Messages and viewings are unavailable.</p>
+  ) : isOwner ? (
     <div>
       <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">●</span> Your listing</p>
       <p className="mt-3 text-ink-muted">Students use this page to message you and request viewings.</p>
@@ -616,10 +601,10 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         <form onSubmit={handleViewingRequest} className="space-y-3">
           <p className="font-label text-[11px] uppercase tracking-[0.14em] text-ink-muted"><span className="text-[var(--mo-signal)]">●</span> Request a viewing</p>
           <label className="block">
-            <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">Preferred date</span>
-            <input type="date" required min={new Date().toISOString().split('T')[0]} value={viewingDate} onChange={(e) => setViewingDate(e.target.value)} className="ls-box mt-1 [color-scheme:inherit]" />
+            <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted">Preferred date and time (Lagos)</span>
+            <input type="datetime-local" required min={new Date(Date.now() + 3600000).toISOString().slice(0, 16)} value={viewingDate} onChange={(e) => setViewingDate(e.target.value)} className="ls-box mt-1 [color-scheme:inherit]" />
           </label>
-          <textarea rows={2} placeholder="A note for the lister (optional)" value={viewingMsg} onChange={(e) => setViewingMsg(e.target.value)} className="ls-box resize-none" />
+          <textarea maxLength={1000} rows={2} placeholder="A note for the lister (optional)" value={viewingMsg} onChange={(e) => setViewingMsg(e.target.value)} className="ls-box resize-none" />
           <div className="flex gap-2">
             <button type="button" onClick={() => setShowViewingForm(false)} className="flex-1 rounded-full border border-line py-2.5 text-sm text-ink hover:border-ink">Cancel</button>
             <button type="submit" disabled={submittingViewing} className="flex-1 rounded-full bg-[var(--mo-signal)] py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] disabled:opacity-50">{submittingViewing ? 'Sending…' : 'Send request'}</button>
@@ -658,7 +643,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="space-y-2 pt-3">
-              <textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Hi, is this room still available? I'd like to arrange a viewing." className="ls-box resize-none text-base sm:text-sm" />
+              {messageError && <p role="alert" className="text-sm text-red-500">{messageError}</p>}
+              <textarea maxLength={2000} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Hi, is this room still available? I'd like to arrange a viewing." className="ls-box resize-none text-base sm:text-sm" />
               <button type="submit" disabled={sending || !message.trim()} className="w-full rounded-full bg-ink py-2.5 text-sm font-semibold text-paper disabled:opacity-40">
                 {sending ? 'Sending…' : 'Send message'}
               </button>
@@ -667,35 +653,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         )}
       </AnimatePresence>
 
-      {/* Secure this space */}
-      {secureStatus === 'secured' ? (
-        <div className="mt-6 border-t border-line pt-5">
-          <p className="flex items-center gap-2 font-semibold" style={{ color: 'var(--ls-good)' }}><Check className="h-4 w-4" aria-hidden="true" /> Space secured</p>
-          <p className="mt-2 text-sm leading-6 text-ink-muted">
-            {securingUnitLabel === 'this apartment' ? 'This apartment is' : 'A room is'} held for you. Your {naira(secureDeposit)} deposit goes to the landlord only after you confirm move-in, and comes back to you if the place is not as described.
-          </p>
-        </div>
-      ) : canSecure ? (
-        <div className="mt-6 border-t border-line pt-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="flex items-center gap-2 font-semibold text-ink"><Lock className="h-4 w-4 text-[var(--mo-signal)]" aria-hidden="true" /> Secure this space</p>
-            <p className="font-label text-[11px] uppercase tracking-[0.08em] text-ink tabular-nums">{naira(secureDeposit)}</p>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-ink-muted">
-            Take {securingUnitLabel} off the market with a refundable deposit, 2% of the yearly rent. It counts toward your rent.
-          </p>
-          {secureError && <p className="mt-2 text-sm" style={{ color: 'var(--ls-bad)' }}>{secureError}</p>}
-          {canSecure && (
-            <button type="button" onClick={handleSecure} disabled={securing || secureStatus === 'verifying'} className="mt-3 w-full rounded-full border border-ink py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-paper disabled:opacity-50">
-              {securing ? 'Starting…' : secureStatus === 'verifying' ? 'Confirming…' : 'Secure this space'}
-            </button>
-          )}
-        </div>
-      ) : null}
-
       <p className="mt-5 flex items-start gap-2 text-[13px] leading-5 text-ink-muted">
         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: TONE_COLOR[riskTone] }} aria-hidden="true" />
-        <span><span className="text-ink">{riskLevel}.</span> Never pay outside Spacia before you inspect the room.</span>
+        <span><span className="text-ink">{riskLevel}.</span> Inspect the room before paying. Spacia does not collect student deposits.</span>
       </p>
       {user && (
         <button type="button" onClick={() => setShowReportModal(true)} className="mt-3 inline-flex items-center gap-1.5 font-label text-[10px] uppercase tracking-[0.12em] text-ink-muted hover:text-ink">
@@ -809,7 +769,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             )}
             {listing.is_demo && (
               <Notice tone="warn" title="Pilot demo listing">
-                Used to test the Spacia pilot. Confirm availability directly before visiting or paying anyone.
+                This sample room is not available to rent. Do not send money for it.
               </Notice>
             )}
           </header>
@@ -1042,7 +1002,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       </div>
 
       {/* Mobile enquiry bar */}
-      {!isOwner && (
+      {!isOwner && !listing.is_demo && (!user || user.role === 'student') && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <div className="min-w-0 flex-1">

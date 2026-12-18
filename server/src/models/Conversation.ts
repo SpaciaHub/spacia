@@ -11,6 +11,9 @@ export interface IConversation extends Document {
   student_id: mongoose.Types.ObjectId
   landlord_id: mongoose.Types.ObjectId
   messages: IMessage[]
+  pair?: string
+  student_read_at?: Date
+  landlord_read_at?: Date
   last_message_at: Date
 }
 
@@ -25,6 +28,9 @@ const ConversationSchema = new Schema<IConversation>({
   student_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   landlord_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   messages: [MessageSchema],
+  pair: { type: String, unique: true, sparse: true },
+  student_read_at: Date,
+  landlord_read_at: Date,
   last_message_at: { type: Date, default: Date.now },
 }, { timestamps: true })
 

@@ -15,17 +15,25 @@ function PaymentCallbackContent() {
   const [listingId, setListingId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!reference) {
-      setStatus('failed')
-      return
-    }
-    api.payments.verify(reference)
-      .then((data: unknown) => {
-        const result = data as { listing_id?: string; state: 'live' | 'paid' | 'processing' }
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
+    async function verify(attempt: number) {
+      if (!reference) { setStatus('failed'); return }
+      try {
+        const result = await api.payments.verify(reference) as { listing_id?: string; state: 'live' | 'paid' | 'processing' | 'failed' }
+        if (cancelled) return
+        if (result.state === 'processing' && attempt < 5) {
+          timer = setTimeout(() => void verify(attempt + 1), 2500)
+          return
+        }
         setListingId(result.listing_id ?? null)
         setStatus(result.state)
-      })
-      .catch(() => setStatus('failed'))
+      } catch {
+        if (!cancelled) setStatus('failed')
+      }
+    }
+    void verify(0)
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [reference])
 
   if (status === 'loading') return <Confirming />

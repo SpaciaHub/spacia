@@ -19,7 +19,32 @@ interface Applicant {
   createdAt: string
 }
 
+function DocumentPreview({ id, number }: { id: string; number: number }) {
+  const [url, setUrl] = useState('')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    let preview = ''
+    fetch(`${API_BASE_URL}/verification/documents/${id}`, {
+      headers: { Authorization: 'Bearer ' + localStorage.getItem('token') }, signal: controller.signal,
+    }).then(res => {
+      if (!res.ok) throw new Error()
+      return res.blob()
+    }).then(blob => {
+      if (controller.signal.aborted) return
+      preview = URL.createObjectURL(blob)
+      setUrl(preview)
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => { controller.abort(); if (preview) URL.revokeObjectURL(preview) }
+  }, [id])
+  if (failed) return <span>Document unavailable</span>
+  return url ? <a href={url} target="_blank" rel="noreferrer">
+    <Image unoptimized src={url} alt={`Document ${number}`} fill sizes="120px" className="object-cover" />
+  </a> : <span>Loading...</span>
+}
+
 function QueueContent() {
+  const [error, setError] = useState('')
   const [applicants, setApplicants] = useState<Applicant[]>([])
   const [loading, setLoading] = useState(true)
   const [updating, setUpdating] = useState<string | null>(null)
@@ -38,7 +63,7 @@ function QueueContent() {
     try {
       const data = await request('/admin/verifications')
       setApplicants(data as Applicant[])
-    } catch {} finally { setLoading(false) }
+    } catch { setError('Could not load applications.') } finally { setLoading(false) }
   }
 
   async function handleDecision(id: string, status: 'verified' | 'suspended') {
@@ -47,7 +72,7 @@ function QueueContent() {
       await request(`/admin/verifications/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
       setApplicants((prev) => prev.filter((a) => a._id !== id))
       if (selected?._id === id) setSelected(null)
-    } catch {} finally { setUpdating(null) }
+    } catch { setError('Could not update this application. Refresh and check its status.') } finally { setUpdating(null) }
   }
 
   function verificationLevels(applicant: Applicant) {
@@ -70,6 +95,7 @@ function QueueContent() {
             : <><b>{applicants.length} pending</b>. Check contact details, NIN and documents, then approve or reject.</>
       }
     >
+      {error && <p role="alert">{error}</p>}
       {loading ? (
         <AdminSkeleton rows={3} />
       ) : applicants.length === 0 ? (
@@ -139,9 +165,9 @@ function QueueContent() {
                   <p className="db-fig-l">Documents · {selected.verification_docs.length}</p>
                   <div className="ad-docs">
                     {selected.verification_docs.map((url, i) => (
-                      <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Open document ${i + 1}`}>
-                        <Image src={url} alt="" fill sizes="120px" className="object-cover" />
-                      </a>
+                      /^[a-f0-9]{24}$/i.test(url)
+                        ? <DocumentPreview key={url} id={url} number={i + 1} />
+                        : <span key={i}>Legacy upload. Request a private resubmission.</span>
                     ))}
                   </div>
                 </div>

@@ -23,6 +23,7 @@ export default function SignupPage() {
   const router = useRouter()
   const reduce = useReducedMotion()
   const { user, loading: authLoading, setAuth } = useAuth()
+  const [listerOnly, setListerOnly] = useState(false)
   const [role, setRole] = useState<UserRole>('student')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -33,21 +34,24 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false)
   const [index, setIndex] = useState(0)
   const [dir, setDir] = useState(1)
+  const justSignedUp = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get('role') === 'landlord') {
-      setRole('landlord')
+    const requested = params.get('role')
+    setListerOnly(requested === 'lister')
+    if (requested === 'landlord' || requested === 'agent') {
+      setRole(requested)
       setIndex(1)
     }
   }, [])
 
   useEffect(() => {
-    if (authLoading || !user) return
+    if (authLoading || !user || justSignedUp.current) return
 
     const params = new URLSearchParams(window.location.search)
-    if (params.get('role') === 'landlord') {
+    if (['landlord', 'agent', 'lister'].includes(params.get('role') || '')) {
       router.replace(user.role === 'student' ? '/dashboard' : '/dashboard/listings/new')
       return
     }
@@ -83,6 +87,7 @@ export default function SignupPage() {
       const body: Record<string, unknown> = { full_name: fullName, email, phone, password, role }
       if (role === 'student' && university) body.university = university
       const { token, user } = await api.auth.signup(body) as { token: string; user: { id: string; full_name: string; email: string; role: string } }
+      justSignedUp.current = true
       setAuth(token, user)
       router.push('/check-email')
     } catch (err: unknown) {
@@ -101,13 +106,14 @@ export default function SignupPage() {
 
   switch (step) {
     case 'role':
-      title = <>Who&apos;s moving <em>in?</em></>
+      title = listerOnly ? <>Who is <em>listing?</em></> : <>How will you use <em>Spacia?</em></>
       body = (
         <div className="au-choices">
           {([
             ['student', 'I’m a student', 'Find a room near my school'],
-            ['landlord', 'I list homes', 'Landlord or agent'],
-          ] as [UserRole, string, string][]).map(([r, label, hint]) => (
+            ['landlord', 'I’m a landlord', 'List a home I own'],
+            ['agent', 'I’m an agent', 'Manage listings for property owners'],
+          ] as [UserRole, string, string][]).filter(([r]) => !listerOnly || r !== 'student').map(([r, label, hint]) => (
             <button key={r} type="button" className={`au-choice ${role === r ? 'on' : ''}`} onClick={() => { setRole(r); go(1) }}>
               <span><strong>{label}</strong><small>{hint}</small></span>
               <span className="k" aria-hidden="true">→</span>

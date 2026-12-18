@@ -23,6 +23,7 @@ import DashboardShell from '@/components/dashboard/DashboardShell'
 import { api } from '@/lib/api'
 
 interface ListingItem {
+  pilot_status?: 'requested' | 'approved' | 'declined'
   fee_paid?: boolean
   _id: string
   title: string
@@ -87,6 +88,7 @@ function freshnessTone(listing: ListingItem) {
 }
 
 function needsAttention(listing: ListingItem) {
+  if (listing.pilot_status === 'requested') return false
   return listing.status === 'pending' || listing.status === 'flagged' || listing.status === 'expired' || daysSince(listing.availability_confirmed_at) >= 10 || !listing.proof_verified
 }
 
@@ -332,6 +334,9 @@ function MyListingsContent() {
                           <Clock className="h-3 w-3" />
                           {formatConfirmedAt(listing.availability_confirmed_at)}
                         </span>
+                        {listing.pilot_status && <span className="text-xs text-indigo-300">
+                          {listing.pilot_status === 'requested' ? 'Awaiting pilot approval' : listing.pilot_status === 'approved' ? 'Fee waived' : 'Pilot declined'}
+                        </span>}
                         {listing.proof_verified ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
                             <ShieldCheck className="h-3 w-3" />
@@ -359,19 +364,21 @@ function MyListingsContent() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
-                      <button
+                      {listing.status !== 'flagged' && listing.status !== 'pending' && <button
                         onClick={() => confirmAvailability(listing._id)}
                         disabled={confirmingId === listing._id}
                         className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/25 px-3 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/10 disabled:opacity-50 sm:col-span-1"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {confirmingId === listing._id ? 'Confirming...' : 'Confirm'}
-                      </button>
-                      {listing.status === 'pending' && listing.fee_paid ? (
+                      </button>}
+                      {listing.pilot_status === 'requested' || listing.status === 'flagged' ? null : listing.status === 'pending' && listing.pilot_status === 'approved' ? (
+                        <button onClick={() => confirmAvailability(listing._id)} className="text-sm text-emerald-300">Confirm</button>
+                      ) : listing.status === 'pending' && listing.fee_paid ? (
                         <span className="self-center text-xs text-emerald-300">Fee paid</span>
                       ) : listing.status === 'pending' ? (
                         <PayNowButton listingId={listing._id} />
-                      ) : (
+                      ) : listing.status !== 'active' ? null : (
                         <Link href={`/listings/${listing._id}`} className="inline-flex items-center justify-center rounded-xl border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white">
                           View
                         </Link>

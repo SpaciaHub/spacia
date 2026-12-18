@@ -5,7 +5,9 @@ import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
+import PinPicker from '@/components/listings/PinPicker'
 import dynamic from 'next/dynamic'
+import type { LatLng } from '@/lib/campus-geo'
 
 const PanoPreview = dynamic(() => import('@/components/listings/PanoPreview'), { ssr: false })
 import { api } from '@/lib/api'
@@ -26,6 +28,8 @@ function NewListingForm() {
   const [tourUrl, setTourUrl] = useState('')
   const [photos, setPhotos] = useState<string[]>([])
   const [draftId, setDraftId] = useState('')
+  const [university, setUniversity] = useState('')
+  const [pin, setPin] = useState<LatLng | null>(null)
 
   function toggleAmenity(a: string) {
     setAmenities((prev) => prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a])
@@ -50,6 +54,7 @@ function NewListingForm() {
       transport_cost: Number(get('transport_cost') || 0),
       route_note: get('route_note'),
       distance_minutes: Number(get('distance_minutes')),
+      location: pin ?? undefined,
       price_per_year: Number(get('price_per_year')),
       agency_fee: Number(get('agency_fee') || 0),
       agreement_fee: Number(get('agreement_fee') || 0),
@@ -134,7 +139,7 @@ function NewListingForm() {
                 </div>
                 <div>
                   <label className={labelClass}>Nearest university</label>
-                  <select name="nearest_university" required className={selectClass}>
+                  <select name="nearest_university" required className={selectClass} onChange={(e) => setUniversity(e.target.value)}>
                     <option value="">Select university</option>
                     <option value="UNILAG">UNILAG</option>
                     <option value="UI">UI</option>
@@ -148,6 +153,7 @@ function NewListingForm() {
                 <label className={labelClass}>Address</label>
                 <input name="address" type="text" placeholder="Full property address" required className={inputClass} />
               </div>
+              <PinPicker university={university} value={pin} onChange={setPin} />
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
                 <h3 className="mb-1 text-sm font-semibold text-white">Campus route</h3>
                 <p className="mb-4 text-xs text-zinc-500">Make the listing feel student-native by saying the exact gate and likely transport cost.</p>

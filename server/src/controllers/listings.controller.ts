@@ -49,6 +49,14 @@ function listerEditableFields(body: any) {
   return clean
 }
 
+// A map pin must be a real point inside Nigeria. Sending null clears it.
+function locationIssue(body: any) {
+  if (!body || body.location === undefined || body.location === null) return ''
+  const { lat, lng } = body.location || {}
+  const inside = Number.isFinite(lat) && Number.isFinite(lng) && lat >= 4 && lat <= 14 && lng >= 2.5 && lng <= 15
+  return inside ? '' : 'Drop the map pin on the property itself, inside Nigeria.'
+}
+
 function escapeRegex(text: string) {
   return text.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -194,6 +202,8 @@ export async function createListing(req: AuthRequest, res: Response) {
     if (!enoughPhotos(req.body.photos)) {
       return res.status(400).json({ message: 'Upload at least five different photos.' })
     }
+    const pinIssue = locationIssue(req.body)
+    if (pinIssue) return res.status(400).json({ message: pinIssue })
     const listing = await Listing.create(withComputedMoveInCost({
       ...listerEditableFields(req.body),
       landlord_id: req.user!.id,
@@ -215,6 +225,13 @@ export async function updateListing(req: AuthRequest, res: Response) {
     if (fields.photos !== undefined && !enoughPhotos(fields.photos)) {
       return res.status(400).json({ message: 'Upload at least five different photos.' })
     }
+    const pinIssue = locationIssue(fields)
+    if (pinIssue) return res.status(400).json({ message: pinIssue })
+    // The edit form always sends the pin; leave it alone when it hasn't moved.
+    const pinned = current.location?.lat !== undefined && current.location?.lat !== null
+    if (fields.location !== undefined && (fields.location
+      ? pinned && fields.location.lat === current.location!.lat && fields.location.lng === current.location!.lng
+      : !pinned)) delete fields.location
     const nextBody = withComputedMoveInCost({
       price_per_year: current.price_per_year, transport_cost: current.transport_cost,
       agency_fee: current.agency_fee, agreement_fee: current.agreement_fee,
@@ -231,13 +248,16 @@ export async function updateListing(req: AuthRequest, res: Response) {
     }
 
     const previousStatus = current.status
+    const firstPin = !pinned
     current.set(nextBody)
     if (current.status === 'active') {
       const issue = await publicationError(current)
       if (issue) return res.status(400).json({ message: issue })
     }
+    // Pinning a listing on the map for the first time only adds detail, so it keeps its checks.
+    // Moving an existing pin counts as a material edit, like changing the address.
     const materialEdit = current.modifiedPaths().some(path =>
-      !['status', 'availability_date', 'rooms_available'].includes(path))
+      !['status', 'availability_date', 'rooms_available'].includes(path) && !(firstPin && path.startsWith('location')))
     const listing = await Listing.findOneAndUpdate(
       { _id: current._id, landlord_id: req.user!.id, status: previousStatus, updatedAt: current.updatedAt },
       materialEdit ? { $set: { ...nextBody, proof_verified: false, visited_by_spacia: false }, $unset: { ai_proof: 1 } } : nextBody,

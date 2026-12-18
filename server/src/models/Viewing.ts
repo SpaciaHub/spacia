@@ -5,6 +5,7 @@ export interface IViewing extends Document {
   student_id: mongoose.Types.ObjectId
   landlord_id: mongoose.Types.ObjectId
   requested_date: Date
+  active_pair?: string
   message?: string
   status: 'pending' | 'confirmed' | 'declined' | 'cancelled'
   reminder_24h_sent: boolean
@@ -16,6 +17,7 @@ const ViewingSchema = new Schema<IViewing>({
   student_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   landlord_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   requested_date: { type: Date, required: true },
+  active_pair: { type: String, unique: true, sparse: true, select: false },
   message: String,
   status: {
     type: String,

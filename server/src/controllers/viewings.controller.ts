@@ -1,40 +1,52 @@
 import { Response } from 'express'
+import { notifyAccount } from '../services/email.service'
 import Viewing from '../models/Viewing'
 import Listing from '../models/Listing'
 import { publicListings } from '../services/publication'
 import Review from '../models/Review'
 import { AuthRequest } from '../middleware/auth'
 
+function viewingTime(date: Date) {
+  return date.toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' }) + ' WAT'
+}
+
 export async function requestViewing(req: AuthRequest, res: Response) {
+  const { listing_id, requested_date, message } = req.body
+  const student_id = req.user!.id
+  if (req.user!.role !== 'student') return res.status(403).json({ message: 'Students only.' })
+  if (typeof requested_date !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d.*(?:Z|[+-]\d\d:\d\d)$/.test(requested_date) ||
+      !(Date.parse(requested_date) > Date.now())) {
+    return res.status(400).json({ message: 'Choose a future date and time in Lagos.' })
+  }
+  if (message != null && (typeof message !== 'string' || message.length > 1000)) {
+    return res.status(400).json({ message: 'Keep the note under 1,000 characters.' })
+  }
+  const listing = await Listing.findOne({ _id: listing_id, is_demo: { $ne: true }, ...await publicListings() })
+  if (!listing || String(listing.landlord_id) === student_id) return res.status(404).json({ message: 'Listing unavailable.' })
+
+  const pair = { listing_id: listing._id, student_id }
+  const now = new Date()
+  await Viewing.updateMany({ ...pair, requested_date: { $lte: now }, status: 'pending' },
+    { $set: { status: 'cancelled' }, $unset: { active_pair: 1 } })
+  await Viewing.updateMany({ ...pair, requested_date: { $lte: now }, status: 'confirmed', active_pair: { $exists: true } },
+    { $unset: { active_pair: 1 } })
+  const duplicate = () => res.status(409).json({ message: 'You already have an upcoming request for this room.' })
+  if (await Viewing.exists({ ...pair, status: { $in: ['pending', 'confirmed'] }, requested_date: { $gt: now } })) return duplicate()
   try {
-    const { listing_id, requested_date, message } = req.body
-
-    const listing = await Listing.findOne({ _id: listing_id, ...await publicListings() })
-    if (!listing) return res.status(404).json({ message: 'Listing not found' })
-
-    const existing = await Viewing.findOne({
-      listing_id,
-      student_id: req.user!.id,
-      status: 'pending',
-    })
-    if (existing) return res.status(400).json({ message: 'You already have a pending viewing request for this listing' })
-
     const viewing = await Viewing.create({
-      listing_id,
-      student_id: req.user!.id,
-      landlord_id: listing.landlord_id,
-      requested_date: new Date(requested_date),
-      message,
+      ...pair, active_pair: listing.id + ':' + student_id, landlord_id: listing.landlord_id,
+      requested_date: new Date(requested_date), message,
     })
-
+    void notifyAccount(listing.landlord_id, 'New viewing request',
+      `${listing.title}: ${viewingTime(viewing.requested_date)}. Confirm or decline in Viewings.`, '/dashboard/viewings')
     await viewing.populate([
-      { path: 'listing_id', select: 'title address' },
-      { path: 'student_id', select: 'full_name phone' },
+      { path: 'listing_id', select: 'title address photos' },
+      { path: 'student_id', select: 'full_name' },
     ])
-
-    res.status(201).json(viewing)
-  } catch {
-    res.status(500).json({ message: 'Server error' })
+    return res.status(201).json(viewing)
+  } catch (err: any) {
+    if (err.code === 11000) return duplicate()
+    throw err
   }
 }
 
@@ -45,7 +57,7 @@ export async function getMyViewings(req: AuthRequest, res: Response) {
 
     const viewings = await Viewing.find(filter)
       .populate('listing_id', 'title address photos')
-      .populate('student_id', 'full_name phone email')
+      .populate('student_id', 'full_name')
       .sort({ requested_date: 1 })
 
     if (role !== 'student') return res.json(viewings)
@@ -69,43 +81,21 @@ export async function getMyViewings(req: AuthRequest, res: Response) {
 }
 
 export async function updateViewingStatus(req: AuthRequest, res: Response) {
-  try {
-    const { status, requested_date } = req.body
-    const { id: userId, role } = req.user!
-
-    // Students can only cancel their own request; only the lister can confirm or decline.
-    // (A student confirming their own viewing would unlock reviews without a real visit.)
-    const allowed = role === 'student' ? ['cancelled'] : ['confirmed', 'declined', 'cancelled']
-    if (status !== undefined && !allowed.includes(status)) {
-      return res.status(403).json({ message: 'You cannot set that status' })
-    }
-    if (role === 'student' && requested_date) {
-      return res.status(403).json({ message: 'Ask the lister to reschedule' })
-    }
-
-    const filter = role === 'student'
-      ? { _id: req.params.id, student_id: userId }
-      : { _id: req.params.id, landlord_id: userId }
-
-    const update: any = {}
-    if (status !== undefined) update.status = status
-    if (requested_date) {
-      update.requested_date = new Date(requested_date)
-      update.reminder_24h_sent = false
-      update.reminder_2h_sent = false
-    }
-    if (status !== undefined && status !== 'confirmed') {
-      update.reminder_24h_sent = false
-      update.reminder_2h_sent = false
-    }
-
-    const viewing = await Viewing.findOneAndUpdate(filter, update, { new: true })
-      .populate('listing_id', 'title address')
-      .populate('student_id', 'full_name phone')
-
-    if (!viewing) return res.status(404).json({ message: 'Viewing not found' })
-    res.json(viewing)
-  } catch {
-    res.status(500).json({ message: 'Server error' })
+  const { status, requested_date } = req.body
+  const student = req.user!.role === 'student'
+  if (requested_date !== undefined || !(student ? ['cancelled'] : ['confirmed', 'declined', 'cancelled']).includes(status)) {
+    return res.status(403).json({ message: 'Invalid decision. Cancel and rebook to change the time.' })
   }
+  const viewing = await Viewing.findOneAndUpdate({
+    _id: req.params.id,
+    ...(student ? { student_id: req.user!.id } : { landlord_id: req.user!.id }),
+    status: status === 'cancelled' ? { $in: ['pending', 'confirmed'] } : 'pending',
+    ...(status === 'confirmed' ? { requested_date: { $gt: new Date() } } : {}),
+  }, { $set: { status }, ...(status === 'confirmed' ? {} : { $unset: { active_pair: 1 } }) }, { new: true })
+    .populate('listing_id', 'title address photos')
+    .populate('student_id', 'full_name')
+  if (!viewing) return res.status(409).json({ message: 'This viewing has expired or changed. Refresh to check.' })
+  void notifyAccount(student ? viewing.landlord_id : viewing.student_id?._id,
+    'Viewing ' + status, `Your viewing for ${viewingTime(viewing.requested_date)} was ${status}.`, '/dashboard/viewings')
+  res.json(viewing)
 }

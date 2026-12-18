@@ -32,6 +32,8 @@ interface Conversation {
   listing_id?: { _id: string; title: string; photos: string[]; price_per_year: number }
   messages: Message[]
   last_message_at: string
+  student_read_at?: string
+  landlord_read_at?: string
 }
 
 function formatTime(dateStr: string) {
@@ -54,8 +56,9 @@ function Avatar({ name, url }: { name: string; url?: string }) {
 
 function MessagesContent() {
   const { user } = useAuth()
-  const { data: conversations = [], isLoading: loading, mutate } = useTabData<Conversation[]>('messages')
-  const [active, setActive] = useState<Conversation | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const { data: conversations = [], isLoading: loading, mutate, error: loadError } = useTabData<Conversation[]>('messages', activeId ? 6000 : 18000)
+  const active = conversations.find(c => c._id === activeId)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [search, setSearch] = useState('')
@@ -64,12 +67,26 @@ function MessagesContent() {
   const inputRef = useRef<HTMLInputElement>(null)
 
 
+  function unread(c: Conversation) {
+    const last = c.messages.at(-1)
+    const seen = c.student_id?._id === user?.id ? c.student_read_at : c.landlord_read_at
+    return Boolean(last && last.sender_id !== user?.id && (!seen || c.last_message_at > seen))
+  }
+
+  const unseen = active && unread(active) ? active.last_message_at : null
+  useEffect(() => {
+    if (!activeId || !unseen) return
+    void api.messages.markRead(activeId, unseen).then(field =>
+      mutate((prev = []) => prev.map(c => c._id === activeId ? { ...c, ...field } : c), { revalidate: false })
+    ).catch(() => {})
+  }, [activeId, unseen, mutate])
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [active?._id, active?.messages.length])
 
   function otherParticipant(conv: Conversation): Participant {
-    return conv.student_id._id === user?.id ? conv.landlord_id : conv.student_id
+    return (conv.student_id?._id === user?.id ? conv.landlord_id : conv.student_id) ?? { _id: '', full_name: 'Former user' }
   }
 
   function lastMessage(conv: Conversation) {
@@ -82,14 +99,13 @@ function MessagesContent() {
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
-    if (!text.trim() || !active) return
+    if (!text.trim() || !active || sending) return
     setSending(true)
     setError('')
     try {
       const updated = await api.messages.send(active._id, { content: text }) as Conversation
-      setActive(updated)
-      await mutate((prev = []) => prev.map((c) => c._id === updated._id ? updated : c), { revalidate: false })
-      setText('')
+      await mutate((prev = []) => [updated, ...prev.filter(c => c._id !== updated._id)], { revalidate: false })
+      setText(current => current === text ? '' : current)
       inputRef.current?.focus()
     } catch {
       setError('Message not sent. Try again.')
@@ -98,13 +114,13 @@ function MessagesContent() {
   }
 
   function handleSelect(conv: Conversation) {
-    setActive(conv)
+    setActiveId(conv._id)
     setText('')
     setError('')
   }
 
   function closeConversation() {
-    setActive(null)
+    setActiveId(null)
     setText('')
   }
 
@@ -121,7 +137,7 @@ function MessagesContent() {
   return (
     <DashboardShell
       title="Messages"
-      description={isLister ? 'Questions from students about your rooms.' : 'Talk to listers before you travel. Keep payments and personal details on Spacia.'}
+      description={isLister ? 'Questions from students about your rooms.' : 'Ask about the room before you travel. Never pay before inspecting.'}
     >
       <div className="rp-chat">
         <div className="rp-chat-list">
@@ -131,9 +147,10 @@ function MessagesContent() {
             <input type="text" placeholder="Search by name or room" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <div className="rp-chat-scroll">
+            {loadError && <p className="db-empty" role="alert">Inbox unavailable. <button onClick={() => void mutate()}>Retry</button></p>}
             {loading ? (
               [1, 2, 3].map((n) => <div key={n} className="db-skel" aria-hidden="true" />)
-            ) : filtered.length === 0 ? (
+            ) : filtered.length === 0 ? loadError ? null : (
               <p className="db-empty">
                 {search ? 'Nothing matches that search.' : isLister ? 'No messages yet.' : <>No messages yet. <Link href="/listings">Find a room</Link> and message the lister.</>}
               </p>
@@ -146,7 +163,7 @@ function MessagesContent() {
                     <Avatar name={person.full_name} url={person.avatar_url} />
                     <span className="rp-conv-main">
                       <span className="rp-conv-top">
-                        <span className="rp-conv-n">{person.full_name}</span>
+                        <span className="rp-conv-n">{unread(conv) && <span className="text-[var(--mo-signal)]" aria-label="Unread">● </span>}{person.full_name}</span>
                         <span className="rp-conv-time">{formatTime(conv.last_message_at)}</span>
                       </span>
                       {conv.listing_id && <span className="rp-conv-l">{conv.listing_id.title}</span>}
@@ -190,7 +207,7 @@ function MessagesContent() {
             {error && <p role="alert" className="rp-notice bad" style={{ margin: '0 0 0 28px', paddingTop: 10 }}><span className="rp-notice-dot" aria-hidden="true" />{error}</p>}
             <form onSubmit={handleSend} className="rp-compose">
               <label className="sr-only" htmlFor="rp-compose-input">Message</label>
-              <input id="rp-compose-input" ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${other.full_name.split(' ')[0]}…`} autoComplete="off" />
+              <input id="rp-compose-input" ref={inputRef} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${other.full_name.split(' ')[0]}…`} autoComplete="off" />
               <button type="submit" className="rp-send" disabled={sending || !text.trim()} aria-label="Send">
                 <ArrowUp className="h-4 w-4" />
               </button>

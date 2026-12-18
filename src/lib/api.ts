@@ -37,6 +37,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   auth: {
+    resendVerification: () => request<{ message: string }>('/auth/resend-verification', { method: 'POST' }),
     signup: (body: object) => request('/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
     login: (body: object) => request<{ token: string; user: object }>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
     me: () => request('/auth/me'),
@@ -67,7 +68,14 @@ export const api = {
   },
   verification: {
     getStatus: () => request('/verification/status'),
-    submit: (body: object) => request('/verification/submit', { method: 'POST', body: JSON.stringify(body) }),
+    submit: async (body: FormData) => {
+      const res = await fetch(`${API_BASE_URL}/verification/submit`, {
+        method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') }, body,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message || 'Could not submit documents.')
+      return data
+    },
   },
   reviews: {
     getForListing: (listingId: string) => request(`/listings/${listingId}/reviews`),
@@ -75,6 +83,7 @@ export const api = {
       request(`/listings/${listingId}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
   },
   messages: {
+    markRead: (id: string, last_message_at: string) => request<Record<string, string>>(`/conversations/${id}/read`, { method: 'PATCH', body: JSON.stringify({ last_message_at }) }),
     getAll: () => request('/conversations'),
     getOne: (id: string) => request(`/conversations/${id}`),
     start: (body: object) => request('/conversations', { method: 'POST', body: JSON.stringify(body) }),
@@ -100,11 +109,6 @@ export const api = {
       request<{ bank_name: string; account_number: string; account_name: string; configured: boolean }>('/payout/account', { method: 'POST', body: JSON.stringify(body) }),
   },
   reservations: {
-    secure: (listing_id: string) =>
-      request<{ authorization_url: string; reference: string; deposit_amount: number }>(
-        '/reservations/secure',
-        { method: 'POST', body: JSON.stringify({ listing_id }) }
-      ),
     verify: (reference: string) =>
       request<{ secured: boolean; listing_id: string; state: 'secured' | 'processing' | 'refunding' | 'refunded' | 'refund_failed' }>(`/reservations/verify/${encodeURIComponent(reference)}`),
     confirm: (id: string) => request(`/reservations/${id}/confirm`, { method: 'POST' }),

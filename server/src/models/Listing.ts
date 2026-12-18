@@ -11,6 +11,7 @@ export interface IListing extends Document {
   transport_cost?: number
   route_note?: string
   distance_minutes: number
+  location?: { lat: number; lng: number } | null
   price_per_year: number
   agency_fee: number
   agreement_fee: number
@@ -78,6 +79,15 @@ const ListingSchema = new Schema<IListing>({
   transport_cost: { type: Number, default: 0 },
   route_note: String,
   distance_minutes: { type: Number, required: true },
+  // The exact spot the lister pinned on the map. Optional: listings without one show an approximate pin.
+  // Bounds keep pins inside Nigeria.
+  location: {
+    type: new Schema({
+      lat: { type: Number, required: true, min: 4, max: 14 },
+      lng: { type: Number, required: true, min: 2.5, max: 15 },
+    }, { _id: false }),
+    default: undefined,
+  },
   price_per_year: { type: Number, required: true },
   agency_fee: { type: Number, default: 0 },
   agreement_fee: { type: Number, default: 0 },

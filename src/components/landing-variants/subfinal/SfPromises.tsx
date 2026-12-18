@@ -4,7 +4,7 @@ const PROMISES = [
   { icon: BadgeCheck, title: 'Verified agents', body: 'Every lister is checked before a room goes live.' },
   { icon: Receipt, title: 'Every fee listed', body: 'Rent, agreement, caution and service charge, up front.' },
   { icon: CalendarCheck, title: 'Viewings tracked', body: 'Request a time and follow it to the day you go.' },
-  { icon: ShieldCheck, title: 'Deposit protection', body: 'Optional: your deposit is held until you move in.' },
+  { icon: ShieldCheck, title: 'Viewing requests', body: 'Arrange a visit before you commit.' },
 ] as const
 
 // Four quiet promises before the footer, in thin line icons.

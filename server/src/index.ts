@@ -84,9 +84,16 @@ const sensitiveLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standa
 app.use('/api/auth/login', authLimiter)
 app.use('/api/auth/signup', authLimiter)
 app.use('/api/auth/forgot-password', sensitiveLimiter)
+app.use('/api/auth/resend-verification', sensitiveLimiter)
 app.use('/api/auth/reset-password', authLimiter)
 app.use('/api/verification/submit', sensitiveLimiter)
 
+app.use('/api/payments/initialize', authLimiter)
+app.use('/api/payout', authLimiter)
+app.use('/api/upload', authLimiter)
+app.use('/api/conversations', rateLimit({
+  windowMs: 60_000, limit: 30, skip: req => req.method !== 'POST',
+}))
 app.use('/api/auth', authRoutes)
 app.use('/api/listings', listingsRoutes)
 app.use('/api/conversations', messagesRoutes)
@@ -105,7 +112,7 @@ app.use('/api/payout', payoutRoutes)
 
 app.get('/api/health', (_, res) => {
   const db = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
-  res.status(db === 'connected' ? 200 : 503).json({ status: db === 'connected' ? 'ok' : 'degraded', db })
+  res.status(db === 'connected' ? 200 : 503).json({ status: db === 'connected' ? 'ok' : 'degraded', db, release: process.env.RENDER_GIT_COMMIT?.slice(0, 12) })
 })
 
 app.use((_req: Request, res: Response) => {
@@ -114,8 +121,9 @@ app.use((_req: Request, res: Response) => {
 
 // Always answer with JSON, including for malformed bodies and oversized payloads.
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  if (err?.name === 'CastError' || err?.name === 'ValidationError') return res.status(400).json({ message: 'Check your details and try again.' })
   const status = Number(err?.status || err?.statusCode) || 500
-  if (status >= 500) console.error('[error]', err)
+  if (status >= 500) console.error('[error]', _req.method, err?.name, err?.code)
   res.status(status).json({ message: status >= 500 ? 'Server error' : err?.message || 'Bad request' })
 })
 

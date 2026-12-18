@@ -1,4 +1,5 @@
 import { Request, Response } from 'express'
+import { notifyAccount } from '../services/email.service'
 import Listing from '../models/Listing'
 import mongoose from 'mongoose'
 import { publicationError } from '../services/publication'
@@ -7,7 +8,7 @@ import { randomUUID } from 'crypto'
 import Payment from '../models/Payment'
 import Reservation from '../models/Reservation'
 import { AuthRequest } from '../middleware/auth'
-import { clientUrl, fetchSuccessfulTransaction, isValidWebhookSignature, paystackHeaders } from '../services/paystack'
+import { clientUrl, checkTransaction, paymentMode, listingCheckoutReady, isValidWebhookSignature, paystackHeaders } from '../services/paystack'
 import { finalizeReservationPayment } from './reservations.controller'
 
 const LISTING_FEE_KOBO = 1000000 // ₦10,000 in kobo
@@ -23,56 +24,104 @@ export async function initializePayment(req: AuthRequest, res: Response) {
     if (listing.status !== 'pending' || await Payment.exists({ listing_id, status: 'success' })) {
       return res.status(409).json({ message: 'This listing does not need another payment.' })
     }
-    const reference = 'spacia_' + randomUUID()
+    if (listing.pilot_status === 'requested' || listing.pilot_status === 'approved') {
+      return res.status(409).json({ message: 'This pilot listing does not require payment.' })
+    }
+    if (listing.is_demo || !listingCheckoutReady()) {
+      return res.status(503).json({ message: 'Checkout is unavailable. Your listing is saved.' })
+    }
 
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
-      headers: paystackHeaders(),
-      body: JSON.stringify({
-        email: req.user!.email,
-        amount: LISTING_FEE_KOBO,
-        reference,
-        metadata: { purpose: 'listing_fee', listing_id, user_id: req.user!.id },
-        callback_url: `${clientUrl()}/dashboard/listings/payment-callback`,
-      }),
-    })
+    // Acquire one durable checkout per listing before contacting Paystack.
+    // A second tab can resume that checkout, never create a competing charge.
+    const previous = await Payment.findOne({ checkout_for: listing._id }).select('+checkout_url')
+    if (previous) {
+      if (previous.mode !== paymentMode() || String(previous.user_id) !== req.user!.id) {
+        return res.status(409).json({ message: 'This payment needs review. Contact support.' })
+      }
+      const result = await completeListingPayment(previous.reference)
+      if (result?.status === 'success') {
+        return res.status(409).json({ message: 'Payment received. Check your listings.' })
+      }
+      if (!result && previous.checkout_url) {
+        return res.json({ authorization_url: previous.checkout_url, reference: previous.reference })
+      }
+      if (!result) return res.status(409).json({ message: 'Checkout is starting. Try again shortly.' })
+    }
 
-    const data = await response.json() as any
-    if (!data.status) return res.status(400).json({ message: data.message })
-
+    const reference = 'spacia-' + randomUUID()
     await Payment.create({
-      listing_id,
-      user_id: req.user!.id,
-      reference,
-      amount: LISTING_FEE_KOBO / 100,
-      status: 'pending', reconcile_at: retryAt(),
+      listing_id, checkout_for: listing._id, user_id: req.user!.id, reference,
+      amount: LISTING_FEE_KOBO / 100, mode: paymentMode(), reconcile_at: retryAt(),
     })
-
-    res.json({ authorization_url: data.data.authorization_url, reference })
-  } catch {
-    res.status(500).json({ message: 'Server error' })
+    try {
+      // A previous checkout could have completed while this request acquired its lock.
+      if (await Payment.exists({ listing_id, status: 'success' })) throw new Error('Already paid')
+      const response = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST', headers: paystackHeaders(), signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          email: req.user!.email, amount: LISTING_FEE_KOBO, currency: 'NGN', reference,
+          metadata: { purpose: 'listing_fee', listing_id, user_id: req.user!.id },
+          callback_url: `${clientUrl()}/dashboard/listings/payment-callback`,
+        }),
+      })
+      const data = await response.json() as any
+      const url = data?.data?.authorization_url
+      if (!response.ok || !data.status || data.data.reference !== reference ||
+          typeof url !== 'string' || !url.startsWith('https://checkout.paystack.com/')) {
+        throw new Error('Invalid checkout')
+      }
+      const saved = await Payment.updateOne({ reference, status: 'pending' }, { checkout_url: url })
+      if (!saved.matchedCount) throw new Error('Checkout changed')
+      return res.json({ authorization_url: url, reference })
+    } catch {
+      // No URL was returned to the browser. Keep the reference for late webhooks.
+      await failCheckout(reference)
+      return res.status(502).json({ message: 'Checkout unavailable. Retry from My listings.' })
+    }
+  } catch (err: any) {
+    if (err?.code === 11000) return res.status(409).json({ message: 'Checkout already started. Try again shortly.' })
+    return res.status(500).json({ message: 'Could not start checkout.' })
   }
+}
+
+async function failCheckout(reference: string) {
+  return Payment.findOneAndUpdate({ reference, status: 'pending' }, {
+    $set: { status: 'failed' }, $unset: { reconcile_at: 1, checkout_for: 1, checkout_url: 1 },
+  }, { new: true })
 }
 
 export async function completeListingPayment(reference: string) {
   const pending = await Payment.findOne({ reference })
   if (!pending || pending.status === 'success') return pending
-  if (!await fetchSuccessfulTransaction(reference, Math.round(pending.amount * 100))) return null
+  if (pending.mode && pending.mode !== paymentMode()) return null
+  const verification = await checkTransaction(reference, Math.round(pending.amount * 100))
+  if (!verification) return null
+  if (verification.failed) return failCheckout(reference)
+  if (verification.tx.domain && verification.tx.domain !== paymentMode()) return null
 
-  return mongoose.connection.transaction(async session => {
+  let changed = false
+  const result = await mongoose.connection.transaction(async session => {
+    changed = false
     const payment = await Payment.findOneAndUpdate(
       { reference, status: { $ne: 'success' } },
-      { $set: { status: 'success' }, $unset: { reconcile_at: 1 } },
+      { $set: { status: 'success', paid_at: new Date(), mode: verification.tx.domain },
+        $unset: { reconcile_at: 1, checkout_for: 1, checkout_url: 1 } },
       { new: true, session })
     if (!payment) return Payment.findOne({ reference }).session(session)
+    changed = true
     const listing = await Listing.findOne({
       _id: payment.listing_id, landlord_id: payment.user_id, status: 'pending',
     }).session(session)
-    if (listing && !await publicationError(listing, session)) {
+    if (listing && !listing.is_demo && !await publicationError(listing, session)) {
       await Listing.updateOne({ _id: listing._id }, { status: 'active' }, { session })
     }
     return payment
   })
+  if (changed && result) {
+    void notifyAccount(result.user_id, 'Listing fee receipt',
+      `We received NGN ${result.amount.toLocaleString('en-NG')}. Reference: ${reference}.`, '/dashboard/listings')
+  }
+  return result
 }
 
 export async function verifyPayment(req: AuthRequest, res: Response) {
@@ -81,6 +130,7 @@ export async function verifyPayment(req: AuthRequest, res: Response) {
   if (!owned) return res.status(404).json({ message: 'Payment not found' })
   const payment = await completeListingPayment(reference)
   if (!payment) return res.status(202).json({ state: 'processing' })
+  if (payment.status === 'failed') return res.json({ state: 'failed' })
   const listing = await Listing.findById(payment.listing_id)
   const live = listing?.status === 'active' && !await publicationError(listing)
   res.json({ state: live ? 'live' : 'paid', listing_id: payment.listing_id })
@@ -100,7 +150,7 @@ export async function paystackWebhook(req: Request, res: Response) {
       if (!reservation || ['pending', 'cancelled', 'processing'].includes(reservation.status)) {
         return res.sendStatus(503)
       }
-    } else if (reference.startsWith('spacia_') && !await completeListingPayment(reference)) {
+    } else if (/^spacia[-_]/.test(reference) && (await completeListingPayment(reference))?.status !== 'success') {
       return res.sendStatus(503)
     }
   } else if (event?.startsWith('transfer.') && data?.reference) {

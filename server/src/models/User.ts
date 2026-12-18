@@ -16,8 +16,12 @@ export interface IUser extends Document {
   cac_number?: string
   verification_docs?: string[]
   verification_note?: string
+  verification_consent_at?: Date
+  verification_reviewed_at?: Date
+  verification_reviewed_by?: mongoose.Types.ObjectId
   email_verified: boolean
   email_verification_token?: string
+  email_verification_expires?: Date
   password_reset_token?: string
   password_reset_expires?: Date
   saved_listings: mongoose.Types.ObjectId[]
@@ -49,8 +53,12 @@ const UserSchema = new Schema<IUser>({
   cac_number: String,
   verification_docs: [String],
   verification_note: String,
+  verification_consent_at: Date,
+  verification_reviewed_at: Date,
+  verification_reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' },
   email_verified: { type: Boolean, default: false },
   email_verification_token: String,
+  email_verification_expires: Date,
   password_reset_token: String,
   password_reset_expires: Date,
   saved_listings: [{ type: Schema.Types.ObjectId, ref: 'Listing' }],

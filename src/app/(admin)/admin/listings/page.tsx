@@ -19,6 +19,10 @@ interface AdminListing {
   inquiries: number
   landlord_id?: { full_name: string; email: string; verification_status: string }
   createdAt: string
+  updatedAt: string
+  photos?: string[]
+  total_move_in_cost: number
+  pilot_status?: 'requested' | 'approved' | 'declined'
   proof_verified?: boolean
   visited_by_spacia?: boolean
   is_demo?: boolean
@@ -70,6 +74,7 @@ const FLAGS: [keyof AdminListing, string][] = [
 function AdminListingsContent() {
   const [listings, setListings] = useState<AdminListing[]>([])
   const [total, setTotal] = useState(0)
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -80,27 +85,49 @@ function AdminListingsContent() {
     try {
       const qs = new URLSearchParams()
       if (statusFilter) qs.set('status', statusFilter)
-      // Use the public listings endpoint with no status filter for admin; fetch all
       const data = await adminRequest(`/admin/listings?${qs}`)
       setListings(data.listings ?? data)
       setTotal(data.total ?? (data.listings ?? data).length)
-    } catch {} finally { setLoading(false) }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Listing request failed.')
+    } finally { setLoading(false) }
   }, [statusFilter])
 
   useEffect(() => { fetchListings() }, [fetchListings])
 
+  async function reviewPilot(listing: AdminListing, decision: 'approved' | 'declined') {
+    const prompt = decision === 'approved' ? 'Publish this room and use the one free pilot waiver?' : 'Decline this request without charging the agent?'
+    if (!window.confirm(prompt)) return
+    setError('')
+    setUpdatingId(listing._id)
+    try {
+      await adminRequest(`/admin/listings/${listing._id}/pilot`, {
+        method: 'PATCH', body: JSON.stringify({ decision, updatedAt: listing.updatedAt }),
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not review this request.')
+    } finally {
+      await fetchListings()
+      setUpdatingId(null)
+    }
+  }
+
   async function setListingStatus(id: string, status: string) {
+    setError('')
     setUpdatingId(id)
     try {
-      await adminRequest(`/admin/listings/${id}`, {
+      const saved = await adminRequest(`/admin/listings/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       })
-      setListings((prev) => prev.map((l) => l._id === id ? { ...l, status } : l))
-    } catch {} finally { setUpdatingId(null) }
+      setListings((prev) => prev.map((l) => l._id === id ? { ...l, status, updatedAt: saved.updatedAt } : l))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Listing request failed.')
+    } finally { setUpdatingId(null) }
   }
 
   async function updateTrustFlags(id: string, patch: Partial<Pick<AdminListing, 'proof_verified' | 'visited_by_spacia' | 'is_demo' | 'suspicious'>>) {
+    setError('')
     setUpdatingId(id)
     try {
       const updated = await adminRequest(`/admin/listings/${id}/proof`, {
@@ -108,15 +135,20 @@ function AdminListingsContent() {
         body: JSON.stringify(patch),
       }) as AdminListing
       setListings((prev) => prev.map((l) => l._id === id ? { ...l, ...updated } : l))
-    } catch {} finally { setUpdatingId(null) }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Listing request failed.')
+    } finally { setUpdatingId(null) }
   }
 
   async function runAiProof(id: string) {
+    setError('')
     setUpdatingId(id)
     try {
       const updated = await adminRequest(`/admin/listings/${id}/analyze-proof`, { method: 'POST' }) as AdminListing
       setListings((prev) => prev.map((l) => l._id === id ? { ...l, ...updated } : l))
-    } catch {} finally { setUpdatingId(null) }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Listing request failed.')
+    } finally { setUpdatingId(null) }
   }
 
   const filtered = search
@@ -142,6 +174,7 @@ function AdminListingsContent() {
         />
       </div>
 
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       <AdminListHead label={loading ? 'Loading' : `${filtered.length} shown`} right={<span>Status · trust</span>} />
       {loading ? (
         <AdminSkeleton rows={5} />
@@ -158,6 +191,7 @@ function AdminListingsContent() {
                   <b>{listing.title}</b>
                   <span className="ad-tags">
                     <span className={`db-tag ${STATUS_TONE[listing.status] ?? ''}`}>{listing.status}</span>
+                    {listing.pilot_status && <span className="db-tag sig">Pilot {listing.pilot_status}</span>}
                     {listing.proof_verified && <span className="db-tag ok">Proof verified</span>}
                     {listing.visited_by_spacia && <span className="db-tag ok">Visited</span>}
                     {listing.is_demo && <span className="db-tag wait">Demo</span>}
@@ -176,6 +210,21 @@ function AdminListingsContent() {
                   <span className="ad-row-s">
                     {listing.landlord_id.full_name} · {listing.landlord_id.email}
                   </span>
+                )}
+                {listing.pilot_status === 'requested' && (
+                  <details className="mt-2 text-sm">
+                    <summary className="cursor-pointer">Review pilot request</summary>
+                    <p className="my-2">{listing.address} · ₦{listing.total_move_in_cost.toLocaleString('en-NG')} move-in · {listing.landlord_id?.verification_status}</p>
+                    <div className="mb-3 flex flex-wrap gap-3">
+                      {listing.photos?.filter(url => url.startsWith('https://')).map((url, i) => (
+                        <a className="underline" key={i} href={url} target="_blank" rel="noreferrer">Photo {i + 1}</a>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button className="ad-toggle sig" disabled={busy || listing.status !== 'pending' || listing.suspicious || listing.landlord_id?.verification_status !== 'verified'} onClick={() => reviewPilot(listing, 'approved')}>Approve free pilot</button>
+                      <button className="ad-toggle bad" disabled={busy || listing.status !== 'pending'} onClick={() => reviewPilot(listing, 'declined')}>Decline</button>
+                    </div>
+                  </details>
                 )}
               </div>
               <div className="ad-row-side">
@@ -208,9 +257,9 @@ function AdminListingsContent() {
                 <button type="button" onClick={() => runAiProof(listing._id)} disabled={busy} className="ad-toggle sig">
                   {busy ? '…' : 'AI proof'}
                 </button>
-                <Link href={`/listings/${listing._id}`} target="_blank" className="ad-open" aria-label={`Open ${listing.title}`}>
+                {listing.status === 'active' && <Link href={`/listings/${listing._id}`} target="_blank" className="ad-open" aria-label={`Open ${listing.title}`}>
                   <ExternalLink />
-                </Link>
+                </Link>}
               </div>
             </div>
           )

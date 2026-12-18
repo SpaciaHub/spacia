@@ -10,9 +10,8 @@ import { api } from '@/lib/api'
 interface VerificationStatus {
   verification_status: 'unverified' | 'pending' | 'verified' | 'suspended'
   verification_note?: string
-  nin?: string
+  email_verified: boolean
   cac_number?: string
-  verification_docs?: string[]
   verification_levels?: Array<{ key: string; label: string; passed: boolean }>
 }
 
@@ -179,28 +178,27 @@ function VerifyContent() {
 
   const [nin, setNin] = useState('')
   const [cacNumber, setCacNumber] = useState('')
-  const [docs, setDocs] = useState<string[]>([])
+  const [docs, setDocs] = useState<File[]>([])
   const [selfieBase64, setSelfieBase64] = useState('')
-  const [uploading, setUploading] = useState(false)
+  const [consent, setConsent] = useState(false)
 
   useEffect(() => {
     api.verification.getStatus().then((data) => {
       const d = data as VerificationStatus
       setStatus(d)
-      if (d.nin) setNin(d.nin)
       if (d.cac_number) setCacNumber(d.cac_number)
-      if (d.verification_docs) setDocs(d.verification_docs)
-    }).catch(() => {}).finally(() => setLoading(false))
+    }).catch(() => setError('Could not load your status. Please refresh.')).finally(() => setLoading(false))
   }, [])
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    if (!e.target.files?.length) return
-    setUploading(true)
-    try {
-      const { urls } = await api.upload.photos(Array.from(e.target.files))
-      setDocs((prev) => [...prev, ...urls])
-    } catch { setError('Upload failed') }
-    finally { setUploading(false) }
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (docs.length + files.length > 3 || files.some(f => f.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(f.type))) {
+      setError('Use up to three JPG or PNG files, 5 MB each.')
+      return
+    }
+    setError('')
+    setDocs([...docs, ...files])
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -211,15 +209,19 @@ function VerifyContent() {
     setError('')
     setSubmitting(true)
     try {
-      const result = await api.verification.submit({
-        nin,
-        cac_number: cacNumber,
-        verification_docs: docs,
-        selfie: selfieBase64,
-      }) as { nin_name?: string }
+      const form = new FormData()
+      form.set('nin', nin.trim())
+      form.set('cac_number', cacNumber)
+      form.set('selfie', selfieBase64)
+      form.set('consent', consent ? 'yes' : 'no')
+      docs.forEach(file => form.append('documents', file))
+      const result = await api.verification.submit(form)
+      setNin('')
+      setDocs([])
+      setSelfieBase64('')
       setSuccess(true)
       if (result.nin_name) setNinName(result.nin_name)
-      setStatus((prev) => prev ? { ...prev, verification_status: 'pending' } : null)
+      setStatus((prev) => prev ? { ...prev, verification_status: 'pending', verification_levels: undefined } : null)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Submission failed')
     } finally { setSubmitting(false) }
@@ -249,7 +251,7 @@ function VerifyContent() {
           </div>
           <h1 className="text-2xl font-bold text-white">Get verified</h1>
         </div>
-        <p className="text-zinc-400 text-sm mb-8">Verified landlords get a badge on all listings and rank higher in search results.</p>
+        <p className="text-zinc-400 text-sm mb-8">Verification is required to publish rooms.</p>
 
         {status && status.verification_status !== 'unverified' && (
           <div className="mb-8">
@@ -297,7 +299,10 @@ function VerifyContent() {
           </div>
         )}
 
-        {!isLocked && (
+        {!isLocked && status?.email_verified === false && (
+          <p>Verify your email first. <Link href="/check-email" className="underline">Resend link</Link></p>
+        )}
+        {!isLocked && status?.email_verified && (
           <form onSubmit={handleSubmit} className="space-y-6">
 
             {/* Step 1 — NIN & CAC */}
@@ -348,42 +353,32 @@ function VerifyContent() {
                 <span className="w-6 h-6 bg-indigo-600 rounded-full text-xs font-bold text-white flex items-center justify-center shrink-0">3</span>
                 <h2 className="font-semibold text-white">Supporting documents</h2>
               </div>
-              <p className="text-sm text-zinc-400 mb-4">Upload your NIN slip, passport, or driver&apos;s licence and proof of property ownership.</p>
+              <p className="text-sm text-zinc-400 mb-4">Provide proof of ownership or an agency authorisation letter. Do not upload an identity card.</p>
 
               {docs.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 mb-3">
-                  {docs.map((url) => (
-                    <div key={url} className="relative group h-24 rounded-xl overflow-hidden bg-zinc-800">
-                      <Image src={url} alt="" fill sizes="160px" className="object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => setDocs(docs.filter((u) => u !== url))}
-                        className="absolute top-1 right-1 w-5 h-5 bg-zinc-900/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <X className="w-3 h-3 text-white" />
-                      </button>
-                    </div>
+                  {docs.map((file, i) => (
+                    <button key={i} type="button" className="flex min-w-0 items-center gap-2 text-sm text-white" onClick={() => setDocs(docs.filter((_, index) => index !== i))} aria-label={`Remove ${file.name}`}>
+                      <span className="truncate">{file.name}</span><X className="h-4 w-4 shrink-0" />
+                    </button>
                   ))}
                 </div>
               )}
-
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-zinc-700 rounded-xl p-6 text-center hover:border-indigo-500 transition-colors cursor-pointer">
-                {uploading ? (
-                  <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <Upload className="w-6 h-6 text-zinc-600 mb-2" />
-                    <p className="text-sm text-zinc-400">Click to upload documents</p>
-                    <p className="text-xs text-zinc-600 mt-1">PNG, JPG up to 10MB</p>
-                  </>
-                )}
-                <input type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+              <label className="flex flex-col items-center rounded-lg border border-dashed border-zinc-700 p-6 text-center cursor-pointer">
+                <Upload className="h-6 w-6 text-zinc-400" />
+                <span className="text-sm text-zinc-300">Choose documents</span>
+                <span className="text-xs text-zinc-400">Up to 3 JPG or PNG files, 5 MB each</span>
+                <input type="file" accept="image/jpeg,image/png" multiple className="sr-only" onChange={handleFileChange} />
+              </label>
+              <label className="mt-4 flex items-start gap-2 text-sm text-zinc-300">
+                <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
+                I consent to Spacia sending my NIN and selfie to YouVerify to verify my identity and reviewing my property documents.
               </label>
             </div>
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !consent}
               className="w-full bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-500 transition-colors disabled:opacity-50"
             >
               {submitting ? 'Verifying identity…' : 'Submit for verification'}
@@ -397,7 +392,7 @@ function VerifyContent() {
 
 export default function VerifyPage() {
   return (
-    <RequireAuth>
+    <RequireAuth role="landlord">
       <VerifyContent />
     </RequireAuth>
   )

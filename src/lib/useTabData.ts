@@ -15,6 +15,6 @@ const queries = {
 }
 
 // Overview and the individual tabs use the same request keys and in-flight promises.
-export function useTabData<T>(key: keyof typeof queries | null) {
-  return useSWR<T>(key, (name: keyof typeof queries) => queries[name]() as Promise<T>)
+export function useTabData<T>(key: keyof typeof queries | null, refreshInterval = 0) {
+  return useSWR<T>(key, (name: keyof typeof queries) => queries[name]() as Promise<T>, { refreshInterval })
 }
