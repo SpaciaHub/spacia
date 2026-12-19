@@ -261,7 +261,7 @@ test('reservation transactions, charge callbacks, publication and signup', {
     const express = require('express')
     const app = express()
     app.use(express.json())
-    for (const route of ['schools', 'verification', 'admin', 'listings', 'messages', 'viewings', 'auth', 'payments', 'reservations']) {
+    for (const route of ['alerts', 'schools', 'verification', 'admin', 'listings', 'messages', 'viewings', 'auth', 'payments', 'reservations']) {
       app.use('/' + route, require('../src/routes/' + route + '.routes').default)
     }
     const http = app.listen(0, '127.0.0.1')
@@ -345,6 +345,26 @@ test('reservation transactions, charge callbacks, publication and signup', {
     await decide(409)
     assert.equal(String((await User.findById(actor.id)).verification_reviewed_by), reviewer.id)
 
+    const alerts = require('../src/services/room-alerts')
+    const Alert = require('../src/models/RoomAlert').default
+    const { SchoolInterest } = require('../src/models/School')
+    await Alert.init()
+    const mails = []
+    const mailer = t.mock.method(email, 'sendRoomAlert', async (...args) => mails.push(args))
+    const weekly = await User.create({ ...account('student'), email_verified: true })
+    const muted = await User.create(account('student'))
+    const instant = { maxRent: 500000, frequency: 'instant', roomType: 'single_room' }
+    const prefs = '/alerts/preferences/UNILAG'
+    await request(visitor, '/alerts/demand', 'GET', undefined, 403)
+    await request(actor, '/alerts', 'GET', undefined, 403)
+    for (const who of [visitor, weekly, muted]) await request(who, '/schools/interest/UNILAG', 'PUT')
+    await request(muted, prefs, 'PATCH', instant, 403)
+    await User.updateOne({ _id: visitor.id }, { email_verified: true })
+    await request(visitor, prefs, 'PATCH', { ...instant, maxRent: -1 }, 400)
+    await request(visitor, prefs, 'PATCH', { ...instant, frequency: 'daily' }, 400)
+    await request(visitor, prefs, 'PATCH', instant)
+    await request(weekly, prefs, 'PATCH', { ...instant, frequency: 'weekly' })
+    assert.deepEqual(await request(actor, '/alerts/demand'), [{ code: 'UNILAG', students: 3 }])
     const room = {
       title: 'Test room', address: 'Street', photos, property_type: 'single_room', nearest_university: 'University of Lagos',
       price_per_year: 500000, distance_minutes: 5, rooms_available: 1, availability_date: new Date(),
@@ -359,6 +379,8 @@ test('reservation transactions, charge callbacks, publication and signup', {
     assert.equal(draft.pilot_status, undefined)
     assert.equal(draft.total_move_in_cost, 504000)
     const id = draft._id
+    await alerts.collectRoomAlerts()
+    assert.equal(await Alert.countDocuments(), 0)
     await request(reviewer, '/admin/listings/' + id, 'PATCH', { status: 'active' }, 409)
     process.env.CLIENT_URL = 'https://example.invalid'
     process.env.PAYSTACK_SECRET_KEY = 'sk_test_' + randomUUID()
@@ -389,6 +411,30 @@ test('reservation transactions, charge callbacks, publication and signup', {
     }
     assert.equal((await request(visitor, '/schools')).find(s => s.code === 'UNILAG').count, 1)
     assert.equal(notices.filter(([, subject]) => subject === 'Listing fee receipt').length, 1)
+    await Promise.all([alerts.collectRoomAlerts(), alerts.collectRoomAlerts()])
+    await Promise.all([alerts.deliverRoomAlerts(), alerts.deliverRoomAlerts()])
+    assert.equal(mails.length, 1)
+    assert.equal(mails[0][0], student.email)
+    assert.equal(mails[0][2][0].id, id)
+    assert.equal(await Alert.countDocuments(), 3)
+    const inbox = await request(visitor, '/alerts')
+    assert.equal(inbox.unread, 1)
+    assert.equal(inbox.items[0].room.id, id)
+    const read = '/alerts/read/' + inbox.items[0].id
+    await request(muted, read, 'PATCH')
+    assert.equal((await request(visitor, '/alerts?count=true')).unread, 1)
+    await request(visitor, read, 'PATCH')
+    assert.equal((await request(visitor, '/alerts')).unread, 0)
+    await request(muted, '/alerts/read/all', 'PATCH')
+    assert.equal((await request(muted, '/alerts')).unread, 0)
+    const token = mails[0][3]
+    await request(visitor, '/alerts/unsubscribe', 'POST', { token })
+    assert.equal((await request(visitor, '/alerts/preferences')).preferences[0].frequency, 'off')
+    assert.equal((await request(weekly, '/alerts/preferences')).preferences[0].frequency, 'weekly')
+    await request(visitor, prefs, 'PATCH', { ...instant, maxRent: 499999 })
+    await request(actor, '/listings/' + id + '/confirm-availability', 'PATCH')
+    await alerts.collectRoomAlerts()
+    assert.equal(await Alert.countDocuments(), 3)
     assert.equal((await reservations.secureSpace({ user, body: { listing_id: id } }, response())).code, 403)
     const manual = await User.create({ ...account('agent'), email_verified: true })
     const apply = (who, code, consent = true) => request(who, '/verification/in-person', 'POST', { consent }, code)
@@ -457,6 +503,35 @@ test('reservation transactions, charge callbacks, publication and signup', {
     assert.equal(String(waiver.approved_by), reviewer.id)
     assert.equal(String(waiver.listing_id), win._id)
     await request(visitor, '/listings/' + win._id)
+    await alerts.collectRoomAlerts()
+    assert.equal(await Alert.countDocuments({ listing: win._id }), 2)
+    await request(weekly, '/alerts/read/all', 'PATCH')
+    const monday = alerts.nextDigest(new Date())
+    assert.equal(monday.getUTCDay(), 1)
+    assert.equal(monday.getUTCHours(), 7)
+    await alerts.deliverRoomAlerts(new Date(monday.getTime() - 1000))
+    assert.equal(mails.length, 1)
+    mailer.mock.mockImplementationOnce(async () => { throw new Error('Test mail outage') })
+    await alerts.deliverRoomAlerts(monday)
+    await alerts.deliverRoomAlerts(new Date(monday.getTime() + 180000))
+    assert.equal(mails.length, 2)
+    assert.equal(mails[1][2].length, 2)
+    assert.equal(mails[1][0], weekly.email)
+    await request(visitor, prefs, 'PATCH', { ...instant, roomType: 'flat' })
+    const sample = { ...room, nearest_university: 'UNILAG', landlord_id: actor.id, published_at: new Date(), alerts_processed: false }
+    for (const extra of [{ is_demo: true }, { suspicious: true }, { status: 'pending' }, { pilot_status: 'requested' }]) {
+      await Listing.create({ ...sample, ...extra })
+    }
+    await alerts.collectRoomAlerts()
+    assert.equal(await Alert.countDocuments(), 5)
+    const withdrawn = await Listing.create(sample)
+    await alerts.collectRoomAlerts()
+    assert.equal(await Alert.countDocuments({ listing: withdrawn._id }), 2)
+    await Listing.updateOne({ _id: withdrawn._id }, { status: 'rented' })
+    await alerts.deliverRoomAlerts(new Date(Date.now() + 8 * 86400000))
+    assert.equal(mails.length, 2)
+    assert.equal((await request(weekly, '/alerts')).items[0].room, null)
+    assert.ok(await SchoolInterest.exists({ student: visitor.id }))
     assert.equal(await Payment.countDocuments({ listing_id: win._id }), 0)
     await create({ pilot_request: true }, 409)
     await apply(await User.create({ ...account('agent'), email_verified: true }), 409)

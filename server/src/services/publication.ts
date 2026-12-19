@@ -46,3 +46,10 @@ export async function publicListings(ownerId?: unknown) {
     $expr: { $gte: [{ $size: { $setUnion: [{ $ifNull: ['$photos', []] }, []] } }, 5] },
   }
 }
+
+// Persist the first publication with the activation itself. Edits and reconfirmations
+// must never create another round of alerts for the same listing.
+export function firstPublication(listing: { published_at?: Date; is_demo: boolean; status: string }) {
+  return listing.is_demo || listing.published_at || listing.status !== 'pending'
+    ? {} : { published_at: new Date(), alerts_processed: false }
+}

@@ -13,7 +13,7 @@ import { emailConfigIssues, notifyAccount } from '../services/email.service'
 import { listingCheckoutReady, paymentMode as currentMode } from '../services/paystack'
 import mongoose from 'mongoose'
 import PilotWaiver, { FIRST_LISTING } from '../models/PilotWaiver'
-import { hasPublicationAccess, publicListings, publicationError } from '../services/publication'
+import { firstPublication, hasPublicationAccess, publicListings, publicationError } from '../services/publication'
 
 export async function getStats(req: Request, res: Response) {
   try {
@@ -381,6 +381,7 @@ export async function decidePilot(req: AuthRequest, res: Response) {
         await new PilotWaiver({
           _id: FIRST_LISTING, listing_id: listing._id, landlord_id: listing.landlord_id, approved_by: req.user!.id,
         }).save({ session })
+        listing.set(firstPublication(listing))
         listing.status = 'active'
       }
       listing.pilot_status = decision
@@ -413,7 +414,8 @@ export async function adminUpdateListing(req: AuthRequest, res: Response) {
       const issue = await publicationError(current)
       if (issue) return res.status(400).json({ message: issue })
     }
-    const listing = await Listing.findOneAndUpdate({ _id: current._id, updatedAt: current.updatedAt }, { status }, { new: true })
+    const listing = await Listing.findOneAndUpdate({ _id: current._id, updatedAt: current.updatedAt },
+      { status, ...(status === 'active' ? firstPublication(current) : {}) }, { new: true })
     if (!listing) return res.status(404).json({ message: 'Listing not found' })
     res.json(listing)
   } catch {

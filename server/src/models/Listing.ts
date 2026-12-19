@@ -46,6 +46,8 @@ export interface IListing extends Document {
   views: number
   inquiries: number
   availability_confirmed_at?: Date
+  published_at?: Date
+  alerts_processed?: boolean
   reconfirm_reminder_sent_at?: Date
   proof_verified: boolean
   visited_by_spacia: boolean
@@ -131,6 +133,8 @@ const ListingSchema = new Schema<IListing>({
   views: { type: Number, default: 0 },
   inquiries: { type: Number, default: 0 },
   availability_confirmed_at: { type: Date, default: Date.now },
+  published_at: Date,
+  alerts_processed: Boolean,
   reconfirm_reminder_sent_at: Date,
   proof_verified: { type: Boolean, default: false },
   visited_by_spacia: { type: Boolean, default: false },
@@ -160,6 +164,7 @@ const ListingSchema = new Schema<IListing>({
 }, { timestamps: true })
 
 ListingSchema.index({ nearest_university: 1, status: 1 })
+ListingSchema.index({ published_at: 1 }, { partialFilterExpression: { alerts_processed: false } })
 ListingSchema.index({ price_per_year: 1 })
 ListingSchema.index({ total_move_in_cost: 1 })
 ListingSchema.index({ distance_minutes: 1 })

@@ -6,6 +6,8 @@ import mongoose from 'mongoose'
 import { emailConfigIssues } from './services/email.service'
 import { connectDB } from './config/db'
 import { stripMongoOperators } from './middleware/sanitize'
+import alertRoutes from './routes/alerts.routes'
+import { startRoomAlerts } from './services/room-alerts'
 import schoolRoutes from './routes/schools.routes'
 import authRoutes from './routes/auth.routes'
 import listingsRoutes from './routes/listings.routes'
@@ -98,6 +100,7 @@ app.use('/api/upload', authLimiter)
 app.use('/api/conversations', rateLimit({
   windowMs: 60_000, limit: 30, skip: req => req.method !== 'POST',
 }))
+app.use('/api/alerts', alertRoutes)
 app.use('/api/schools', schoolRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/listings', listingsRoutes)
@@ -144,6 +147,7 @@ app.listen(PORT, () => {
   connectDB().then(() => {
     startViewingReminderWorker()
     startListingReminderWorker()
+    startRoomAlerts()
     startPaymentWorker()
   })
 })

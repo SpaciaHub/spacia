@@ -2,7 +2,7 @@ import { Request, Response } from 'express'
 import { notifyAccount } from '../services/email.service'
 import Listing from '../models/Listing'
 import mongoose from 'mongoose'
-import { publicationError } from '../services/publication'
+import { firstPublication, publicationError } from '../services/publication'
 import { retryAt, settle } from '../services/settlement'
 import { randomUUID } from 'crypto'
 import Payment from '../models/Payment'
@@ -113,7 +113,7 @@ export async function completeListingPayment(reference: string) {
       _id: payment.listing_id, landlord_id: payment.user_id, status: 'pending',
     }).session(session)
     if (listing && !listing.is_demo && !await publicationError(listing, session)) {
-      await Listing.updateOne({ _id: listing._id }, { status: 'active' }, { session })
+      await Listing.updateOne({ _id: listing._id }, { status: 'active', ...firstPublication(listing) }, { session })
     }
     return payment
   })

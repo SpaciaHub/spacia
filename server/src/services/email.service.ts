@@ -19,12 +19,12 @@ export function emailConfigIssues() {
   return issues
 }
 
-async function deliver(message: { from: string; to: string; subject: string; html: string }) {
+async function deliver(message: { from: string; to: string; subject: string; html: string }, idempotencyKey?: string) {
   if (process.env.NODE_ENV === 'production' && emailConfigIssues().length) {
     throw new Error('Check email settings in launch readiness')
   }
   const provider = new Resend(process.env.RESEND_API_KEY?.trim())
-  const result = await provider.emails.send(message)
+  const result = await provider.emails.send(message, { idempotencyKey })
   if (result.error || !result.data?.id) throw new Error('Email provider did not accept delivery')
 }
 
@@ -219,4 +219,31 @@ export async function notifyAccount(id: unknown, subject: string, text: string, 
   } catch {
     console.warn('[email] notification failed:', subject)
   }
+}
+
+export interface RoomEmail {
+  id: string
+  title: string
+  rent: number
+  minutes: number
+  tour: boolean
+}
+
+export async function sendRoomAlert(email: string, code: string, rooms: RoomEmail[], token: string, key: string) {
+  const base = esc(CLIENT_URL())
+  const subject = rooms.length === 1 ? 'New room near ' + code : rooms.length + ' new listings near ' + code
+  const cards = rooms.slice(0, 10).map(room => `
+    <section style="padding:15px 0;border-top:1px solid #ddd">
+      <strong>${esc(room.title)}</strong><br>
+      NGN ${room.rent.toLocaleString('en-NG')}/year &middot; ${room.minutes} min walk &middot; Verified lister${room.tour ? ' &middot; 360&deg; tour' : ''}<br>
+      <a href="${base}/listings/${room.id}">View listing</a>
+    </section>`).join('')
+  await deliver({
+    from: `Spacia <${FROM()}>`, to: email, subject,
+    html: `<div style="font:16px/1.55 Arial,sans-serif;max-width:540px;margin:auto">
+      <b>Spacia</b><h2>${esc(subject)}</h2>${cards}
+      <p><a href="${base}/dashboard/alerts">All matches and alert settings</a></p>
+      <p style="font-size:13px">You requested room alerts for ${esc(code)}.
+      <a href="${base}/unsubscribe#${token}">Unsubscribe from these emails</a></p></div>`,
+  }, key)
 }

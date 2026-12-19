@@ -216,7 +216,7 @@ function MyListingsContent() {
   return (
     <DashboardShell
       title="Listing desk"
-      description="A denser control room for every space you publish: freshness, proof status, demand, payment state, and student-facing visibility."
+      description={<Link href="/dashboard/demand" className="underline underline-offset-4">View student demand by school</Link>}
       actions={
         <Link
           href="/dashboard/listings/new"

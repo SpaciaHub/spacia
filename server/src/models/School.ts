@@ -14,6 +14,12 @@ const schoolSchema = new Schema({
 
 const interestSchema = new Schema({
   student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  frequency: { type: String, enum: ['off', 'instant', 'weekly'], default: 'off' },
+  maxRent: { type: Number, default: 0 },
+  roomType: { type: String, default: '' },
+  emailSince: Date,
+  unsubscribeToken: String,
+  mailLease: Date,
   code: { type: String, required: true },
 }, { timestamps: true })
 interestSchema.index({ code: 1, student: 1 }, { unique: true })

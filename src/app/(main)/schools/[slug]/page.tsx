@@ -58,6 +58,7 @@ export default function SchoolPage({ params }: { params: Promise<{ slug: string 
         ))}
       </dl>}
 
+      <SchoolInterest code={school.code} />
       <RpSection
         label="Rooms near campus"
         count={data?.total}
@@ -73,7 +74,6 @@ export default function SchoolPage({ params }: { params: Promise<{ slug: string 
         ) : (
           <div className="rp-empty">
             <p className="rp-empty-t">No live {school.code} rooms yet.</p>
-            <SchoolInterest code={school.code} />
           </div>
         )}
       </RpSection>

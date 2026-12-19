@@ -2,7 +2,7 @@ import { directory, identify, normalize, schoolFilter } from '../services/school
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import PilotWaiver from '../models/PilotWaiver'
-import { hasPublicationAccess, enoughPhotos, publicListings, publicationError } from '../services/publication'
+import { firstPublication, hasPublicationAccess, enoughPhotos, publicListings, publicationError } from '../services/publication'
 import Reservation from '../models/Reservation'
 import Payment from '../models/Payment'
 import { AuthRequest } from '../middleware/auth'
@@ -41,7 +41,7 @@ async function expireStaleListings() {
 const PROTECTED_LISTING_FIELDS = [
   '_id', 'landlord_id', 'pilot_status', 'pilot_request', 'views', 'inquiries', 'proof_verified', 'visited_by_spacia', 'is_demo',
   'suspicious', 'ai_proof', 'availability_confirmed_at', 'reconfirm_reminder_sent_at',
-  'createdAt', 'updatedAt', '__v', 'total_move_in_cost',
+  'published_at', 'alerts_processed', 'createdAt', 'updatedAt', '__v', 'total_move_in_cost',
 ]
 const LANDLORD_SETTABLE_STATUSES = ['active', 'pending', 'rented']
 
@@ -282,6 +282,7 @@ export async function updateListing(req: AuthRequest, res: Response) {
       }
     }
 
+    if (nextBody.status === 'active') Object.assign(nextBody, firstPublication(current))
     const previousStatus = current.status
     const firstPin = !pinned
     current.set(nextBody)
@@ -343,6 +344,7 @@ export async function confirmAvailability(req: AuthRequest, res: Response) {
     if (listing.status !== 'flagged' && (listing.status === 'active' || await hasPublicationAccess(listing._id))) {
       const issue = await publicationError(listing)
       if (issue) return res.status(400).json({ message: issue })
+      Object.assign(update, firstPublication(listing))
       update.status = 'active'
     }
 

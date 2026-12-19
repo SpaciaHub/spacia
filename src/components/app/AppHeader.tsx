@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Search } from 'lucide-react'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
+import AlertBell from '@/components/AlertBell'
 import ThemeToggle from '@/components/theme/ThemeToggle'
 import { CommandPalette } from '@/components/landing-variants/subfinal/SfHeader'
 import ListPropertyLink from '@/components/landing-variants/shared/ListPropertyLink'
@@ -65,11 +66,12 @@ export default function AppHeader() {
     ? [
         ...(user.role === 'admin' ? ([['/admin', 'Admin']] as NavLink[]) : []),
         ['/dashboard', 'Dashboard'],
-        ...(user.role === 'student' ? ([['/dashboard/saved', 'Saved rooms']] as NavLink[]) : []),
+        ...(user.role === 'student' ? ([['/dashboard/saved', 'Saved rooms'], ['/dashboard/alerts', 'Room alerts']] as NavLink[]) : []),
         ...(user.role !== 'admin' ? ([['/dashboard/secured', 'Secured spaces']] as NavLink[]) : []),
         ...(lister
           ? ([
               ['/dashboard/listings', 'My listings'],
+              ['/dashboard/demand', 'Student demand'],
               ['/dashboard/verify', 'Verification'],
               ['/dashboard/payout', 'Payout account'],
             ] as NavLink[])
@@ -89,7 +91,7 @@ export default function AppHeader() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-line bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:h-[68px] lg:px-10">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-6 lg:h-[68px] lg:px-10">
           <div className="flex items-center gap-8">
             <SpaciaLogo size="sm" tone="editorial" />
             <nav aria-label="Main" className="hidden items-center gap-5 xl:flex">
@@ -106,7 +108,8 @@ export default function AppHeader() {
               ))}
             </nav>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-3">
+            <AlertBell />
             <button type="button" onClick={() => setPalette(true)} className="hidden items-center gap-3 rounded-full border border-line py-2 pl-4 pr-2 text-sm text-ink-muted transition-colors hover:text-ink md:inline-flex">
               <Search className="h-4 w-4" aria-hidden="true" /> Search a school
               <kbd className="rounded-full bg-paper-2 px-2 py-0.5 font-label text-[11px] text-ink">⌘K</kbd>
@@ -131,7 +134,7 @@ export default function AppHeader() {
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--mo-signal)] text-xs font-bold text-[var(--mo-on-signal)]">
                       {user.full_name?.[0]?.toUpperCase() ?? 'S'}
                     </span>
-                    <span className="max-w-[110px] truncate">{user.full_name?.split(' ')[0]}</span>
+                    <span className="hidden max-w-[90px] truncate lg:block">{user.full_name?.split(' ')[0]}</span>
                     <ChevronDown className={`h-3.5 w-3.5 text-ink-muted transition-transform ${account ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
                   <AnimatePresence>

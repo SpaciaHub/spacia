@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Search } from 'lucide-react'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
+import AlertBell from '@/components/AlertBell'
 import ThemeToggle from '@/components/theme/ThemeToggle'
 import { matchSchools, useDirectory } from '@/lib/directory'
 import NavAuth from '../shared/NavAuth'
@@ -125,7 +126,7 @@ export default function SfHeader() {
   return (
     <>
       <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled ? 'border-b border-line bg-paper/90 md:backdrop-blur-md' : 'border-b border-transparent'}`}>
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-10">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-6 lg:h-[72px] lg:px-10">
           <SpaciaLogo size="sm" tone="editorial" />
           <nav aria-label="Sections" className="hidden items-center gap-4 xl:flex">
             {SF_SECTIONS.map((s, i) => (
@@ -134,7 +135,8 @@ export default function SfHeader() {
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-3">
+            <AlertBell />
             <button type="button" onClick={() => setPalette(true)} className="hidden items-center gap-3 rounded-full border border-line bg-paper/85 py-2 pl-4 pr-2 text-sm text-ink-muted transition-colors hover:text-ink md:inline-flex">
               <Search className="h-4 w-4" aria-hidden="true" /> Search a school
               <kbd className="rounded-full bg-paper-2 px-2 py-0.5 font-label text-[11px] text-ink">⌘K</kbd>

@@ -5,7 +5,8 @@ import { useSWRConfig } from 'swr'
 import { useTabData } from '@/lib/useTabData'
 import { useAuth } from '@/context/AuthContext'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useDirectory } from '@/lib/directory'
+import { useEffect, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
@@ -42,6 +43,14 @@ function NewListingForm() {
   const [photos, setPhotos] = useState<string[]>([])
   const [draftId, setDraftId] = useState('')
   const [university, setUniversity] = useState('')
+  const { schools } = useDirectory()
+  const [prefilled, setPrefilled] = useState(false)
+  useEffect(() => {
+    if (prefilled || !schools.length) return
+    const code = new URLSearchParams(window.location.search).get('school')
+    if (code && schools.some(s => s.code === code)) setUniversity(current => current || code)
+    setPrefilled(true)
+  }, [schools, prefilled])
   const [pin, setPin] = useState<LatLng | null>(null)
 
   function toggleAmenity(a: string) {

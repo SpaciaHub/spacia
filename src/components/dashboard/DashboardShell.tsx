@@ -48,11 +48,13 @@ export default function DashboardShell({ title, description, eyebrow, actions, c
         { href: '/dashboard', label: 'Overview', exact: true },
         ...(isStudent
           ? [
+              { href: '/dashboard/alerts', label: 'Room alerts' },
               { href: '/dashboard/saved', label: 'Saved' },
               { href: '/dashboard/secured', label: 'Secured' },
             ]
           : [
               { href: '/dashboard/listings', label: 'Listings' },
+              { href: '/dashboard/demand', label: 'Demand' },
               { href: '/dashboard/listings/new', label: 'New listing', exact: true },
               { href: '/dashboard/verify', label: 'Verification' },
               { href: '/dashboard/payout', label: 'Payout' },
