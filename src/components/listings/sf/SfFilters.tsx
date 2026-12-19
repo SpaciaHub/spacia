@@ -1,5 +1,7 @@
 'use client'
 
+import SchoolPicker from '@/components/SchoolPicker'
+import { gatesFor, useDirectory } from '@/lib/directory'
 import type { Filters } from '@/components/listings/FilterPanel'
 
 const PROPERTY_TYPES = [
@@ -26,15 +28,6 @@ const DISTANCES = [
   { label: '15 min', value: '15' },
 ]
 
-export const UNIVERSITIES = ['UNILAG', 'UI', 'ABU', 'OAU', 'UNN']
-
-export const GATE_OPTIONS: Record<string, string[]> = {
-  UNILAG: ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba'],
-  UI: ['Main Gate', 'Second Gate', 'Agbowo', 'Bodija'],
-  ABU: ['Samaru Gate', 'Kongo Campus', 'Main Gate'],
-  UNN: ['Main Gate', 'Odenigwe', 'Hilltop'],
-  OAU: ['Campus Gate', 'Mayfair', 'Lagere'],
-}
 
 interface Props {
   filters: Filters
@@ -91,7 +84,9 @@ export default function SfFilters({ filters, onChange, onPriceChange, onClear, s
       filters.max_distance || filters.gender_policy || filters.verified_only || filters.direct_owner_only ||
       filters.property_types.length || filters.amenities.length,
   )
-  const gates = GATE_OPTIONS[filters.university] ?? [...new Set(Object.values(GATE_OPTIONS).flat())]
+  const { schools, featured } = useDirectory()
+  const gates = filters.university ? gatesFor(schools.find(s => s.code === filters.university))
+    : [...new Set(featured.flatMap(gatesFor))]
   let n = 0
   const t = () => String.fromCharCode(97 + n++)
 
@@ -108,25 +103,18 @@ export default function SfFilters({ filters, onChange, onPriceChange, onClear, s
 
       {showSchool && (
         <Group tag={t()} label="School">
-          <div className="flex flex-wrap gap-2">
-            <Pill active={!filters.university} onClick={() => onChange({ ...filters, university: '', nearest_gate: '' })}>All</Pill>
-            {UNIVERSITIES.map((u) => (
-              <Pill key={u} active={filters.university === u} onClick={() => onChange({ ...filters, university: filters.university === u ? '' : u, nearest_gate: '' })}>
-                {u}
-              </Pill>
-            ))}
-          </div>
+          <SchoolPicker value={filters.university} onChange={university => onChange({ ...filters, university, nearest_gate: '' })} />
         </Group>
       )}
 
-      <Group tag={t()} label="Gate or area">
+      {gates.length > 0 && <Group tag={t()} label="Gate or area">
         <select value={filters.nearest_gate} onChange={(e) => onChange({ ...filters, nearest_gate: e.target.value })} className="ls-field" aria-label="Gate or area">
           <option value="">Any gate or area</option>
           {gates.map((g) => (
             <option key={g} value={g}>{g}</option>
           ))}
         </select>
-      </Group>
+      </Group>}
 
       <Group tag={t()} label="Rent per year">
         <div className="grid grid-cols-2 gap-4">

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useTheme } from '@/context/ThemeContext'
-import { campusFor, DEFAULT_CAMPUS, insideNigeria, mapStyleUrl, type LatLng } from '@/lib/campus-geo'
+import { campusFor, NIGERIA_CENTER, insideNigeria, mapStyleUrl, type LatLng } from '@/lib/campus-geo'
 
 // The map pin step of the listing form: tap the building, drag to fine-tune, or use your phone's location
 // when you're standing at the property. Optional; listings without a pin show an approximate spot.
@@ -54,13 +54,13 @@ export default function PinPicker({
       if (cancelled) return
       lib.current = loaded
       const { value: start, university: school, theme: mode } = latest.current
-      const centre = start ?? campusFor(school) ?? DEFAULT_CAMPUS
+      const centre = start ?? campusFor(school) ?? NIGERIA_CENTER
       styleRef.current = mapStyleUrl(mode)
       const m = new loaded.Map({
         container: el,
         style: styleRef.current,
         center: [centre.lng, centre.lat],
-        zoom: start ? 16.5 : 14.5,
+        zoom: start ? 16.5 : centre === NIGERIA_CENTER ? 5 : 14.5,
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
@@ -107,8 +107,8 @@ export default function PinPicker({
 
   // Until something is pinned, follow the school picked in the form.
   useEffect(() => {
-    const campus = campusFor(university)
-    if (map && campus && !latest.current.value) map.jumpTo({ center: [campus.lng, campus.lat], zoom: 14.5 })
+    const campus = campusFor(university) ?? NIGERIA_CENTER
+    if (map && !latest.current.value) map.jumpTo({ center: [campus.lng, campus.lat], zoom: campus === NIGERIA_CENTER ? 5 : 14.5 })
   }, [map, university])
 
   useEffect(() => {

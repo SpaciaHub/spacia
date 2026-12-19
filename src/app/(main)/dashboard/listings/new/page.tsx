@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
+import SchoolPicker from '@/components/SchoolPicker'
 import PinPicker from '@/components/listings/PinPicker'
 import dynamic from 'next/dynamic'
 import type { LatLng } from '@/lib/campus-geo'
@@ -163,15 +164,8 @@ function NewListingForm() {
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Nearest university</label>
-                  <select name="nearest_university" required className={selectClass} onChange={(e) => setUniversity(e.target.value)}>
-                    <option value="">Select university</option>
-                    <option value="UNILAG">UNILAG</option>
-                    <option value="UI">UI</option>
-                    <option value="ABU">ABU</option>
-                    <option value="UNN">UNN</option>
-                    <option value="OAU">OAU</option>
-                  </select>
+                  <div className={labelClass}>Nearest school</div>
+                  <SchoolPicker required value={university} onChange={setUniversity} className={inputClass} />
                 </div>
               </div>
               <div>

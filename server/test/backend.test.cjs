@@ -261,7 +261,7 @@ test('reservation transactions, charge callbacks, publication and signup', {
     const express = require('express')
     const app = express()
     app.use(express.json())
-    for (const route of ['verification', 'admin', 'listings', 'messages', 'viewings', 'auth', 'payments', 'reservations']) {
+    for (const route of ['schools', 'verification', 'admin', 'listings', 'messages', 'viewings', 'auth', 'payments', 'reservations']) {
       app.use('/' + route, require('../src/routes/' + route + '.routes').default)
     }
     const http = app.listen(0, '127.0.0.1')
@@ -282,6 +282,29 @@ test('reservation transactions, charge callbacks, publication and signup', {
     const visitor = { id: studentUser.id, version: studentUser.session_version }
     const actor = await User.create(account('agent'))
     const reviewer = await User.create(account('admin'))
+    const initialSchools = await request(visitor, '/schools')
+    assert.ok(initialSchools.some(s => s.code === 'FUTMINNA'))
+    assert.ok(initialSchools.some(s => s.code === 'YABATECH'))
+    assert.ok(initialSchools.some(s => s.code === 'LASU'))
+    const school = { name: 'Example College of Education', city: 'Test Town' }
+    await request(visitor, '/schools/requests', 'POST', school, 202)
+    await request(actor, '/schools/requests', 'POST', school, 202)
+    await request(actor, '/schools/review', 'GET', undefined, 403)
+    const queue = await request(reviewer, '/schools/review')
+    assert.equal(queue.pending.length, 1)
+    const decision = { ...school, kind: 'College', code: 'EXCOE', status: 'approved' }
+    const url = '/schools/review/' + queue.pending[0]._id
+    await request(actor, url, 'PATCH', decision, 403)
+    await request(reviewer, url, 'PATCH', { ...decision, code: 'UI' }, 409)
+    await request(reviewer, url, 'PATCH', decision)
+    await request(reviewer, url, 'PATCH', decision, 409)
+    assert.ok((await request(visitor, '/schools')).some(s => s.code === 'EXCOE'))
+    await request(actor, '/schools/interest/EXCOE', 'PUT', undefined, 403)
+    await request(visitor, '/schools/interest/EXCOE', 'PUT')
+    await request(visitor, '/schools/interest/EXCOE', 'PUT')
+    assert.deepEqual((await request(reviewer, '/schools/review')).demand, [{ _id: 'EXCOE', count: 1 }])
+    await request(visitor, '/schools/interest/EXCOE', 'DELETE')
+    assert.deepEqual(await request(visitor, '/schools/interest'), [])
     const notices = []
     const email = require('../src/services/email.service')
     t.mock.method(email, 'notifyAccount', async (...args) => notices.push(args))
@@ -323,12 +346,15 @@ test('reservation transactions, charge callbacks, publication and signup', {
     assert.equal(String((await User.findById(actor.id)).verification_reviewed_by), reviewer.id)
 
     const room = {
-      title: 'Test room', address: 'Street', photos, property_type: 'single_room', nearest_university: 'Campus',
+      title: 'Test room', address: 'Street', photos, property_type: 'single_room', nearest_university: 'University of Lagos',
       price_per_year: 500000, distance_minutes: 5, rooms_available: 1, availability_date: new Date(),
       bathroom_type: 'private', furnishing: 'furnished', agency_fee: 4000, lister_type: 'direct_owner',
     }
     const create = (extra, code = 201) => request(actor, '/listings', 'POST', { ...room, ...extra }, code)
     await create({ agency_fee: -1 }, 400)
+    await create({ nearest_university: 'Missing institution' }, 400)
+    const extraSchool = await create({ nearest_university: 'Example College of Education' })
+    assert.equal(extraSchool.nearest_university, 'EXCOE')
     const draft = await create({ pilot_status: 'approved' })
     assert.equal(draft.pilot_status, undefined)
     assert.equal(draft.total_move_in_cost, 504000)
@@ -357,6 +383,11 @@ test('reservation transactions, charge callbacks, publication and signup', {
       createHmac('sha512', process.env.PAYSTACK_SECRET_KEY).update(raw).digest('hex') } }
     await Promise.all([1, 2].map(() => payments.paystackWebhook(webhook, response())))
     assert.equal((await Listing.findById(id)).status, 'active')
+    for (const query of ['university=unilag', 'search=University%20of%20Lagos', 'search=Akoka']) {
+      const found = await request(visitor, '/listings?' + query)
+      assert.ok(found.listings.some(l => l._id === id && l.nearest_university === 'UNILAG'))
+    }
+    assert.equal((await request(visitor, '/schools')).find(s => s.code === 'UNILAG').count, 1)
     assert.equal(notices.filter(([, subject]) => subject === 'Listing fee receipt').length, 1)
     assert.equal((await reservations.secureSpace({ user, body: { listing_id: id } }, response())).code, 403)
     const manual = await User.create({ ...account('agent'), email_verified: true })

@@ -13,7 +13,7 @@ export interface AiProofResult {
   analyzed_at: string
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
 
   let res: Response

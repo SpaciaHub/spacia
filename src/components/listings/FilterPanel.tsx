@@ -1,5 +1,8 @@
 'use client'
 
+import SchoolPicker from '@/components/SchoolPicker'
+import { gatesFor, useDirectory } from '@/lib/directory'
+
 export interface Filters {
   university: string
   nearest_gate: string
@@ -54,15 +57,9 @@ const GENDER_OPTIONS = [
   { label: 'Male only', value: 'male_only' },
 ]
 
-const GATE_OPTIONS: Record<string, string[]> = {
-  UNILAG: ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba'],
-  UI: ['Main Gate', 'Second Gate', 'Agbowo', 'Bodija'],
-  ABU: ['Samaru Gate', 'Kongo Campus', 'Main Gate'],
-  UNN: ['Main Gate', 'Odenigwe', 'Hilltop'],
-  OAU: ['Campus Gate', 'Mayfair', 'Lagere'],
-}
 
 export default function FilterPanel({ filters, onChange, onPriceChange, onClear }: Props) {
+  const { schools, featured } = useDirectory()
   function toggleArray<K extends 'property_types' | 'amenities'>(key: K, value: string) {
     const arr = filters[key] as string[]
     onChange({
@@ -90,19 +87,8 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
 
       {/* University */}
       <div>
-        <p className="text-xs font-medium text-zinc-400 mb-2">University</p>
-        <select
-          value={filters.university}
-          onChange={(e) => onChange({ ...filters, university: e.target.value, nearest_gate: '' })}
-          className={selectClass}
-        >
-          <option value="">All universities</option>
-          <option value="UNILAG">UNILAG</option>
-          <option value="UI">UI</option>
-          <option value="ABU">ABU</option>
-          <option value="UNN">UNN</option>
-          <option value="OAU">OAU</option>
-        </select>
+        <p className="text-xs font-medium text-zinc-400 mb-2">School</p>
+        <SchoolPicker value={filters.university} onChange={university => onChange({ ...filters, university, nearest_gate: '' })} />
       </div>
 
       {/* Campus gate / area */}
@@ -114,7 +100,7 @@ export default function FilterPanel({ filters, onChange, onPriceChange, onClear 
           className={selectClass}
         >
           <option value="">Any gate or area</option>
-          {(GATE_OPTIONS[filters.university] ?? [...new Set(Object.values(GATE_OPTIONS).flat())]).map((gate) => (
+          {(filters.university ? gatesFor(schools.find(s => s.code === filters.university)) : [...new Set(featured.flatMap(gatesFor))]).map((gate) => (
             <option key={gate} value={gate}>{gate}</option>
           ))}
         </select>

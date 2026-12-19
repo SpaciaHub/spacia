@@ -5,7 +5,8 @@ import { useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { ArrowRight, Search } from 'lucide-react'
-import { SCHOOLS } from '@/lib/schools'
+import Link from 'next/link'
+import { matchSchools, useDirectory } from '@/lib/directory'
 import { HELIX_PHOTO_URLS } from './helixPhotos'
 import { useSearchSubmit } from '../shared/useSearchSubmit'
 
@@ -38,6 +39,8 @@ export default function SfHero() {
   const ref = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
   const submit = useSearchSubmit()
+  const { schools, featured } = useDirectory()
+  const suggestions = query.trim() ? matchSchools(schools, query).slice(0, 4) : featured
   const reduce = useReducedMotion()
   // Start fetching the spiral photos with the page, not after the 3D code has loaded.
   HELIX_PHOTO_URLS.forEach((href) => preload(href, { as: 'image', fetchPriority: 'high' }))
@@ -95,11 +98,12 @@ export default function SfHero() {
                 </button>
               </form>
               <div className="mt-3 flex flex-wrap gap-1.5 pl-1">
-                {Object.values(SCHOOLS).map((s) => (
-                  <button key={s.code} type="button" onClick={() => submit(s.code)} className="rounded-full border border-line px-3 py-1 font-label text-[11px] uppercase tracking-[0.1em] text-ink-muted transition-colors hover:border-[var(--mo-signal)] hover:text-ink">
-                    {s.code}
+                {suggestions.map((s) => (
+                  <button key={s.code} title={s.name} type="button" onClick={() => submit(s.code)} className="rounded-full border border-line px-3 py-1 font-label text-[11px] uppercase tracking-[0.1em] text-ink-muted transition-colors hover:border-[var(--mo-signal)] hover:text-ink">
+                    {query.trim() ? s.name : s.code}
                   </button>
                 ))}
+                <Link href="/schools" className="self-center px-2 text-xs font-medium underline underline-offset-4">All schools</Link>
               </div>
             </div>
           </motion.div>

@@ -2,30 +2,7 @@ import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import { publicListings } from '../services/publication'
 
-const UNIVERSITY_ALIASES: Record<string, string> = {
-  unilag: 'UNILAG',
-  'university of lagos': 'UNILAG',
-  lagos: 'UNILAG',
-  ui: 'UI',
-  'university of ibadan': 'UI',
-  ibadan: 'UI',
-  abu: 'ABU',
-  'ahmadu bello': 'ABU',
-  zaria: 'ABU',
-  unn: 'UNN',
-  nsukka: 'UNN',
-  oau: 'OAU',
-  obafemi: 'OAU',
-  'obafemi awolowo': 'OAU',
-  ife: 'OAU',
-  'ile ife': 'OAU',
-  'ile-ife': 'OAU',
-  lasu: 'LASU',
-  'lagos state university': 'LASU',
-  futa: 'FUTA',
-  'federal university of technology akure': 'FUTA',
-  akure: 'FUTA',
-}
+import { directory, mentionedSchool } from '../services/schools'
 
 const PROPERTY_ALIASES: Array<{ words: string[]; value: string; label: string }> = [
   { words: ['self contain', 'self-contain', 'selfcontained'], value: 'self_contain', label: 'self-contain' },
@@ -55,11 +32,8 @@ function parseBudget(text: string) {
   return undefined
 }
 
-function parsePreferences(prompt: string) {
+function parsePreferences(prompt: string, university?: string) {
   const text = prompt.toLowerCase()
-  const university = Object.entries(UNIVERSITY_ALIASES)
-    .sort(([a], [b]) => b.length - a.length)
-    .find(([key]) => new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text))?.[1]
   const property = PROPERTY_ALIASES.find((item) => item.words.some((word) => text.includes(word)))
   const noAgency = /no agency|without agency|direct landlord|direct owner|no agent/.test(text)
   const verifiedOnly = /verified|safe|trusted|legit/.test(text)
@@ -184,7 +158,7 @@ export async function recommendListings(req: Request, res: Response) {
     const prompt = String(req.body?.prompt || '').trim()
     if (!prompt) return res.status(400).json({ message: 'Tell Copilot what kind of room you need.' })
 
-    const prefs = parsePreferences(prompt)
+    const prefs = parsePreferences(prompt, mentionedSchool(await directory(), prompt))
     const visible = await publicListings()
     const filter: any = { ...visible }
     if (prefs.university) filter.nearest_university = prefs.university

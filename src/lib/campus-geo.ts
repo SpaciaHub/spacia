@@ -31,7 +31,7 @@ export const CAMPUS_GEO: Record<string, CampusGeo> = {
   FUTMINNA: { code: 'FUTMINNA', lat: 9.5342, lng: 6.4528, edgeKm: 1.2, town: [0, 360] },
 }
 
-export const DEFAULT_CAMPUS = CAMPUS_GEO.UNILAG
+export const NIGERIA_CENTER = { lat: 9.08, lng: 8.68 }
 
 // Pins are only accepted inside Nigeria (the server checks the same bounds).
 export function insideNigeria(point?: Partial<LatLng> | null): point is LatLng {
@@ -47,7 +47,7 @@ export function insideNigeria(point?: Partial<LatLng> | null): point is LatLng {
 export function campusFor(university?: string | null) {
   if (!university) return undefined
   const key = university.trim().toUpperCase()
-  return CAMPUS_GEO[key] ?? Object.values(CAMPUS_GEO).find((c) => key.includes(c.code))
+  return CAMPUS_GEO[key] ?? Object.values(CAMPUS_GEO).find((c) => key.split(/[^A-Z0-9]+/).includes(c.code))
 }
 
 function hash(text: string) {

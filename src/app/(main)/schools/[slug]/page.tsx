@@ -1,37 +1,26 @@
 'use client'
 
-import { use, useEffect, useState } from 'react'
-import Image from 'next/image'
+import { use } from 'react'
+import useSWR from 'swr'
+import SchoolInterest from '@/components/SchoolInterest'
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import type { ListingData } from '@/components/listings/ListingCard'
 import SfListingCard, { SfCardSkeleton } from '@/components/listings/sf/SfListingCard'
 import RooflinePage, { RpSection } from '@/components/roofline/RooflinePage'
-import { PHOTOS } from '@/components/landing/content'
-import { SCHOOLS, SchoolSlug } from '@/lib/schools'
-
-const SCHOOL_PHOTOS: Record<SchoolSlug, string> = {
-  unilag: PHOTOS.bedroom,
-  ui: PHOTOS.compound,
-  abu: PHOTOS.sharedRoom,
-  oau: PHOTOS.twinRoom,
-  unn: PHOTOS.livingRoom,
-}
+import { useDirectory } from '@/lib/directory'
 
 export default function SchoolPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
-  const school = SCHOOLS[slug as SchoolSlug]
-  const [listings, setListings] = useState<ListingData[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (!school) return
-    api.listings.getAll({ university: school.code, limit: '6' })
-      .then((data) => setListings((data as { listings: ListingData[] }).listings))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [school])
-
+  const { schools, error, isLoading, mutate } = useDirectory()
+  const school = schools.find(s => s.code.toLowerCase() === slug.toLowerCase())
+  const { data, isLoading: loading, error: roomsError, mutate: retry } = useSWR(
+    school ? ['campus-rooms', school.code] : null,
+    ([, code]) => api.listings.getAll({ university: code, limit: '6', live_only: 'true' }) as Promise<{ listings: ListingData[]; total: number }>
+  )
+  const listings = data?.listings ?? []
+  if (isLoading) return <p role="status" className="p-10">Loading school...</p>
+  if (error) return <button className="db-btn m-10" onClick={() => mutate()}>Retry loading school</button>
   if (!school) {
     return (
       <RooflinePage
@@ -44,41 +33,38 @@ export default function SchoolPage({ params }: { params: Promise<{ slug: string 
     )
   }
 
+  const rent = (value: number) => '₦' + value.toLocaleString('en-NG')
   const facts = [
     { label: 'Where students live', value: school.areas.join(' · ') },
     { label: 'Campus gates', value: school.gates.join(' · ') },
-    { label: 'Typical rent', value: school.averageRent },
-  ]
+    { label: 'Listed rent per year', value: school.low ? rent(school.low) + (school.low === school.high ? '' : ' to ' + rent(school.high)) : '' },
+  ].filter(f => f.value)
 
   return (
     <RooflinePage
       wide
       back={{ href: '/schools', label: 'All schools' }}
-      eyebrow={<>{school.code} <span>· {school.city}</span></>}
+      eyebrow={<>{school.code} <span>· {school.city || school.kind}</span></>}
       title={<>Living near {school.code}.</>}
-      description={<>Rooms near the {school.name} with the <b>real move-in cost</b>, the nearest gate and who is behind each listing, before you travel.</>}
+      description={school.name}
       actions={<Link href={`/listings?university=${school.code}`} className="db-btn">All {school.code} rooms</Link>}
     >
-      <div className="rp-guide-hero photo-grain">
-        <Image src={SCHOOL_PHOTOS[slug as SchoolSlug]} alt={`A student room near ${school.code}`} fill priority sizes="(min-width: 1320px) 1240px, 100vw" className="object-cover" />
-      </div>
-
-      <dl className="rp-facts">
+      {!!facts.length && <dl className="rp-facts">
         {facts.map((f) => (
           <div key={f.label} className="border-t border-line pt-4">
             <dt className="rp-label">{f.label}</dt>
             <dd className="rp-fact-v">{f.value}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
 
       <RpSection
         label="Rooms near campus"
-        count={loading ? undefined : listings.length}
+        count={data?.total}
         link={<Link href={`/listings?university=${school.code}`}>See all</Link>}
         className="mt-16"
       >
-        {loading ? (
+        {roomsError ? <button onClick={() => retry()}>Retry loading rooms</button> : loading ? (
           <div className="rp-grid">{Array.from({ length: 3 }).map((_, i) => <SfCardSkeleton key={i} />)}</div>
         ) : listings.length > 0 ? (
           <div className="rp-grid">
@@ -87,7 +73,7 @@ export default function SchoolPage({ params }: { params: Promise<{ slug: string 
         ) : (
           <div className="rp-empty">
             <p className="rp-empty-t">No live {school.code} rooms yet.</p>
-            <p className="rp-empty-s">We are onboarding landlords and agents around this campus. Browsing is open to everyone; messaging and viewings need an account.</p>
+            <SchoolInterest code={school.code} />
           </div>
         )}
       </RpSection>

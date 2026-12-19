@@ -6,7 +6,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useTheme } from '@/context/ThemeContext'
 import { greeting, todayLabel } from '@/components/dashboard/RooflineHome'
-import { approxSpot, campusFor, DEFAULT_CAMPUS, insideNigeria, mapStyleUrl, type LatLng } from '@/lib/campus-geo'
+import { approxSpot, campusFor, NIGERIA_CENTER, insideNigeria, mapStyleUrl, type LatLng } from '@/lib/campus-geo'
 import { FootStrip, PayNowButton, Photo, Skeleton } from './parts'
 import { areaOf, formatWhen, money, useOverview, type Overview, type PlacePin } from './overview-data'
 import './map-room.css'
@@ -186,7 +186,7 @@ export default function MapRoom() {
   const fitted = useRef(false)
 
   const spots = useMemo(() => spotsFor(o.pins), [o.pins])
-  const home = campusFor(mostCommon(o.pins.map((p) => p.place.nearest_university))) ?? DEFAULT_CAMPUS
+  const home = campusFor(mostCommon(o.pins.map((p) => p.place.nearest_university))) ?? NIGERIA_CENTER
   const homeRef = useRef(home)
   const themeRef = useRef(theme)
 
@@ -205,7 +205,7 @@ export default function MapRoom() {
         container: el,
         style: styleRef.current,
         center: [homeRef.current.lng, homeRef.current.lat],
-        zoom: 14,
+        zoom: homeRef.current === NIGERIA_CENTER ? 5 : 14,
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
@@ -270,7 +270,6 @@ export default function MapRoom() {
   const gate = mostCommon(o.pins.map((p) => p.place.nearest_gate)) || 'the gate'
   const loading = o.isStudent ? o.loading.viewings || o.loading.saved : o.loading.listings
   const campuses = [...new Set(o.pins.map((p) => campusFor(p.place.nearest_university)?.code).filter(Boolean))].map((code) => campusFor(code)!)
-  if (!campuses.length) campuses.push(home)
   const hasApprox = [...spots.values()].some((s) => !s.exact)
 
   // Frame every place and its campus once the data is in.
@@ -278,10 +277,11 @@ export default function MapRoom() {
     if (!map || fitted.current || loading) return
     fitted.current = true
     const points = [...spots.values()].map((s) => s.at)
-    const lats = points.map((p) => p.lat).concat(home.lat)
-    const lngs = points.map((p) => p.lng).concat(home.lng)
+    if (home !== NIGERIA_CENTER) points.push(home)
+    const lats = points.map(p => p.lat)
+    const lngs = points.map(p => p.lng)
     if (points.length === 0) {
-      map.jumpTo({ center: [home.lng, home.lat], zoom: 14 })
+      map.jumpTo({ center: [home.lng, home.lat], zoom: 5 })
       return
     }
     const wide = window.matchMedia('(min-width: 1024px)').matches

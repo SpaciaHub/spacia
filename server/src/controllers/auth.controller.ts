@@ -1,3 +1,4 @@
+import { directory, identify } from '../services/schools'
 import { Request, Response } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
@@ -51,6 +52,8 @@ export async function signup(req: Request, res: Response) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof phone !== 'string' || !phone.trim()) {
       return res.status(400).json({ message: 'Enter a valid email and phone number.' })
     }
+    const campus = university ? identify(await directory(), String(university)) : undefined
+    if (university && !campus) return res.status(400).json({ message: 'Select a school or skip for now.' })
     const existing = await User.findOne({ email })
     if (existing) return res.status(400).json({ message: 'Email already in use' })
 
@@ -62,7 +65,7 @@ export async function signup(req: Request, res: Response) {
     const user = await User.create({
       _id,
       full_name, email, phone, password: hashed, role,
-      university, level, business_name,
+      university: campus?.code, level, business_name,
       email_verification_token, email_verification_expires: new Date(Date.now() + 86400000),
     })
 

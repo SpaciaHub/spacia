@@ -11,6 +11,7 @@ const LINKS: [string, string][] = [
   ['/admin/launch', 'Launch'],
   ['/admin/verifications', 'Verifications'],
   ['/admin/listings', 'Listings'],
+  ['/admin/schools', 'Schools'],
   ['/admin/reports', 'Reports'],
   ['/admin/users', 'Users'],
 ]

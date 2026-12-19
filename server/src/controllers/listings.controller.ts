@@ -1,3 +1,4 @@
+import { directory, identify, normalize, schoolFilter } from '../services/schools'
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import PilotWaiver from '../models/PilotWaiver'
@@ -97,8 +98,16 @@ export async function getListings(req: Request, res: Response) {
 
     const searchText = typeof search === 'string' ? escapeRegex(search) : ''
     const gateText = typeof nearest_gate === 'string' ? escapeRegex(nearest_gate) : ''
-    if (searchText) {
+    const schools = searchText || university ? await directory() : []
+    const exact = identify(schools, String(search || ''))
+    if (exact) {
+      filter.$or = [{ nearest_university: schoolFilter(exact) }]
+    } else if (searchText) {
+      const term = normalize(String(search))
+      const nearby = term.length < 3 ? [] : schools.filter(s =>
+        [s.name, ...s.aliases, ...s.areas, s.city].some(key => normalize(key).includes(term)))
       filter.$or = [
+        { nearest_university: { $in: nearby.map(s => s.code) } },
         { title: { $regex: searchText, $options: 'i' } },
         { address: { $regex: searchText, $options: 'i' } },
         { nearest_university: { $regex: searchText, $options: 'i' } },
@@ -106,8 +115,13 @@ export async function getListings(req: Request, res: Response) {
         { route_note: { $regex: searchText, $options: 'i' } },
       ]
     }
-    if (university) filter.nearest_university = university
-    if (gateText) filter.nearest_gate = { $regex: gateText, $options: 'i' }
+    if (typeof university === 'string' && university) {
+      const campus = identify(schools, university)
+      filter.nearest_university = campus ? schoolFilter(campus) : university
+    }
+    if (gateText) filter.$and = [{ $or: ['nearest_gate', 'address', 'route_note'].map(field =>
+      ({ [field]: { $regex: gateText, $options: 'i' } })) }]
+    if (req.query.live_only === 'true') filter.is_demo = { $ne: true }
     if (property_type) {
       const types = (property_type as string).split(',').map((t) => t.trim())
       filter.property_type = types.length === 1 ? types[0] : { $in: types }
@@ -210,6 +224,9 @@ export async function createListing(req: AuthRequest, res: Response) {
       return res.status(409).json({ message: 'The pilot waiver is not available.' })
     }
     const fields = listerEditableFields(req.body)
+    const campus = identify(await directory(), String(fields.nearest_university || ''))
+    if (!campus) return res.status(400).json({ message: 'Choose a school from the directory.' })
+    fields.nearest_university = campus.code
     if (req.user!.role === 'agent') fields.lister_type = 'agent'
     if (pilot) {
       const issue = await publicationError({ landlord_id: req.user!.id, photos: fields.photos, rooms_available: fields.rooms_available })
@@ -234,6 +251,11 @@ export async function updateListing(req: AuthRequest, res: Response) {
     if (!current) return res.status(404).json({ message: 'Listing not found' })
 
     const fields = listerEditableFields(req.body)
+    if (fields.nearest_university !== undefined && fields.nearest_university !== current.nearest_university) {
+      const campus = identify(await directory(), String(fields.nearest_university || ''))
+      if (!campus) return res.status(400).json({ message: 'Choose a school from the directory.' })
+      fields.nearest_university = campus.code
+    }
     if (req.user!.role === 'agent') fields.lister_type = 'agent'
     if (fields.photos !== undefined && !enoughPhotos(fields.photos)) {
       return res.status(400).json({ message: 'Upload at least five different photos.' })

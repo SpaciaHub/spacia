@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Search } from 'lucide-react'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
 import ThemeToggle from '@/components/theme/ThemeToggle'
-import { SCHOOLS } from '@/lib/schools'
+import { matchSchools, useDirectory } from '@/lib/directory'
 import NavAuth from '../shared/NavAuth'
 import ListPropertyLink from '../shared/ListPropertyLink'
 import { useSearchSubmit } from '../shared/useSearchSubmit'
@@ -30,10 +30,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     }
   }, [open, onClose])
 
-  const schools = Object.values(SCHOOLS).filter((s) => {
-    const n = q.trim().toLowerCase()
-    return !n || s.code.toLowerCase().includes(n) || s.name.toLowerCase().includes(n) || s.areas.some((a) => a.toLowerCase().includes(n))
-  })
+  const { schools: directory } = useDirectory()
+  const schools = matchSchools(directory, q).slice(0, 12)
 
   return (
     <AnimatePresence>
@@ -83,6 +81,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   </button>
                 </li>
               ))}
+              <li>
+                <Link href="/schools" onClick={onClose} className="flex items-center justify-between px-5 py-3 hover:bg-paper-2">
+                  Browse all schools <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </li>
               <li>
                 <Link href="/listings" onClick={onClose} className="flex items-center justify-between px-5 py-3 text-ink-muted hover:bg-paper-2 hover:text-ink">
                   All rooms <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

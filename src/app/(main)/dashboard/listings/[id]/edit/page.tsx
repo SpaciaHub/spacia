@@ -6,6 +6,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { ChevronLeft, Trash2 } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import PhotoUploader from '@/components/listings/PhotoUploader'
+import SchoolPicker from '@/components/SchoolPicker'
 import PinPicker from '@/components/listings/PinPicker'
 import dynamic from 'next/dynamic'
 import { insideNigeria, type LatLng } from '@/lib/campus-geo'
@@ -239,19 +240,8 @@ function EditListingForm() {
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Nearest university</label>
-                  <select name="nearest_university" required defaultValue={listing.nearest_university} className={selectClass} onChange={(e) => setUniversity(e.target.value)}>
-                    <option value="UNILAG">UNILAG</option>
-                    <option value="UI">UI</option>
-                    <option value="ABU">ABU</option>
-                    <option value="UNN">UNN</option>
-                    <option value="LASU">LASU</option>
-                    <option value="OAU">OAU</option>
-                    <option value="UNIBEN">UNIBEN</option>
-                    <option value="UNIPORT">UNIPORT</option>
-                    <option value="FUTA">FUTA</option>
-                    <option value="FUTMINNA">FUTMINNA</option>
-                  </select>
+                  <div className={labelClass}>Nearest school</div>
+                  <SchoolPicker required value={university} onChange={setUniversity} className={inputClass} />
                 </div>
               </div>
               <div>

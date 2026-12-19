@@ -9,13 +9,7 @@ import { useAuth } from '@/context/AuthContext'
 import { UserRole } from '@/types'
 import AuthShell, { AuthButton, AuthError } from '@/components/auth/AuthShell'
 
-const SCHOOLS = [
-  { value: 'UNILAG', name: 'University of Lagos' },
-  { value: 'UI', name: 'University of Ibadan' },
-  { value: 'OAU', name: 'Obafemi Awolowo University' },
-  { value: 'ABU', name: 'Ahmadu Bello University' },
-  { value: 'UNN', name: 'University of Nigeria, Nsukka' },
-]
+import SchoolPicker from '@/components/SchoolPicker'
 
 type Step = 'role' | 'name' | 'email' | 'phone' | 'school' | 'password'
 
@@ -136,16 +130,7 @@ export default function SignupPage() {
       break
     case 'school':
       title = <>Where do you <em>study?</em></>
-      body = (
-        <div className="au-choices schools">
-          {SCHOOLS.map((s) => (
-            <button key={s.value} type="button" className={`au-choice ${university === s.value ? 'on' : ''}`} onClick={() => { setUniversity(s.value); go(1) }}>
-              <span><strong>{s.value}</strong><small>{s.name}</small></span>
-              <span className="k" aria-hidden="true">→</span>
-            </button>
-          ))}
-        </div>
-      )
+      body = <SchoolPicker signup value={university} onChange={code => { setUniversity(code); go(1) }} />
       break
     case 'password':
       title = <>Choose a <em>password.</em></>

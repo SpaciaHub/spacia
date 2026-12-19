@@ -7,9 +7,11 @@ import { Search, SlidersHorizontal } from 'lucide-react'
 import type { ListingData } from '@/components/listings/ListingCard'
 import { type Filters, DEFAULT_FILTERS } from '@/components/listings/FilterPanel'
 import SfListingCard, { SfCardSkeleton } from '@/components/listings/sf/SfListingCard'
-import SfFilters, { UNIVERSITIES } from '@/components/listings/sf/SfFilters'
+import SfFilters from '@/components/listings/sf/SfFilters'
 import RevealLines, { Em } from '@/components/landing/RevealLines'
-import { SCHOOLS } from '@/lib/schools'
+import SchoolPicker from '@/components/SchoolPicker'
+import SchoolInterest from '@/components/SchoolInterest'
+import { findSchool, gatesFor, useDirectory } from '@/lib/directory'
 import { api } from '@/lib/api'
 import useSWR from 'swr'
 import { useTabData } from '@/lib/useTabData'
@@ -24,13 +26,6 @@ const SORT_OPTIONS = [
   { label: 'Closest to campus', value: 'closest' },
 ]
 
-const QUICK_GATES: Record<string, string[]> = {
-  UNILAG: ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba'],
-  UI: ['Main Gate', 'Second Gate', 'Agbowo'],
-  ABU: ['Samaru Gate', 'Kongo Campus'],
-  OAU: ['Campus Gate', 'Mayfair'],
-  UNN: ['Main Gate', 'Odenigwe'],
-}
 
 function ListingsContent() {
   const { user } = useAuth()
@@ -97,6 +92,7 @@ function ListingsContent() {
   const { listings = [], total = 0, pages = 1 } = data ?? {}
 
   function clearFilters() {
+    if (filterDebounce.current) clearTimeout(filterDebounce.current)
     setFilters(DEFAULT_FILTERS)
     setDebouncedFilters(DEFAULT_FILTERS)
     setPage(1)
@@ -115,12 +111,14 @@ function ListingsContent() {
     ...debouncedFilters.property_types,
     ...debouncedFilters.amenities,
   ].filter(Boolean).length
-  const quickGates = debouncedFilters.university
-    ? QUICK_GATES[debouncedFilters.university] ?? []
-    : ['Gate 1', 'Gate 2', 'Akoka', 'Bariga', 'Yaba', 'Agbowo']
-  const school = Object.values(SCHOOLS).find((s) => s.code === debouncedFilters.university)
+  const { schools, featured } = useDirectory()
+  const school = findSchool(schools, debouncedFilters.university)
+  const quickGates = debouncedFilters.university ? gatesFor(school) : [...new Set(featured.flatMap(gatesFor))].slice(0, 6)
+  const interestSchool = school || findSchool(schools, debouncedSearch)
+  const shortcuts = [...new Set(['', ...featured.map(s => s.code), filters.university])]
 
   function pickSchool(code: string) {
+    if (findSchool(schools, search)) handleSearch('')
     handleFilterChange({ ...filters, university: code, nearest_gate: '' })
   }
 
@@ -196,8 +194,11 @@ function ListingsContent() {
         </div>
 
         <div className="mt-8 border-y border-line">
+          <div className="pt-4 sm:max-w-md">
+            <SchoolPicker value={filters.university} onChange={pickSchool} />
+          </div>
           <div className="no-scrollbar -mx-4 flex items-baseline gap-6 overflow-x-auto px-4 py-4 sm:mx-0 sm:px-0 lg:gap-9">
-            {['', ...UNIVERSITIES].map((code) => {
+            {shortcuts.map((code) => {
               const active = debouncedFilters.university === code
               return (
                 <button
@@ -270,6 +271,7 @@ function ListingsContent() {
                 <p className="-rotate-2 font-hand text-3xl text-[var(--mo-signal)]">nothing here yet…</p>
                 <p className="mt-4 max-w-md text-2xl font-semibold leading-tight tracking-[-0.03em] text-ink">No rooms match these filters.</p>
                 <p className="mt-2 max-w-md text-ink-muted">Try another gate, a wider price range or a longer walk.</p>
+                {interestSchool?.count === 0 && <SchoolInterest code={interestSchool.code} />}
                 {activeFilterCount > 0 && (
                   <button type="button" onClick={clearFilters} className="mt-6 rounded-full bg-[var(--mo-signal)] px-5 py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] hover:opacity-90">
                     Clear filters

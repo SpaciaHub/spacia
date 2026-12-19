@@ -41,6 +41,7 @@ export default function DashboardShell({ title, description, eyebrow, actions, c
     ? [
         { href: '/admin', label: 'Admin home', exact: true },
         { href: '/admin/listings', label: 'Listings' },
+        { href: '/admin/schools', label: 'Schools' },
         { href: '/admin/verifications', label: 'Verifications' },
       ]
     : [

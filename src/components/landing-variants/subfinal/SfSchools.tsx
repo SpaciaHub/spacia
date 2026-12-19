@@ -5,11 +5,11 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
-import { SCHOOLS, type SchoolSlug } from '@/lib/schools'
+import { roomCount, schoolUrl, useDirectory } from '@/lib/directory'
 import RevealLines, { Em } from '@/components/landing/RevealLines'
 import { PHOTOS } from '@/components/landing/content'
 
-const SCHOOL_PHOTOS: Record<SchoolSlug, string> = {
+const SCHOOL_PHOTOS: Record<string, string> = {
   unilag: PHOTOS.bedroom,
   ui: PHOTOS.compound,
   abu: PHOTOS.sharedRoom,
@@ -17,11 +17,11 @@ const SCHOOL_PHOTOS: Record<SchoolSlug, string> = {
   unn: PHOTOS.livingRoom,
 }
 
-const entries = Object.entries(SCHOOLS) as [SchoolSlug, (typeof SCHOOLS)[SchoolSlug]][]
 
 // The main landing's school index, with this page's orange signal in place of green.
 export default function SfSchools({ tag = '[05]', as = 'h2' }: { tag?: string; as?: 'h1' | 'h2' } = {}) {
-  const [active, setActive] = useState<SchoolSlug | null>(null)
+  const { featured } = useDirectory()
+  const [active, setActive] = useState<string | null>(null)
 
   return (
     <section id="schools" className="scroll-mt-16 border-t border-line">
@@ -37,17 +37,18 @@ export default function SfSchools({ tag = '[05]', as = 'h2' }: { tag?: string; a
             />
           </div>
           <p className="max-w-md self-end text-base leading-7 text-ink-muted lg:col-span-4 lg:col-start-9">
-            Each guide covers the areas students live in, the gates they use and what rent usually costs.
+            <Link href="/schools" className="inline-flex items-center gap-2 underline underline-offset-4">Browse all schools <ArrowUpRight className="size-4" /></Link>
           </p>
         </div>
 
         <ul className="relative mt-12 border-t border-ink" onMouseLeave={() => setActive(null)}>
-          {entries.map(([slug, school], index) => {
+          {featured.map((school, index) => {
+            const slug = school.code.toLowerCase()
             const isActive = active === slug
             return (
               <li key={slug} className="relative border-b border-line">
                 <Link
-                  href={`/schools/${slug}`}
+                  href={schoolUrl(school.code)}
                   onMouseEnter={() => setActive(slug)}
                   onFocus={() => setActive(slug)}
                   onBlur={() => setActive(null)}
@@ -56,25 +57,25 @@ export default function SfSchools({ tag = '[05]', as = 'h2' }: { tag?: string; a
                   <span className="font-label text-[11px] text-ink-muted">{String(index + 1).padStart(2, '0')}</span>
                   <span className="min-w-0">
                     <span
-                      className={`block truncate text-[clamp(2.75rem,8vw,7.5rem)] leading-[0.95] tracking-[-0.045em] transition-colors duration-300 ${
+                      className={`block truncate ${school.code.length > 7 ? 'text-2xl sm:text-4xl' : 'text-4xl sm:text-6xl lg:text-7xl'} leading-[0.95] tracking-[-0.045em] transition-colors duration-300 ${
                         isActive ? 'font-editorial italic text-[var(--mo-signal)]' : 'font-display font-medium text-ink'
                       }`}
                     >
                       {school.code}
                     </span>
                     <span className="mt-1 block font-label text-[11px] uppercase tracking-[0.06em] text-ink-muted lg:hidden">
-                      {school.name}
+                      {school.name} · {roomCount(school)}
                     </span>
                   </span>
                   <span className="hidden text-right font-label text-[11px] uppercase leading-5 tracking-[0.06em] text-ink-muted lg:block">
                     <span className="block text-ink">{school.name}</span>
                     <span className="block">{school.areas.join(' · ')}</span>
-                    <span className="block">{school.averageRent}</span>
+                    <span className="block">{roomCount(school)}</span>
                   </span>
                   <ArrowUpRight className={`h-5 w-5 justify-self-end transition-colors ${isActive ? 'text-[var(--mo-signal)]' : 'text-ink-muted'}`} aria-hidden="true" />
                 </Link>
                 <AnimatePresence>
-                  {isActive && (
+                  {isActive && SCHOOL_PHOTOS[slug] && (
                     <motion.div
                       key={slug}
                       initial={{ opacity: 0, clipPath: 'inset(100% 0 0 0)' }}
