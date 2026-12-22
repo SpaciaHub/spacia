@@ -1,3 +1,4 @@
+import { proofCount } from '../utils/photoEvidence'
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import { publicListings } from '../services/publication'
@@ -55,9 +56,6 @@ function parsePreferences(prompt: string, university?: string) {
   }
 }
 
-function proofCount(listing: any) {
-  return Object.values(listing.room_proof ?? {}).filter(Boolean).length
-}
 
 function scoreListing(listing: any, prefs: ReturnType<typeof parsePreferences>) {
   const reasons: string[] = []
@@ -139,7 +137,7 @@ function scoreListing(listing: any, prefs: ReturnType<typeof parsePreferences>) 
   const shown = proofCount(listing)
   if (shown >= 4) {
     score += 6
-    reasons.push(`${shown}/6 proof items shown`)
+    reasons.push(`${shown}/6 areas detected by AI`)
   }
 
   if (!listing.availability_confirmed_at) {

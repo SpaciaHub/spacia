@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import AdminFrame, { AdminChips, AdminListHead, AdminSearch, AdminSkeleton } from '@/components/admin/AdminFrame'
+import { areas, photoEvidence, type Scan } from '@/lib/photoEvidence'
 import { API_BASE_URL } from '@/lib/api'
 
 interface AdminListing {
@@ -27,7 +28,7 @@ interface AdminListing {
   visited_by_spacia?: boolean
   is_demo?: boolean
   suspicious?: boolean
-  ai_proof?: {
+  ai_proof?: Scan & {
     score: number
     status: 'not_run' | 'pass' | 'review' | 'fail'
     provider: 'openai' | 'heuristic'
@@ -182,6 +183,7 @@ function AdminListingsContent() {
         <p className="db-empty">No listings match.</p>
       ) : (
         filtered.map((listing) => {
+          const evidence = photoEvidence(listing)
           const busy = updatingId === listing._id
           const ai = listing.ai_proof?.status && listing.ai_proof.status !== 'not_run' ? listing.ai_proof : null
           return (
@@ -198,7 +200,7 @@ function AdminListingsContent() {
                     {listing.suspicious && <span className="db-tag bad">Suspicious</span>}
                     {ai && (
                       <span className={`db-tag ${ai.status === 'pass' ? 'ok' : ai.status === 'fail' ? 'bad' : 'wait'}`} title={ai.provider === 'openai' ? ai.summary : 'Review photos manually'}>
-                        {ai.provider === 'openai' ? 'AI ' + ai.score : 'Manual review'}
+                        {ai.provider === 'openai' && ai.evidence?.length ? 'AI: ' + evidence.size + '/6' : 'Manual review'}
                       </span>
                     )}
                   </span>
@@ -210,6 +212,14 @@ function AdminListingsContent() {
                   <span className="ad-row-s">
                     {listing.landlord_id.full_name} · {listing.landlord_id.email}
                   </span>
+                )}
+                {evidence.size > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    {Array.from(evidence, ([key, n]) => {
+                      const url = listing.photos?.[n - 1]
+                      return url?.startsWith('https://') ? <a key={key} className="underline" target="_blank" rel="noreferrer" href={url}>{areas[key]} · Photo {n}</a> : null
+                    })}
+                  </div>
                 )}
                 {listing.pilot_status === 'requested' && (
                   <details className="mt-2 text-sm">
@@ -255,7 +265,7 @@ function AdminListingsContent() {
                   )
                 })}
                 <button type="button" onClick={() => runAiProof(listing._id)} disabled={busy} className="ad-toggle sig">
-                  {busy ? '…' : 'AI proof'}
+                  {busy ? '…' : 'Scan photos'}
                 </button>
                 {listing.status === 'active' && <Link href={`/listings/${listing._id}`} target="_blank" className="ad-open" aria-label={`Open ${listing.title}`}>
                   <ExternalLink />

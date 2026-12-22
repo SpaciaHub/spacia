@@ -1,3 +1,5 @@
+import { photoEvidence, type Scan } from '@/lib/photoEvidence'
+
 // Shared labels and small helpers for the listings pages.
 
 export const TYPE_LABELS: Record<string, string> = {
@@ -76,6 +78,7 @@ export interface ProofRank {
 }
 
 export interface ScoreInput {
+  ai_proof?: Scan
   room_proof?: Partial<Record<string, boolean>>
   availability_confirmed_at?: string
   updatedAt?: string
@@ -92,7 +95,7 @@ export interface ScoreInput {
 // Same fallback as before: used only when the server sends no proof_rank.
 export function proofRankOf(listing: ScoreInput, verified: boolean): ProofRank {
   if (listing.proof_rank) return listing.proof_rank
-  const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
+  const proofCount = photoEvidence(listing).size
   const updatedDays = daysSince(listing.availability_confirmed_at) ?? daysSince(listing.updatedAt) ?? 99
   const score = Math.min(
     100,

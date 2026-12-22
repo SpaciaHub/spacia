@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck, Star, AlertTriangle } from 'lucide-react'
+import { photoEvidence, type Scan } from '@/lib/photoEvidence'
 import { api } from '@/lib/api'
 import { TiltCard } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
@@ -27,6 +28,7 @@ export interface ListingData {
   nearest_gate?: string
   transport_cost?: number
   route_note?: string
+  ai_proof?: Scan
   room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   has_360_tour: boolean
   tour_photos?: string[]
@@ -110,7 +112,7 @@ function freshnessLabel(value?: string) {
 }
 
 function inspectionScore(listing: ListingData, verified: boolean) {
-  const proofCount = Object.values(listing.room_proof ?? {}).filter(Boolean).length
+  const proofCount = photoEvidence(listing).size
   const updatedDays = listing.availability_confirmed_at
     ? Math.floor((Date.now() - new Date(listing.availability_confirmed_at).getTime()) / 86400000)
     : listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 99

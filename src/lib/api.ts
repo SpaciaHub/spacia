@@ -4,6 +4,7 @@ export interface AiProofResult {
   score: number
   status: 'not_run' | 'pass' | 'review' | 'fail'
   provider: 'openai' | 'heuristic'
+  evidence?: { photo: number; detected: string[] }[]
   detected: string[]
   missing: string[]
   matched_amenities: string[]
@@ -124,9 +125,10 @@ export const api = {
       request('/copilot/recommend', { method: 'POST', body: JSON.stringify({ prompt }) }),
   },
   upload: {
-    photos: async (files: File[]): Promise<{ urls: string[]; ai_proof?: AiProofResult }> => {
+    photos: async (files: File[], tour = false): Promise<{ urls: string[]; ai_proof?: AiProofResult }> => {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
       const form = new FormData()
+      if (tour) form.append('media', 'tour')
       files.forEach((f) => form.append('photos', f))
       const res = await fetch(`${API_BASE_URL}/upload/photos`, {
         method: 'POST',

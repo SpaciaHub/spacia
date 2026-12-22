@@ -2,23 +2,31 @@
 
 import { useRef, useState } from 'react'
 import Image from 'next/image'
-import { Bot, CheckCircle2, ImageIcon, Upload, X } from 'lucide-react'
-import { api, AiProofResult } from '@/lib/api'
+import { ImageIcon, Upload, X } from 'lucide-react'
+import { api } from '@/lib/api'
+import { areas, areaKeys, type Scan } from '@/lib/photoEvidence'
 
 interface Props {
+  initial?: Scan
+  tour?: boolean
   value: string[]
   onChange: (urls: string[]) => void
 }
 
-export default function PhotoUploader({ value, onChange }: Props) {
+export default function PhotoUploader({ value, onChange, initial, tour = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
-  const [aiProof, setAiProof] = useState<AiProofResult | null>(null)
+  const [checks, setChecks] = useState(() => {
+    const rows = initial?.provider === 'openai' ? initial.evidence ?? [] : []
+    return new Map(rows.map(row => [value[row.photo - 1], row.detected]))
+  })
+  const detected = areaKeys.filter(key => value.some(url => checks.get(url)?.includes(key)))
+  const checked = value.filter(url => checks.has(url)).length
 
   async function handleFiles(files: FileList | null) {
     if (uploading || !files || files.length === 0) return
-    if (files.length > 20 || Array.from(files).some(f => f.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))) {
+    if (value.length + files.length > 20 || Array.from(files).some(f => f.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))) {
       setError('Select up to 20 JPEG, PNG or WebP images, 10 MB each.')
       if (inputRef.current) inputRef.current.value = ''
       return
@@ -26,9 +34,13 @@ export default function PhotoUploader({ value, onChange }: Props) {
     setError('')
     setUploading(true)
     try {
-      const { urls, ai_proof } = await api.upload.photos(Array.from(files))
+      const { urls, ai_proof } = await api.upload.photos(Array.from(files), tour)
       onChange([...value, ...urls])
-      setAiProof(ai_proof?.provider === 'openai' ? ai_proof : null)
+      if (ai_proof?.provider === 'openai') {
+        const next = new Map(checks)
+        for (const row of ai_proof.evidence ?? []) next.set(urls[row.photo - 1], row.detected)
+        setChecks(next)
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -38,7 +50,6 @@ export default function PhotoUploader({ value, onChange }: Props) {
   }
 
   function removePhoto(url: string) {
-    setAiProof(null)
     onChange(value.filter((u) => u !== url))
   }
 
@@ -98,31 +109,15 @@ export default function PhotoUploader({ value, onChange }: Props) {
 
       {error && <p className="text-xs text-red-400">{error}</p>}
 
-      {aiProof && (
-        <div className={`rounded-xl border p-3 ${
-          aiProof.status === 'pass'
-            ? 'border-emerald-500/25 bg-emerald-500/5'
-            : aiProof.status === 'fail'
-            ? 'border-red-500/25 bg-red-500/5'
-            : 'border-amber-500/25 bg-amber-500/5'
-        }`}>
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-950 text-indigo-300">
-              {aiProof.status === 'pass' ? <CheckCircle2 className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-white">AI Proof score: {aiProof.score}/100</p>
-              <p className="mt-1 text-xs leading-5 text-zinc-400">{aiProof.summary}</p>
-              {aiProof.warnings.length > 0 && (
-                <p className="mt-2 text-xs leading-5 text-amber-200">
-                  Improve this: {aiProof.warnings.slice(0, 2).join('; ')}
-                </p>
-              )}
-              <p className="mt-2 text-[11px] text-zinc-600">
-                Final verification still depends on saved listing details and admin review.
-              </p>
-            </div>
-          </div>
+      {!tour && value.length > 0 && (
+        <div className="border-t border-zinc-800 pt-3 text-sm text-zinc-400" role="status">
+          {checked > 0 && (
+            <>
+              <p className="font-semibold text-white">AI photo check · {checked} of {value.length} photos reviewed</p>
+              <p className="mt-1">{detected.length ? detected.map(key => areas[key]).join(' · ') : 'No clear matches.'}</p>
+            </>
+          )}
+          {checked < value.length && <p>{checked ? 'Remaining photos need manual review.' : 'AI check unavailable. Photos can still be reviewed manually.'}</p>}
         </div>
       )}
 

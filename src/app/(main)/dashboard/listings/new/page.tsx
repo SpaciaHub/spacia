@@ -303,8 +303,8 @@ function NewListingForm() {
                 </div>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 sm:p-4">
-                <h3 className="mb-1 text-sm font-semibold text-white">Room proof checklist</h3>
-                <p className="mb-4 text-xs text-zinc-500">Tick what your photos or tour clearly show. Students trust listings that prove the important areas.</p>
+                <h3 className="mb-1 text-sm font-semibold text-white">What your photos show</h3>
+                <p className="mb-4 text-xs text-zinc-500">Your claims are separate from AI detections and admin verification.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {[
                     ['proof_bedroom', 'Bedroom shown'],
@@ -380,7 +380,7 @@ function NewListingForm() {
                         <a href="https://streetviewstudio.maps.google.com/" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">Street View Studio</a>
                         {' '}only if you already have compatible 360 media.
                       </p>
-                      <PhotoUploader value={tourPhotos} onChange={setTourPhotos} />
+                      <PhotoUploader tour value={tourPhotos} onChange={setTourPhotos} />
                       <PanoPreview photos={tourPhotos} />
                     </div>
                   ) : (

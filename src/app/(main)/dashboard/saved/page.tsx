@@ -1,5 +1,6 @@
 'use client'
 
+import { photoEvidence } from '@/lib/photoEvidence'
 import { useTabData } from '@/lib/useTabData'
 
 import { useState } from 'react'
@@ -69,7 +70,7 @@ function SavedContent() {
     { label: 'Type', values: selectedListings.map((item) => TYPE_LABELS[item.property_type] ?? item.property_type) },
     { label: 'Lister', values: selectedListings.map((item) => item.lister_type ? LISTER_LABELS[item.lister_type] : 'Not stated') },
     { label: 'Verified', values: selectedListings.map((item) => item.landlord_id?.verification_status === 'verified' ? 'Yes' : 'No') },
-    { label: 'Proof shown', values: selectedListings.map((item) => `${Object.values(item.room_proof ?? {}).filter(Boolean).length} of 6`) },
+    { label: 'AI detections', values: selectedListings.map(item => item.ai_proof?.evidence?.length ? photoEvidence(item).size + ' of 6' : 'Not checked') },
     { label: '360° tour', values: selectedListings.map((item) => item.tour_photos?.length || item.has_360_tour ? 'Yes' : 'No') },
     { label: 'Furnishing', values: selectedListings.map((item) => item.furnishing ? item.furnishing.replace('_', '-').replace(/^./, (c) => c.toUpperCase()) : 'Not stated') },
     { label: 'Rooms left', values: selectedListings.map((item) => String(item.rooms_available ?? 'Not stated')) },

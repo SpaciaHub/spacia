@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { ChevronLeft, Trash2 } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
+import type { Scan } from '@/lib/photoEvidence'
 import PhotoUploader from '@/components/listings/PhotoUploader'
 import SchoolPicker from '@/components/SchoolPicker'
 import PinPicker from '@/components/listings/PinPicker'
@@ -48,6 +49,7 @@ interface ListingFull {
   room_proof?: Partial<Record<'bedroom' | 'bathroom' | 'kitchen' | 'entrance' | 'water_source' | 'meter', boolean>>
   amenities: string[]
   photos: string[]
+  ai_proof?: Scan
   has_360_tour?: boolean
   tour_photos?: string[]
   tour_url?: string
@@ -382,8 +384,8 @@ function EditListingForm() {
           </div>
 
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
-            <h2 className="font-semibold text-white mb-1">Room proof checklist</h2>
-            <p className="mb-4 text-xs text-zinc-500">Tick what your photos or tour clearly show.</p>
+            <h2 className="font-semibold text-white mb-1">What your photos show</h2>
+            <p className="mb-4 text-xs text-zinc-500">Your claims are separate from AI detections and admin verification.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {[
                 ['proof_bedroom', 'bedroom', 'Bedroom shown'],
@@ -410,7 +412,7 @@ function EditListingForm() {
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
             <h2 className="font-semibold text-white mb-1">Photos</h2>
             <p className="text-sm text-zinc-500 mb-4">Upload new photos or remove existing ones.</p>
-            <PhotoUploader value={photos} onChange={setPhotos} />
+            <PhotoUploader initial={listing.ai_proof} value={photos} onChange={setPhotos} />
           </div>
 
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6">
@@ -457,7 +459,7 @@ function EditListingForm() {
                     <p className="mb-3 text-xs text-zinc-500">
                       Use a 360° camera/app such as Ricoh Theta or Insta360, then upload one equirectangular photo per room.
                     </p>
-                    <PhotoUploader value={tourPhotos} onChange={setTourPhotos} />
+                    <PhotoUploader tour value={tourPhotos} onChange={setTourPhotos} />
                     <PanoPreview photos={tourPhotos} />
                   </div>
                 ) : (

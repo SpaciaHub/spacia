@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, Bookmark, CalendarDays, Car, Check, Droplets, Flag, Lock, MessageCircle, Phone, Shield, Star, Wifi, X, Zap } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { areas, areaKeys, photoEvidence, type Scan } from '@/lib/photoEvidence'
 import { api } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { useSWRConfig } from 'swr'
@@ -85,7 +86,7 @@ interface Listing {
   visited_by_spacia?: boolean
   is_demo?: boolean
   suspicious?: boolean
-  ai_proof?: {
+  ai_proof?: Scan & {
     score: number
     status: 'not_run' | 'pass' | 'review' | 'fail'
     provider: 'openai' | 'heuristic'
@@ -558,14 +559,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const cautionCount = riskFlags.filter((flag) => flag.tone === 'warn').length
   const riskLevel = listing.status === 'flagged' || severeRisk ? 'Needs caution' : cautionCount >= 2 ? 'Review carefully' : 'Lower risk'
   const riskTone: Tone = riskLevel === 'Lower risk' ? 'good' : riskLevel === 'Review carefully' ? 'warn' : 'bad'
-  const proofRows = [
-    { key: 'bedroom', label: 'Bedroom' },
-    { key: 'bathroom', label: 'Bathroom' },
-    { key: 'kitchen', label: 'Kitchen' },
-    { key: 'entrance', label: 'Compound / entrance' },
-    { key: 'water_source', label: 'Water source' },
-    { key: 'meter', label: 'Meter / power' },
-  ] as const
+  const evidence = photoEvidence(listing)
+  const reviewed = listing.ai_proof?.provider === 'openai' ? listing.ai_proof.evidence?.length ?? 0 : 0
   const area = areaFromAddress(listing.address)
   const gate = listing.nearest_gate || `${listing.nearest_university} campus`
   const phone = listing.landlord_id?.phone
@@ -826,17 +821,23 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Shown in photos</p>
+                  <p className="font-label text-[10px] uppercase tracking-[0.14em] text-ink-muted">Photo evidence</p>
                   <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                    {proofRows.map((item) => {
-                      const shown = Boolean(listing.room_proof?.[item.key])
+                    {areaKeys.map(key => {
+                      const photo = evidence.get(key)
+                      const url = photo && listing.photos[photo - 1]
                       return (
-                        <li key={item.key} className={`flex items-center gap-3 border-b border-line py-2.5 text-[15px] ${shown ? 'text-ink' : 'text-ink-muted line-through decoration-ink-muted/40'}`}>
-                          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${shown ? 'bg-[var(--mo-signal)] text-[var(--mo-on-signal)]' : 'border border-line'}`} aria-hidden="true">
-                            {shown && <Check className="h-3 w-3" strokeWidth={3} />}
-                          </span>
-                          {item.label}
-                          <span className="sr-only">{shown ? 'shown' : 'not shown'}</span>
+                        <li key={key} className="border-b border-line py-3">
+                          <span className="block text-[15px] font-medium text-ink">{areas[key]}</span>
+                          {photo && url && url.startsWith('https://') ? (
+                            <a href={url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-ink underline underline-offset-4">
+                              AI detected · Photo {photo}
+                            </a>
+                          ) : (
+                            <span className="mt-1 block text-sm text-ink-muted">
+                              {listing.room_proof?.[key] ? 'Lister claim only' : reviewed === listing.photos.length && reviewed > 0 ? 'Not detected by AI' : 'Unconfirmed'}
+                            </span>
+                          )}
                         </li>
                       )
                     })}
@@ -848,9 +849,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 <SignalList title="In its favour" tone="good" items={proofRank.reasons.length ? proofRank.reasons : ['Basic listing details available']} />
                 <SignalList title="Worth checking" tone="warn" items={proofRank.warnings.length ? proofRank.warnings : ['No major caution signals right now']} />
               </div>
-              {listing.ai_proof?.provider === 'openai' && listing.ai_proof.status !== 'not_run' && (
+              {reviewed > 0 && listing.ai_proof && (
                 <p className="mt-6 border-t border-line pt-4 text-sm leading-6 text-ink-muted">
-                  <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink">Photo check {listing.ai_proof.score}/100</span>
+                  <span className="font-label text-[10px] uppercase tracking-[0.12em] text-ink">AI photo check</span>
                   {listing.ai_proof.summary ? ` · ${listing.ai_proof.summary}` : ''}
                   {Boolean(listing.ai_proof.warnings?.length) && (
                     <span className="block" style={{ color: 'var(--ls-warn)' }}>Needs review: {listing.ai_proof.warnings?.slice(0, 2).join('; ')}</span>

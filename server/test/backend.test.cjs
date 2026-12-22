@@ -41,6 +41,20 @@ test('production email checks catch test senders and invalid link origins', t =>
   assert.deepEqual(emailConfigIssues(), [])
 })
 
+test('lister checkboxes and ungrounded AI labels cannot raise ProofRank', () => {
+  const { buildProofRank } = require('../src/utils/proofRank')
+  const { photoAreas } = require('../src/utils/photoEvidence')
+  const listing = { photos, availability_confirmed_at: new Date(), price_per_year: 500000, total_move_in_cost: 500000 }
+  const base = buildProofRank(listing).score
+  listing.room_proof = Object.fromEntries(photoAreas.map(key => [key, true]))
+  listing.ai_proof = { provider: 'openai', detected: photoAreas }
+  assert.equal(buildProofRank(listing).score, base)
+  listing.ai_proof.evidence = [{ photo: 9, detected: photoAreas }]
+  assert.equal(buildProofRank(listing).score, base)
+  listing.ai_proof.evidence = [{ photo: 1, detected: ['bedroom', 'kitchen', 'bathroom'] }]
+  assert.equal(buildProofRank(listing).score, base + 7)
+})
+
 test('minimum distinct media and public signup guards', async () => {
   assert.ok(enoughPhotos(photos))
   assert.equal(enoughPhotos([...photos.slice(0, 4), photos[0] + '?copy=1']), false)
@@ -371,6 +385,55 @@ test('reservation transactions, charge callbacks, publication and signup', {
       bathroom_type: 'private', furnishing: 'furnished', agency_fee: 4000, lister_type: 'direct_owner',
     }
     const create = (extra, code = 201) => request(actor, '/listings', 'POST', { ...room, ...extra }, code)
+    await t.test('photo evidence is account-scoped, survives multiple batches and tracks edits', async () => {
+      const { analyzeUploadedPhotos } = require('../src/services/ai-proof.service')
+      const env = process.env
+      const oldFetch = global.fetch
+      process.env = { ...env, OPENAI_API_KEY: 'test-only', CLOUDINARY_CLOUD_NAME: 'fixture' }
+      try {
+        const urls = photos.map((_, i) => 'https://res.cloudinary.com/fixture/image/upload/v1/spacia/listings/img' + i + '.jpg')
+        let calls = 0
+        const reply = items => Response.json({ choices: [{ finish_reason: 'stop', message: {
+          content: JSON.stringify({ photos: items }),
+        } }] })
+        global.fetch = async (url, options) => {
+          calls++
+          const parsed = JSON.parse(options.body)
+          assert.equal(parsed.response_format.json_schema.strict, true)
+          const images = parsed.messages[1].content.filter(item => item.type === 'image_url')
+          return reply(images.map((img, i) => ({ photo: i + 1, detected:
+            img.image_url.url === urls[0] ? ['bedroom', 'bedroom'] : img.image_url.url === urls[4] ? ['meter'] : [] })))
+        }
+        await analyzeUploadedPhotos(urls.slice(0, 3), actor.id)
+        await analyzeUploadedPhotos(urls.slice(3), actor.id)
+        assert.equal(calls, 2)
+        const claims = { kitchen: true, entrance: true }
+        const forged = { provider: 'openai', evidence: [{ photo: 1, detected: ['kitchen'] }] }
+        const checked = await create({ photos: urls, room_proof: claims, ai_proof: forged })
+        assert.deepEqual(checked.ai_proof.detected, ['bedroom', 'meter'])
+        assert.equal(checked.ai_proof.evidence[4].photo, 5)
+        assert.equal(checked.proof_verified, false)
+        const other = await request(owner, '/listings', 'POST', { ...room, photos: urls, ai_proof: forged }, 201)
+        assert.equal(other.ai_proof.provider, 'heuristic')
+        const path = '/listings/' + checked._id
+        const changed = await request(actor, path, 'PUT', {
+          photos: [urls[4], ...urls.slice(1, 4), photos[0]], ai_proof: forged,
+        })
+        assert.deepEqual(changed.ai_proof.detected, ['meter'])
+        assert.equal(changed.ai_proof.evidence[0].photo, 1)
+        assert.equal(changed.ai_proof.evidence.length, 4)
+        global.fetch = async () => reply([{ photo: 2, detected: ['bedroom'] }])
+        assert.equal((await analyzeUploadedPhotos([urls[0]])).provider, 'heuristic')
+        global.fetch = async () => reply([{ photo: 1, detected: ['pool'] }])
+        assert.equal((await analyzeUploadedPhotos([urls[0]])).provider, 'heuristic')
+        const preserved = await request(reviewer, '/admin' + path + '/analyze-proof', 'POST')
+        assert.deepEqual(preserved.ai_proof.detected, ['meter'])
+        assert.equal(preserved.suspicious, false)
+      } finally {
+        global.fetch = oldFetch
+        process.env = env
+      }
+    })
     await create({ agency_fee: -1 }, 400)
     await create({ nearest_university: 'Missing institution' }, 400)
     const extraSchool = await create({ nearest_university: 'Example College of Education' })

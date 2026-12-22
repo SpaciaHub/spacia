@@ -1,3 +1,4 @@
+import { proofCount } from './photoEvidence'
 import { ListerTrustSummary } from './listerTrust'
 
 export interface ProofRank {
@@ -20,9 +21,6 @@ function hasTour(listing: any) {
   )
 }
 
-function proofCount(listing: any) {
-  return Object.values(listing.room_proof ?? {}).filter(Boolean).length
-}
 
 function hasFullFees(listing: any) {
   return Number(listing.total_move_in_cost || 0) > 0 && Number(listing.price_per_year || 0) > 0
@@ -117,13 +115,12 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
 
   if (proof >= 5) {
     score += 10
-    reasons.push('Most room proof areas shown')
+    reasons.push('AI detected at least five areas in photos')
   } else if (proof >= 3) {
     score += 7
-    reasons.push('Some room proof areas shown')
+    reasons.push('AI detected several areas in photos')
   } else {
-    score -= 8
-    warnings.push('Room proof is thin')
+    warnings.push(proof ? 'Limited AI photo coverage' : 'Photo evidence needs review')
   }
 
   if (listing.proof_verified) {

@@ -1,3 +1,4 @@
+import { savedPhotoCheck } from '../services/ai-proof.service'
 import { directory, identify, normalize, schoolFilter } from '../services/schools'
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
@@ -233,7 +234,7 @@ export async function createListing(req: AuthRequest, res: Response) {
       if (issue) return res.status(400).json({ message: issue })
     }
     const listing = await Listing.create(withComputedMoveInCost({
-      ...fields, pilot_status: pilot ? 'requested' : undefined,
+      ...fields, ai_proof: await savedPhotoCheck(req.user!.id, fields.photos), pilot_status: pilot ? 'requested' : undefined,
       landlord_id: req.user!.id,
       status: 'pending',
       availability_confirmed_at: new Date(),
@@ -283,6 +284,9 @@ export async function updateListing(req: AuthRequest, res: Response) {
     }
 
     if (nextBody.status === 'active') Object.assign(nextBody, firstPublication(current))
+    const photosChanged = fields.photos && (fields.photos.length !== current.photos.length ||
+      fields.photos.some((url: string, i: number) => url !== current.photos[i]))
+    if (photosChanged) nextBody.ai_proof = await savedPhotoCheck(req.user!.id, fields.photos, current)
     const previousStatus = current.status
     const firstPin = !pinned
     current.set(nextBody)
@@ -296,7 +300,7 @@ export async function updateListing(req: AuthRequest, res: Response) {
       !['status', 'availability_date', 'rooms_available'].includes(path) && !(firstPin && path.startsWith('location')))
     const listing = await Listing.findOneAndUpdate(
       { _id: current._id, landlord_id: req.user!.id, status: previousStatus, updatedAt: current.updatedAt },
-      materialEdit ? { $set: { ...nextBody, proof_verified: false, visited_by_spacia: false }, $unset: { ai_proof: 1 } } : nextBody,
+      materialEdit ? { $set: { ...nextBody, proof_verified: false, visited_by_spacia: false } } : nextBody,
       { new: true, runValidators: true }
     )
     if (!listing) return res.status(409).json({ message: 'Listing changed. Refresh and try again.' })

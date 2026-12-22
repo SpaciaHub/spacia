@@ -58,6 +58,7 @@ export interface IListing extends Document {
     score: number
     status: 'not_run' | 'pass' | 'review' | 'fail'
     provider: 'openai' | 'heuristic'
+    evidence?: { photo: number; detected: string[] }[]
     detected: string[]
     missing: string[]
     matched_amenities: string[]
@@ -153,6 +154,7 @@ const ListingSchema = new Schema<IListing>({
       enum: ['openai', 'heuristic'],
       default: 'heuristic',
     },
+    evidence: [{ _id: false, photo: Number, detected: [String] }],
     detected: [String],
     missing: [String],
     matched_amenities: [String],
