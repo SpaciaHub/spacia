@@ -8,19 +8,25 @@ import AuthShell from '@/components/auth/AuthShell'
 import { API_BASE_URL } from '@/lib/api'
 import '@/app/(auth)/auth.css'
 
+type VerificationState = 'loading' | 'success' | 'error' | 'unavailable'
+
 function VerifyEmailContent() {
   const params = useSearchParams()
   const token = params.get('token')
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
+  const [status, setStatus] = useState<VerificationState>('loading')
 
   const attempted = useRef<string | null>(null)
   useEffect(() => {
     if (!token || attempted.current === token) return
     attempted.current = token
-    fetch(`${API_BASE_URL}/auth/verify-email?token=${encodeURIComponent(token)}`)
-      .then((r) => r.json())
-      .then((data) => setStatus(data.message === 'Email verified' ? 'success' : 'error'))
-      .catch(() => setStatus('error'))
+    fetch(`${API_BASE_URL}/auth/verify-email?token=${encodeURIComponent(token)}`, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(async response => {
+        if (response.status === 400) return 'error' as const
+        if (response.ok && (await response.json()).message === 'Email verified') return 'success' as const
+        return 'unavailable' as const
+      })
+      .then(state => { if (attempted.current === token) setStatus(state) })
+      .catch(() => { if (attempted.current === token) setStatus('unavailable') })
   }, [token])
 
   return (
@@ -30,7 +36,7 @@ function VerifyEmailContent() {
   )
 }
 
-function Status({ status }: { status: 'loading' | 'success' | 'error' }) {
+function Status({ status }: { status: VerificationState }) {
   const { user } = useAuth()
   const listing = user?.role === 'landlord' || user?.role === 'agent'
   if (status === 'loading') {
@@ -39,6 +45,16 @@ function Status({ status }: { status: 'loading' | 'success' | 'error' }) {
         <p className="au-step">Email</p>
         <h1 className="au-title">Checking your <em>link…</em></h1>
         <p className="au-sub">This only takes a moment.</p>
+      </>
+    )
+  }
+
+  if (status === 'unavailable') {
+    return (
+      <>
+        <p className="au-step">Email</p>
+        <h1 className="au-title">Couldn&apos;t reach <em>Spacia.</em></h1>
+        <button type="button" className="au-btn" onClick={() => window.location.reload()}>Retry</button>
       </>
     )
   }
@@ -58,7 +74,7 @@ function Status({ status }: { status: 'loading' | 'success' | 'error' }) {
     <>
       <p className="au-step">Email</p>
       <h1 className="au-title">We couldn’t <em>verify this link.</em></h1>
-      <p className="au-ok">It may have been used already. Log in and we&apos;ll show you how to get a fresh one.</p>
+      <p className="au-ok">This link may have expired or already been used. {user ? 'You can request another link.' : 'Log in to check your account.'}</p>
       <Link href={user ? '/check-email' : '/login'} className="au-btn">{user ? 'Request a new link' : 'Log in'}</Link>
     </>
   )

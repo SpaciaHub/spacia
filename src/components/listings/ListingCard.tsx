@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { MapPin, Clock, Shield, Camera, Bookmark, BadgeCheck, Star, AlertTriangle } from 'lucide-react'
-import { photoEvidence, type Scan } from '@/lib/photoEvidence'
+import { photoEvidence, photoPoints, type Scan } from '@/lib/photoEvidence'
 import { api } from '@/lib/api'
 import { TiltCard } from '@/components/motion/Interactions'
 import { useAuth } from '@/context/AuthContext'
@@ -112,7 +112,6 @@ function freshnessLabel(value?: string) {
 }
 
 function inspectionScore(listing: ListingData, verified: boolean) {
-  const proofCount = photoEvidence(listing).size
   const updatedDays = listing.availability_confirmed_at
     ? Math.floor((Date.now() - new Date(listing.availability_confirmed_at).getTime()) / 86400000)
     : listing.updatedAt ? Math.floor((Date.now() - new Date(listing.updatedAt).getTime()) / 86400000) : 99
@@ -124,7 +123,7 @@ function inspectionScore(listing: ListingData, verified: boolean) {
     ((listing.tour_photos?.length || listing.has_360_tour) ? 15 : 0) +
     (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
     (listing.nearest_gate ? 10 : 0) +
-    Math.min(15, proofCount * 3) +
+    photoPoints(photoEvidence(listing)) +
     (listing.proof_verified ? 10 : 0) +
     (updatedDays <= 14 ? 10 : 0)
   )

@@ -41,6 +41,30 @@ test('production email checks catch test senders and invalid link origins', t =>
   assert.deepEqual(emailConfigIssues(), [])
 })
 
+test('verification and welcome emails use the branded template and correct web links', async t => {
+  const email = require('../src/services/email.service')
+  const env = process.env
+  const previous = global.fetch
+  t.after(() => { process.env = env; global.fetch = previous })
+  process.env = { ...env, CLIENT_URL: 'https://spacia.life,https://www.spacia.life', EMAIL_FROM: 'mail@mail.spacia.life', RESEND_API_KEY: 're_test' }
+  const messages = []
+  global.fetch = async (_, options) => {
+    messages.push(JSON.parse(options.body))
+    return Response.json({ id: randomUUID() })
+  }
+  const token = randomUUID()
+  await email.sendVerificationEmail('test@example.com', '<Test>', token)
+  await email.sendWelcomeEmail('test@example.com', '<Test>', 'landlord')
+  assert.equal(messages.length, 2)
+  assert.ok(messages[0].html.includes('href="https://spacia.life/verify-email?token=' + token + '"'))
+  assert.ok(messages[1].html.includes('href="https://spacia.life/dashboard/verify"'))
+  for (const message of messages) {
+    assert.match(message.html, /#ff5a2c/)
+    assert.match(message.html, /&lt;Test&gt;/)
+    assert.doesNotMatch(message.html, /<Test>/)
+  }
+})
+
 test('lister checkboxes and ungrounded AI labels cannot raise ProofRank', () => {
   const { buildProofRank } = require('../src/utils/proofRank')
   const { photoAreas } = require('../src/utils/photoEvidence')
@@ -51,8 +75,16 @@ test('lister checkboxes and ungrounded AI labels cannot raise ProofRank', () => 
   assert.equal(buildProofRank(listing).score, base)
   listing.ai_proof.evidence = [{ photo: 9, detected: photoAreas }]
   assert.equal(buildProofRank(listing).score, base)
-  listing.ai_proof.evidence = [{ photo: 1, detected: ['bedroom', 'kitchen', 'bathroom'] }]
-  assert.equal(buildProofRank(listing).score, base + 7)
+  for (const [detected, points] of [
+    [['bedroom'], 3], [['bathroom'], 3], [['kitchen'], 2], [['entrance'], 2],
+    [['water_source'], 3], [['meter'], 2], [['bedroom', 'kitchen'], 5],
+    [['bathroom', 'kitchen'], 5], [['bedroom', 'kitchen', 'bathroom'], 8], [photoAreas, 15],
+  ]) {
+    listing.ai_proof.evidence = [{ photo: 1, detected }, { photo: 2, detected }]
+    assert.equal(buildProofRank(listing).score, base + points)
+  }
+  listing.ai_proof.provider = 'heuristic'
+  assert.equal(buildProofRank(listing).score, base)
 })
 
 test('minimum distinct media and public signup guards', async () => {
@@ -342,6 +374,11 @@ test('reservation transactions, charge callbacks, publication and signup', {
     const link = verifyPath((await User.findById(actor.id)).email_verification_token)
     const links = await Promise.all([1, 2].map(() => request(actor, link, 'GET', undefined, null)))
     assert.deepEqual(links.map(r => r.status).sort(), [200, 400])
+    const verifiedEmail = await User.findById(actor.id)
+    assert.equal(verifiedEmail.email_verified, true)
+    assert.equal(verifiedEmail.email_verification_token, undefined)
+    assert.equal((await request(actor, '/verification/status', 'GET')).email_verified, true)
+    await request(actor, '/auth/resend-verification', 'POST', undefined, 409)
     global.fetch = async () => Response.json({ success: true, data: { faceData: { match: false } } })
     await request(actor, '/verification/submit', 'POST', form, 400)
     global.fetch = async () => Response.json({ success: true, data: { faceData: { match: true } } })

@@ -35,29 +35,29 @@ function esc(value: unknown) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }
 
-export async function sendVerificationEmail(email: string, name: string, token: string) {
-  name = esc(name)
-  const link = `${CLIENT_URL()}/verify-email?token=${token}`
+function accountEmail(title: string, copy: string, action: string, link: string, note: string) {
+  return `<!doctype html>
+    <html lang="en"><body style="margin:0;background:#f1efe8;font-family:Arial,sans-serif;color:#121211">
+      <div style="max-width:500px;margin:0 auto;padding:36px 24px">
+        <div style="background:#121211;color:#f1efe8;border-top:4px solid #ff5a2c;padding:22px 26px;font-size:22px;font-weight:bold">SPACIA<span style="color:#ff5a2c">.</span></div>
+        <div style="padding:30px 26px;background:#fff;color:#121211">
+          <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2">${esc(title)}</h1>
+          <p style="font-size:16px;line-height:1.55;margin:0 0 24px">${esc(copy)}</p>
+          <a href="${esc(link)}" style="display:inline-block;padding:14px 24px;border-radius:28px;background:#ff5a2c;color:#121211;font-size:16px;font-weight:bold;text-decoration:none">${esc(action)}</a>
+          <p style="color:#595750;font-size:14px;line-height:1.5;margin:24px 0 0">${esc(note)}</p>
+        </div>
+      </div>
+    </body></html>`
+}
 
+export async function sendVerificationEmail(email: string, name: string, token: string) {
+  const link = `${CLIENT_URL()}/verify-email?token=${encodeURIComponent(token)}`
   await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: 'Verify your Spacia account',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:16px;">
-        <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>
-        <h2 style="font-size:18px;font-weight:600;margin:24px 0 8px;">Verify your email</h2>
-        <p style="color:#a1a1aa;font-size:14px;margin:0 0 24px;">
-          Hi ${name}, thanks for signing up. Click the button below to verify your email address.
-        </p>
-        <a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;">
-          Verify email
-        </a>
-        <p style="color:#52525b;font-size:12px;margin:24px 0 0;">
-          This link expires in 24 hours. If you didn't create an account, ignore this email.
-        </p>
-      </div>
-    `,
+    html: accountEmail('Verify your email', `Hi ${name}, confirm your email address to finish setting up your Spacia account.`,
+      'Verify email', link, "This link is valid for up to 24 hours. If you didn't create an account, you can ignore this email."),
   })
 }
 
@@ -88,23 +88,14 @@ export async function sendPasswordResetEmail(email: string, name: string, token:
 
 export async function sendWelcomeEmail(email: string, name: string, role: string) {
   const lister = role === 'agent' || role === 'landlord'
-  name = esc(name)
   await deliver({
     from: `Spacia <${FROM()}>`,
     to: email,
     subject: 'Welcome to Spacia!',
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#09090b;color:#fff;border-radius:16px;">
-        <h1 style="font-size:24px;font-weight:700;color:#818cf8;margin:0 0 8px;">Spacia</h1>
-        <h2 style="font-size:18px;font-weight:600;margin:24px 0 8px;">You're in, ${name.split(' ')[0]}! 🎉</h2>
-        <p style="color:#a1a1aa;font-size:14px;margin:0 0 24px;">
-          Your email is verified. ${lister ? 'Complete your identity check to list your first room.' : 'Start browsing student accommodation near your university.'}
-        </p>
-        <a href="${CLIENT_URL()}${lister ? '/dashboard/verify' : '/listings'}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:600;">
-          ${lister ? 'Continue verification' : 'Browse listings'}
-        </a>
-      </div>
-    `,
+    html: accountEmail(`Welcome to Spacia, ${name.split(' ')[0]}!`, 'Your email is verified. ' +
+      (lister ? 'Complete your identity check to list your first room.' : 'Find a room near your school.'),
+      lister ? 'Continue verification' : 'Browse listings',
+      CLIENT_URL() + (lister ? '/dashboard/verify' : '/listings'), 'Find your space before you arrive.'),
   })
 }
 

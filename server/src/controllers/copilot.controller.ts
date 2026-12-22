@@ -1,4 +1,4 @@
-import { proofCount } from '../utils/photoEvidence'
+import { photoEvidence } from '../utils/photoEvidence'
 import { Request, Response } from 'express'
 import Listing from '../models/Listing'
 import { publicListings } from '../services/publication'
@@ -134,7 +134,7 @@ function scoreListing(listing: any, prefs: ReturnType<typeof parsePreferences>) 
     reasons.push(`${listing.distance_minutes} min walk to campus`)
   }
 
-  const shown = proofCount(listing)
+  const shown = photoEvidence(listing).size
   if (shown >= 4) {
     score += 6
     reasons.push(`${shown}/6 areas detected by AI`)

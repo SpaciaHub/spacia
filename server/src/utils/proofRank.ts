@@ -1,4 +1,4 @@
-import { proofCount } from './photoEvidence'
+import { photoEvidence, photoPoints } from './photoEvidence'
 import { ListerTrustSummary } from './listerTrust'
 
 export interface ProofRank {
@@ -40,7 +40,7 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
   const verification = listing.landlord_id?.verification_status ?? trust?.verification_status
   const confirmedDays = daysSince(listing.availability_confirmed_at)
   const photos = listing.photos?.length ?? 0
-  const proof = proofCount(listing)
+  const proof = photoEvidence(listing)
 
   if (listing.suspicious) {
     score -= 35
@@ -113,14 +113,12 @@ export function buildProofRank(listing: any, trust?: ListerTrustSummary): ProofR
     warnings.push('No 3D/360 tour yet')
   }
 
-  if (proof >= 5) {
-    score += 10
-    reasons.push('AI detected at least five areas in photos')
-  } else if (proof >= 3) {
-    score += 7
-    reasons.push('AI detected several areas in photos')
+  if (proof.size) {
+    const points = photoPoints(proof)
+    score += points
+    reasons.unshift(`AI photo evidence: ${proof.size} of 6 areas (+${points} points)`)
   } else {
-    warnings.push(proof ? 'Limited AI photo coverage' : 'Photo evidence needs review')
+    warnings.push('Photo evidence needs review')
   }
 
   if (listing.proof_verified) {

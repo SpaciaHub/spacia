@@ -24,28 +24,28 @@ const labelClass = "block text-sm font-medium text-zinc-300 mb-1"
 function StatusBadge({ status }: { status: string }) {
   if (status === 'verified') return (
     <div className="flex items-center gap-3 bg-green-500/10 border border-green-500/30 rounded-2xl p-5">
-      <CheckCircle className="w-6 h-6 text-green-400 shrink-0" />
+      <CheckCircle className="w-6 h-6 text-[var(--ls-good)] shrink-0" />
       <div>
-        <p className="font-semibold text-green-300">You are verified</p>
-        <p className="text-sm text-green-400/70 mt-0.5">Your account has been reviewed and approved. Your listings show the verified badge.</p>
+        <p className="font-semibold text-ink">You are verified</p>
+        <p className="text-sm text-zinc-300 mt-0.5">Your account has been reviewed and approved. Your listings show the verified badge.</p>
       </div>
     </div>
   )
   if (status === 'pending') return (
     <div className="flex items-center gap-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-5">
-      <Clock className="w-6 h-6 text-amber-400 shrink-0" />
+      <Clock className="w-6 h-6 text-[var(--ls-warn)] shrink-0" />
       <div>
-        <p className="font-semibold text-amber-300">Verification under review</p>
-        <p className="text-sm text-amber-400/70 mt-0.5">We&apos;ve received your documents and are reviewing them. This usually takes 1–2 business days.</p>
+        <p className="font-semibold text-ink">Verification under review</p>
+        <p className="text-sm text-zinc-300 mt-0.5">We&apos;ve received your documents and are reviewing them. This usually takes 1–2 business days.</p>
       </div>
     </div>
   )
   if (status === 'suspended') return (
     <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/30 rounded-2xl p-5">
-      <XCircle className="w-6 h-6 text-red-400 shrink-0" />
+      <XCircle className="w-6 h-6 text-[var(--ls-bad)] shrink-0" />
       <div>
-        <p className="font-semibold text-red-300">Verification rejected</p>
-        <p className="text-sm text-red-400/70 mt-0.5">Your documents were not accepted. Please resubmit with valid documents.</p>
+        <p className="font-semibold text-ink">Verification rejected</p>
+        <p className="text-sm text-zinc-300 mt-0.5">Your documents were not accepted. Please resubmit with valid documents.</p>
       </div>
     </div>
   )
@@ -193,6 +193,25 @@ function VerifyContent() {
     }).catch(() => setError('Could not load your status. Please refresh.')).finally(() => setLoading(false))
   }, [])
 
+  // Verification links commonly open in a second tab. Keep the form intact on return.
+  useEffect(() => {
+    if (status?.email_verified !== false) return
+    let active = true
+    async function refreshEmail() {
+      try {
+        const result = await api.verification.getStatus() as VerificationStatus
+        if (active && result.email_verified) {
+          setStatus(prev => prev && { ...prev, email_verified: true })
+        }
+      } catch { /* Keep the last known status until the next focus. */ }
+    }
+    window.addEventListener('focus', refreshEmail)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshEmail)
+    }
+  }, [status?.email_verified])
+
   async function requestReview() {
     if (!window.confirm('I consent to Spacia checking my original ID and property authorisation in person and recording the result.')) return
     setSubmitting(true)
@@ -271,7 +290,7 @@ function VerifyContent() {
         {status && status.verification_status !== 'unverified' && (
           <div className="mb-8">
             {status.verification_status === 'pending' && status.verification_method === 'in_person' ? (
-              <p role="status" className="text-amber-300">In-person review requested. Bring your original photo ID and property authorisation to your meeting with Spacia.</p>
+              <p role="status" className="text-ink">In-person review requested. Bring your original photo ID and property authorisation to your meeting with Spacia.</p>
             ) : <StatusBadge status={status.verification_status} />}
             {status.verification_status === 'verified' && <Link className="mt-4 block underline" href="/dashboard/listings/new">Create a listing</Link>}
             {status.verification_note && (
@@ -285,19 +304,23 @@ function VerifyContent() {
             <h2 className="font-semibold text-white">Verification levels</h2>
             <p className="mt-1 text-sm text-zinc-500">Complete more checks to build student trust and rank higher.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {status.verification_levels.map((level) => {
+              {[...status.verification_levels.slice(0, 1),
+                { key: 'email', label: 'Email verified', passed: status.email_verified },
+                ...status.verification_levels.slice(1)].map((level) => {
                 const Icon = level.passed ? CheckCircle2 : Circle
                 return (
                   <div
                     key={level.key}
                     className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
                       level.passed
-                        ? 'border-emerald-500/20 bg-emerald-500/5'
+                        ? 'border-[var(--mo-signal)]/40 bg-[var(--mo-signal)]/5'
                         : 'border-zinc-800 bg-zinc-950'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 shrink-0 ${level.passed ? 'text-emerald-300' : 'text-zinc-600'}`} />
-                    <span className={`text-sm ${level.passed ? 'text-emerald-100' : 'text-zinc-400'}`}>{level.label}</span>
+                    <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${level.passed ? 'text-[var(--mo-signal)]' : 'text-zinc-500'}`} />
+                    <span className={`text-sm ${level.passed ? 'font-medium text-ink' : 'text-zinc-400'}`}>
+                      <span className="sr-only">{level.passed ? 'Complete: ' : 'Pending: '}</span>{level.label}
+                    </span>
                   </div>
                 )
               })}
@@ -306,7 +329,7 @@ function VerifyContent() {
         ) : null}
 
         {success && (
-          <div className="mb-6 px-4 py-3 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-green-400">
+          <div className="mb-6 px-4 py-3 bg-green-500/10 border border-green-500/30 rounded-lg text-sm text-ink">
             NIN verified{ninName ? ` — matched to ${ninName}` : ''} and face confirmed. Documents submitted. We&apos;ll complete the review within 1–2 business days.
           </div>
         )}
@@ -318,7 +341,7 @@ function VerifyContent() {
         )}
 
         {!isLocked && status?.email_verified === false && (
-          <p>Verify your email first. <Link href="/check-email" className="underline">Resend link</Link></p>
+          <p className="text-ink">Verify your email first. <Link href="/check-email" className="font-medium underline decoration-[var(--mo-signal)] underline-offset-4">Check email or resend link</Link></p>
         )}
         {!isLocked && status?.email_verified && status.pilot_available && (
           <section className="mb-6 space-y-3 rounded-lg border border-zinc-800 p-5">

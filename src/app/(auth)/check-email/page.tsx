@@ -24,7 +24,7 @@ function CheckEmailContent() {
     } finally { setBusy(false) }
   }
   return (
-    <AuthShell aside={<Link href="/login" className="au-link">Log in</Link>}>
+    <AuthShell aside={!user && <Link href="/login" className="au-link">Log in</Link>}>
       <p className="au-step">One more step</p>
       {retry ? (
         <>

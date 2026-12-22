@@ -8,6 +8,7 @@ import { ArrowUpRight, Minus, Plus } from 'lucide-react'
 import { PHOTOS } from '@/components/landing/content'
 import { SCHOOLS, type SchoolSlug } from '@/lib/schools'
 import SpaciaLogo from '@/components/brand/SpaciaLogo'
+import { useAuth } from '@/context/AuthContext'
 import ListPropertyLink from '../shared/ListPropertyLink'
 import { MO_FEES, naira } from './content'
 
@@ -308,11 +309,11 @@ export function MoClose() {
 }
 
 export function MoFooter() {
+  const { user, loading } = useAuth()
   const links = [
     ['/listings', 'Find rooms'],
     ['/schools', 'School guides'],
-    ['/signup', 'Sign up'],
-    ['/login', 'Log in'],
+    ...(!loading && !user ? [['/signup', 'Sign up'], ['/login', 'Log in']] : []),
     ['/privacy', 'Privacy'],
   ]
   return (

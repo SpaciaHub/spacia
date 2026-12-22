@@ -1,4 +1,4 @@
-import { photoEvidence, type Scan } from '@/lib/photoEvidence'
+import { photoEvidence, photoPoints, type Scan } from '@/lib/photoEvidence'
 
 // Shared labels and small helpers for the listings pages.
 
@@ -95,7 +95,6 @@ export interface ScoreInput {
 // Same fallback as before: used only when the server sends no proof_rank.
 export function proofRankOf(listing: ScoreInput, verified: boolean): ProofRank {
   if (listing.proof_rank) return listing.proof_rank
-  const proofCount = photoEvidence(listing).size
   const updatedDays = daysSince(listing.availability_confirmed_at) ?? daysSince(listing.updatedAt) ?? 99
   const score = Math.min(
     100,
@@ -105,7 +104,7 @@ export function proofRankOf(listing: ScoreInput, verified: boolean): ProofRank {
       (listing.tour_photos?.length || listing.has_360_tour ? 15 : 0) +
       (listing.lister_type === 'direct_owner' || listing.lister_type === 'landlord' ? 10 : 0) +
       (listing.nearest_gate ? 10 : 0) +
-      Math.min(15, proofCount * 3) +
+      photoPoints(photoEvidence(listing)) +
       (listing.proof_verified ? 10 : 0) +
       (updatedDays <= 14 ? 10 : 0),
   )
