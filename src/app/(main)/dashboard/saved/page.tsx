@@ -7,6 +7,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
+import RefreshNotice from '@/components/dashboard/RefreshNotice'
 import { RpSection } from '@/components/roofline/RooflinePage'
 import '@/components/roofline/roofline.css'
 import type { ListingData } from '@/components/listings/ListingCard'
@@ -39,7 +40,7 @@ function formatPrice(value: number) {
 }
 
 function SavedContent() {
-  const { data, isLoading: loading } = useTabData<{ listings: ComparableListing[] }>('saved')
+  const { data, isLoading: loading, error, isValidating, mutate } = useTabData<{ listings: ComparableListing[] }>('saved')
   const listings = data?.listings ?? []
   const [selectedIds, setSelectedIds] = useState<string[]>([])
 
@@ -77,7 +78,7 @@ function SavedContent() {
     { label: 'Amenities', values: selectedListings.map((item) => item.amenities?.length ? item.amenities.slice(0, 4).join(', ') : 'Not stated') },
   ]
 
-  const description = loading
+  const description = loading || error
     ? 'Rooms you bookmarked.'
     : listings.length === 0
       ? 'Rooms you bookmark show up here.'
@@ -91,9 +92,10 @@ function SavedContent() {
       description={description}
       actions={selectedIds.length > 0 ? <button type="button" onClick={() => setSelectedIds([])} className="db-btn-ghost">Clear comparison</button> : <Link href="/listings" className="db-btn">Find rooms</Link>}
     >
+      <RefreshNotice subject="saved rooms" error={error} busy={isValidating} retry={mutate} />
       {loading ? (
         <div className="rp-grid" style={{ marginTop: 0 }}>{[1, 2, 3].map((i) => <SfCardSkeleton key={i} />)}</div>
-      ) : listings.length === 0 ? (
+      ) : listings.length === 0 ? error ? null : (
         <div className="rp-empty">
           <p className="rp-empty-t">Nothing saved yet.</p>
           <p className="rp-empty-s">Tap the bookmark on any room to keep it here and compare it with others.</p>

@@ -9,7 +9,7 @@ import AuthShell, { AuthButton, AuthError } from '@/components/auth/AuthShell'
 
 export default function LoginPage() {
   const router = useRouter()
-  const { user, loading: authLoading, setAuth } = useAuth()
+  const { user, loading: authLoading, setAuth, sessionExpired } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -41,7 +41,7 @@ export default function LoginPage() {
       <p className="au-step">Log in</p>
       <h1 className="au-title">Welcome back.</h1>
 
-      <AuthError message={error} />
+      <AuthError message={error || (sessionExpired ? 'Your session expired. Please log in again.' : '')} />
 
       <form className="au-form" onSubmit={handleSubmit}>
         <label className="au-field">

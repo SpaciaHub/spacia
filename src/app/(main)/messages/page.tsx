@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowUp, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
+import RefreshNotice from '@/components/dashboard/RefreshNotice'
 import '@/components/roofline/roofline.css'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
@@ -57,7 +58,7 @@ function Avatar({ name, url }: { name: string; url?: string }) {
 function MessagesContent() {
   const { user } = useAuth()
   const [activeId, setActiveId] = useState<string | null>(null)
-  const { data: conversations = [], isLoading: loading, mutate, error: loadError } = useTabData<Conversation[]>('messages', activeId ? 6000 : 18000)
+  const { data: conversations = [], isLoading: loading, mutate, error: loadError, isValidating } = useTabData<Conversation[]>('messages', activeId ? 6000 : 18000)
   const active = conversations.find(c => c._id === activeId)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -147,7 +148,7 @@ function MessagesContent() {
             <input type="text" placeholder="Search by name or room" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <div className="rp-chat-scroll">
-            {loadError && <p className="db-empty" role="alert">Inbox unavailable. <button onClick={() => void mutate()}>Retry</button></p>}
+            <RefreshNotice subject="your inbox" error={loadError} busy={isValidating} retry={mutate} />
             {loading ? (
               [1, 2, 3].map((n) => <div key={n} className="db-skel" aria-hidden="true" />)
             ) : filtered.length === 0 ? loadError ? null : (

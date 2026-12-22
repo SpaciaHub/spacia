@@ -6,6 +6,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
+import RefreshNotice from '@/components/dashboard/RefreshNotice'
 import { RpNotice, RpSection } from '@/components/roofline/RooflinePage'
 import '@/components/roofline/roofline.css'
 import { api } from '@/lib/api'
@@ -64,7 +65,7 @@ function Title({ r }: { r: Reservation }) {
 
 // ---------------- Student view ----------------
 function StudentView() {
-  const { data: reservations = [], isLoading: loading, mutate } = useTabData<Reservation[]>('studentReservations')
+  const { data: reservations = [], isLoading: loading, mutate, error: loadError, isValidating } = useTabData<Reservation[]>('studentReservations')
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -106,7 +107,8 @@ function StudentView() {
   }
 
   if (loading) return <div>{[1, 2].map((i) => <div key={i} className="db-skel" aria-hidden="true" />)}</div>
-  if (reservations.length === 0) return (
+  const refresh = <RefreshNotice subject="secured rooms" error={loadError} busy={isValidating} retry={mutate} />
+  if (reservations.length === 0) return loadError ? refresh : (
     <div className="rp-empty">
       <p className="rp-empty-t">No secured spaces yet.</p>
       <p className="rp-empty-s">Online deposits are unavailable. You can still arrange viewings.</p>
@@ -162,6 +164,7 @@ function StudentView() {
     <>
       <RpNotice tone="ok">{notice}</RpNotice>
       <RpNotice tone="bad">{error}</RpNotice>
+      {refresh}
       {held.length > 0 && <RpSection label="Deposit held" count={held.length}>{held.map(row)}</RpSection>}
       {rest.length > 0 && <RpSection label="Other reservations" count={rest.length}>{rest.map(row)}</RpSection>}
     </>
@@ -170,7 +173,7 @@ function StudentView() {
 
 // ---------------- Lister view ----------------
 function ListerView() {
-  const { data: reservations = [], isLoading: loading, mutate } = useTabData<Reservation[]>('receivedReservations')
+  const { data: reservations = [], isLoading: loading, mutate, error: loadError, isValidating } = useTabData<Reservation[]>('receivedReservations')
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -206,7 +209,8 @@ function ListerView() {
   }
 
   if (loading) return <div>{[1, 2].map((i) => <div key={i} className="db-skel" aria-hidden="true" />)}</div>
-  if (reservations.length === 0) return (
+  const refresh = <RefreshNotice subject="secured rooms" error={loadError} busy={isValidating} retry={mutate} />
+  if (reservations.length === 0) return loadError ? refresh : (
     <div className="rp-empty">
       <p className="rp-empty-t">No secured rooms yet.</p>
       <p className="rp-empty-s">Student deposits are currently unavailable.</p>
@@ -217,6 +221,7 @@ function ListerView() {
     <>
       <RpNotice tone="ok">{notice}</RpNotice>
       <RpNotice tone="bad">{error}</RpNotice>
+      {refresh}
       <RpSection label="Secured rooms" count={reservations.length}>
         {reservations.map((r) => {
           const busy = updating === r._id

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
+import RefreshNotice from '@/components/dashboard/RefreshNotice'
 import { RpNotice, RpSection } from '@/components/roofline/RooflinePage'
 import '@/components/roofline/roofline.css'
 import { api } from '@/lib/api'
@@ -38,7 +39,7 @@ function when(value: string) {
 
 function ViewingsContent() {
   const { user } = useAuth()
-  const { data: viewings = [], isLoading: loading, mutate, error: loadError } = useTabData<Viewing[]>('viewings', 20000)
+  const { data: viewings = [], isLoading: loading, mutate, error: loadError, isValidating } = useTabData<Viewing[]>('viewings', 20000)
   const [updating, setUpdating] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [now] = useState(() => Date.now())
@@ -63,7 +64,7 @@ function ViewingsContent() {
     .filter((v) => v.status === 'confirmed' && new Date(v.requested_date).getTime() > now)
     .sort((a, b) => new Date(a.requested_date).getTime() - new Date(b.requested_date).getTime())[0]
 
-  const description = loading
+  const description = loading || loadError
     ? isLandlord ? 'Requests from students who want to see your rooms.' : 'Rooms you have asked to see.'
     : isLandlord
       ? pending.length
@@ -81,7 +82,8 @@ function ViewingsContent() {
       description={description}
       actions={!isLandlord ? <Link href="/listings" className="db-btn">Find rooms</Link> : undefined}
     >
-      <RpNotice tone="bad">{error || (loadError ? 'Could not refresh viewings. Check your connection.' : '')}</RpNotice>
+      <RpNotice tone="bad">{error}</RpNotice>
+      <RefreshNotice subject="viewings" error={loadError} busy={isValidating} retry={mutate} />
       {loading ? (
         <div>{[1, 2, 3].map((n) => <div key={n} className="db-skel" aria-hidden="true" />)}</div>
       ) : viewings.length === 0 ? loadError ? null : (

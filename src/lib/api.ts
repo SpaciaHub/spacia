@@ -14,6 +14,18 @@ export interface AiProofResult {
   analyzed_at: string
 }
 
+export const SESSION_EXPIRED = 'spacia:session-expired'
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+export function retryRead(error: unknown) {
+  return error instanceof ApiError && (error.status === 0 || error.status === 408 || error.status >= 500)
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
 
@@ -28,12 +40,21 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       },
     })
   } catch {
-    throw new Error('Could not reach Spacia. Check your internet connection and try again.')
+    throw new ApiError('Could not reach Spacia. Please try again.', 0)
   }
 
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.message || 'Request failed')
-  return data
+  if (!res.ok) {
+    // A delayed rejection from an old session must not log out a new one.
+    if (res.status === 401 && token && token === localStorage.getItem('token')) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED))
+    }
+    const data = await res.json().catch(() => null)
+    throw new ApiError(data?.message || 'Request failed', res.status)
+  }
+  if (res.status === 204) return undefined as T
+  return res.json().catch(() => {
+    throw new ApiError('Spacia returned an incomplete response. Please try again.', 502)
+  })
 }
 
 export const api = {
