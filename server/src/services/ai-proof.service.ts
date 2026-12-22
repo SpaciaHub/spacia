@@ -4,6 +4,44 @@ import { PhotoArea, PhotoEvidence, photoAreas } from '../utils/photoEvidence'
 
 type Scan = { provider: string; evidence?: { photo: number; detected: string[] }[] }
 
+// Only these fixed messages can reach admins. Provider errors can echo URLs or credentials.
+const failures = {
+  missing_key: 'Set OPENAI_API_KEY on the API service and redeploy.',
+  auth: 'OpenAI rejected the API credentials. Check the key and project access.',
+  access: 'OpenAI denied access. Check project permissions and model access.',
+  model: 'OpenAI could not find the configured vision model.',
+  billing: 'OpenAI reported a billing or usage limit. Check the key’s project and credit balance.',
+  rate_limit: 'OpenAI rate limit reached. Wait a minute before scanning again.',
+  image: 'OpenAI could not read a listing image.',
+  input: 'Scan requires 1 to 20 supported listing photo URLs.',
+  request: 'OpenAI rejected the photo analysis request.',
+  service: 'OpenAI is temporarily unavailable.',
+  timeout: 'The photo analysis timed out.',
+  network: 'The server could not reach OpenAI.',
+  refusal: 'The model declined to analyze these photos.',
+  output: 'The model did not return one valid result for each photo.',
+} as const
+
+class ScanError extends Error {
+  constructor(readonly reason: keyof typeof failures, readonly status?: number) {
+    super(failures[reason])
+  }
+}
+
+async function providerFailure(response: Response) {
+  const status = response.status
+  const body = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null
+  const code = body?.error?.code ?? ''
+  if (status === 401) return new ScanError('auth', status)
+  if (status === 403) return new ScanError('access', status)
+  if (status === 404) return new ScanError('model', status)
+  if (status === 402 || /quota|billing|balance|spend_limit|usage_limit/.test(code)) return new ScanError('billing', status)
+  if (status === 429) return new ScanError('rate_limit', status)
+  if (status >= 500) return new ScanError('service', status)
+  if (/image/.test(code) || /download|invalid image/i.test(body?.error?.message ?? '')) return new ScanError('image', status)
+  return new ScanError('request', status)
+}
+
 function manualReview() {
   return {
     score: 0, status: 'review' as const, provider: 'heuristic' as const,
@@ -29,6 +67,7 @@ function assessment(evidence: PhotoEvidence[], total: number) {
 }
 
 function safePhoto(raw: string) {
+  if (!URL.canParse(raw)) return false
   const url = new URL(raw)
   const cloud = process.env.CLOUDINARY_CLOUD_NAME
   return url.protocol === 'https:' && !url.port && !url.username && !url.password &&
@@ -40,14 +79,15 @@ function safePhoto(raw: string) {
 
 // Only the images go to the model. Never pass claims, addresses or agent details.
 // Every photo must have exactly one numbered result, including empty results.
-async function scan(photos: string[]): Promise<PhotoEvidence[] | null> {
-  const apiKey = process.env.OPENAI_API_KEY?.trim()
-  if (!apiKey || !photos.length || photos.length > 20 || !photos.every(safePhoto)) return null
+async function scan(photos: string[]): Promise<PhotoEvidence[]> {
+  const apiKey = process.env.OPENAI_API_KEY?.trim().replace(/^(['"])(.*)\1$/, '$2').trim()
+  if (!apiKey) throw new ScanError('missing_key')
+  if (!photos.length || photos.length > 20 || !photos.every(safePhoto)) throw new ScanError('input')
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST', signal: AbortSignal.timeout(25000),
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.OPENAI_VISION_MODEL || 'gpt-4o-mini',
+      model: process.env.OPENAI_VISION_MODEL?.trim() || 'gpt-4o-mini',
       store: false,
       response_format: {
         type: 'json_schema',
@@ -76,27 +116,40 @@ async function scan(photos: string[]): Promise<PhotoEvidence[] | null> {
       ],
     }),
   })
-  if (!response.ok) return null
+  if (!response.ok) throw await providerFailure(response)
   const data = await response.json() as { choices?: { finish_reason: string; message: { content: string; refusal?: string } }[] }
   const choice = data.choices?.[0]
-  if (choice?.finish_reason !== 'stop' || choice.message.refusal) return null
+  if (choice?.message?.refusal) throw new ScanError('refusal')
+  if (choice?.finish_reason !== 'stop' || !choice.message?.content) throw new ScanError('output')
   const result = JSON.parse(choice.message.content).photos
-  if (!Array.isArray(result) || result.length !== photos.length) return null
+  if (!Array.isArray(result) || result.length !== photos.length) throw new ScanError('output')
   const seen = new Set<number>()
   const evidence: PhotoEvidence[] = []
   for (const { photo, detected } of result) {
     if (!Number.isInteger(photo) || photo < 1 || photo > photos.length || seen.has(photo) ||
-      !Array.isArray(detected) || !detected.every((k: PhotoArea) => photoAreas.includes(k))) return null
+      !Array.isArray(detected) || !detected.every((k: PhotoArea) => photoAreas.includes(k))) throw new ScanError('output')
     seen.add(photo)
     evidence.push({ photo, detected: [...new Set<PhotoArea>(detected)] })
   }
   return evidence.sort((a, b) => a.photo - b.photo)
 }
 
-export async function analyzeUploadedPhotos(photos: string[], owner?: string) {
+async function checkPhotos(photos: string[]) {
   try {
-    const evidence = await scan(photos)
-    if (!evidence) return manualReview()
+    return await scan(photos)
+  } catch (error) {
+    const failure = error instanceof ScanError ? error : new ScanError(
+      error instanceof SyntaxError ? 'output' : error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network'
+    )
+    console.warn('[photo-check]', failure.reason, failure.status ?? '-')
+    return failure
+  }
+}
+
+export async function analyzeUploadedPhotos(photos: string[], owner?: string) {
+  const evidence = await checkPhotos(photos)
+  if (evidence instanceof ScanError) return manualReview()
+  try {
     if (owner) {
       const expiresAt = new Date(Date.now() + 7 * 86400000)
       await PhotoCheck.bulkWrite(evidence.map(({ photo, detected }) => ({
@@ -108,6 +161,7 @@ export async function analyzeUploadedPhotos(photos: string[], owner?: string) {
     }
     return assessment(evidence, photos.length)
   } catch {
+    console.warn('[photo-check] failed to save upload evidence')
     return manualReview()
   }
 }
@@ -134,10 +188,13 @@ export async function savedPhotoCheck(owner: string, photos: string[], previous?
 export async function analyzeListingMedia(listingId: string) {
   const listing = await Listing.findById(listingId)
   if (!listing) return null
-  const result = await analyzeUploadedPhotos(listing.photos)
-  if (result.provider === 'heuristic' && listing.ai_proof?.provider === 'openai') return listing
-  return Listing.findOneAndUpdate(
+  const evidence = await checkPhotos(listing.photos)
+  if (evidence instanceof ScanError) {
+    return { listing, scanError: { code: evidence.reason, message: evidence.message, status: evidence.status } }
+  }
+  const updated = await Listing.findOneAndUpdate(
     { _id: listing._id, photos: listing.photos, updatedAt: listing.updatedAt },
-    { ai_proof: result }, { new: true }
+    { ai_proof: assessment(evidence, listing.photos.length) }, { new: true }
   )
+  return updated ? { listing: updated } : null
 }

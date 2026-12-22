@@ -145,7 +145,11 @@ function AdminListingsContent() {
     setError('')
     setUpdatingId(id)
     try {
-      const updated = await adminRequest(`/admin/listings/${id}/analyze-proof`, { method: 'POST' }) as AdminListing
+      const updated = await adminRequest(`/admin/listings/${id}/analyze-proof`, { method: 'POST' }) as AdminListing & { scan_error?: { message: string } }
+      if (updated.scan_error) {
+        setError(updated.scan_error.message + ' The listing was not changed.')
+        return
+      }
       setListings((prev) => prev.map((l) => l._id === id ? { ...l, ...updated } : l))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Listing request failed.')

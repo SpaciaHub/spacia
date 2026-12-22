@@ -449,11 +449,12 @@ export async function updateListingProof(req: AuthRequest, res: Response) {
 
 export async function analyzeListingProof(req: AuthRequest, res: Response) {
   try {
-    const listing = await analyzeListingMedia(String(req.params.id))
-    if (!listing) return res.status(404).json({ message: 'Listing not found' })
+    const result = await analyzeListingMedia(String(req.params.id))
+    if (!result) return res.status(404).json({ message: 'Listing not found or changed during scan' })
+    const { listing, scanError } = result
 
     await listing.populate('landlord_id', 'full_name email verification_status')
-    res.json(listing)
+    res.json(scanError ? { ...listing.toObject(), scan_error: scanError } : listing)
   } catch (err) {
     console.error(err)
     res.status(500).json({ message: 'AI proof analysis failed' })

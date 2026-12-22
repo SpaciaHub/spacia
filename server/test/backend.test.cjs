@@ -428,6 +428,33 @@ test('reservation transactions, charge callbacks, publication and signup', {
         assert.equal((await analyzeUploadedPhotos([urls[0]])).provider, 'heuristic')
         const preserved = await request(reviewer, '/admin' + path + '/analyze-proof', 'POST')
         assert.deepEqual(preserved.ai_proof.detected, ['meter'])
+        assert.equal(preserved.scan_error.code, 'input')
+        const demo = await create({ photos: photos.map((_, i) => 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14a' + i + '?w=1200') })
+        const scanDemo = () => request(reviewer, '/admin/listings/' + demo._id + '/analyze-proof', 'POST')
+        global.fetch = async () => reply(photos.map((_, i) => ({ photo: i + 1, detected: i ? [] : ['bedroom'] })))
+        const scanned = await scanDemo()
+        assert.equal(scanned.scan_error, undefined)
+        assert.equal(scanned.ai_proof.provider, 'openai')
+        assert.equal(scanned.ai_proof.evidence.length, 5)
+        for (const [status, code, reason] of [
+          [401, 'invalid_api_key', 'auth'], [429, 'insufficient_quota', 'billing'],
+          [429, 'rate_limit_exceeded', 'rate_limit'], [400, 'invalid_image_url', 'image'],
+        ]) {
+          global.fetch = async () => Response.json({ error: { code, message: 'private provider detail' } }, { status })
+          const failed = await scanDemo()
+          assert.equal(failed.scan_error.code, reason)
+          assert.equal(failed.scan_error.status, status)
+          assert.equal(failed.updatedAt, scanned.updatedAt)
+          assert.deepEqual(failed.ai_proof, scanned.ai_proof)
+          assert.ok(!JSON.stringify(failed).includes('private provider detail'))
+        }
+        global.fetch = async () => reply([])
+        assert.equal((await scanDemo()).scan_error.code, 'output')
+        delete process.env.OPENAI_API_KEY
+        assert.equal((await scanDemo()).scan_error.code, 'missing_key')
+        const savedDemo = await Listing.findById(demo._id).lean()
+        assert.equal(savedDemo.scan_error, undefined)
+        assert.equal(savedDemo.ai_proof.provider, 'openai')
         assert.equal(preserved.suspicious, false)
       } finally {
         global.fetch = oldFetch
