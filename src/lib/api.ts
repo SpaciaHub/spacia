@@ -26,7 +26,7 @@ export function retryRead(error: unknown) {
   return error instanceof ApiError && (error.status === 0 || error.status === 408 || error.status >= 500)
 }
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function apiResponse(path: string, options: RequestInit = {}) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
 
   let res: Response
@@ -34,7 +34,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
@@ -51,6 +51,11 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     const data = await res.json().catch(() => null)
     throw new ApiError(data?.message || 'Request failed', res.status)
   }
+  return res
+}
+
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await apiResponse(path, options)
   if (res.status === 204) return undefined as T
   return res.json().catch(() => {
     throw new ApiError('Spacia returned an incomplete response. Please try again.', 502)
@@ -110,7 +115,11 @@ export const api = {
     getAll: () => request('/conversations'),
     getOne: (id: string) => request(`/conversations/${id}`),
     start: (body: object) => request('/conversations', { method: 'POST', body: JSON.stringify(body) }),
-    send: (id: string, body: object) => request(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify(body) }),
+    send: (id: string, body: object) => request(`/conversations/${id}/messages`, { method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }),
+    photo: async (id: string, photo: string, preview: boolean, signal: AbortSignal) =>
+      (await apiResponse(`/conversations/${id}/photos/${photo}${preview ? '?preview=1' : ''}`, { signal, cache: 'no-store' })).blob(),
+    reportPhoto: (id: string, photo: string, reason: string, details: string) =>
+      request(`/conversations/${id}/photos/${photo}/report`, { method: 'POST', body: JSON.stringify({ reason, details }) }),
   },
   viewings: {
     request: (body: object) => request('/viewings', { method: 'POST', body: JSON.stringify(body) }),

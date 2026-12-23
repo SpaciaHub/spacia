@@ -9,6 +9,9 @@ interface Report {
   _id: string
   reason: string
   details?: string
+  conversation_id?: string
+  message_id?: string
+  photo_number?: number
   status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
   reporter_id?: { full_name: string; email: string }
   reported_user_id?: { full_name: string; email: string }
@@ -155,6 +158,12 @@ function ReportsContent() {
               {selected.details && <p className="ad-text">{selected.details}</p>}
 
               <dl className="ad-kv">
+                {selected.conversation_id && (
+                  <div>
+                    <dt>Chat photo {selected.photo_number}</dt>
+                    <dd className="break-all">Conversation: {selected.conversation_id}<small>Message: {selected.message_id}</small></dd>
+                  </div>
+                )}
                 {selected.reported_listing_id && (
                   <div>
                     <dt>Listing</dt>

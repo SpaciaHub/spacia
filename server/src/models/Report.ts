@@ -4,6 +4,10 @@ export interface IReport extends Document {
   reporter_id: mongoose.Types.ObjectId
   reported_user_id?: mongoose.Types.ObjectId
   reported_listing_id?: mongoose.Types.ObjectId
+  conversation_id?: mongoose.Types.ObjectId
+  message_id?: mongoose.Types.ObjectId
+  photo_number?: number
+  details?: string
   reason: 'scam' | 'misleading' | 'harassment' | 'fake_listing' | 'hidden_fee' | 'wrong_location' | 'already_rented' | 'unsafe_agent' | 'price_changed' | 'photos_dont_match' | 'other'
   evidence_url?: string
   notes?: string
@@ -16,6 +20,10 @@ const ReportSchema = new Schema<IReport>({
   reporter_id: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   reported_user_id: { type: Schema.Types.ObjectId, ref: 'User' },
   reported_listing_id: { type: Schema.Types.ObjectId, ref: 'Listing' },
+  conversation_id: { type: Schema.Types.ObjectId, ref: 'Conversation' },
+  message_id: Schema.Types.ObjectId,
+  photo_number: Number,
+  details: String,
   reason: {
     type: String,
     enum: ['scam', 'misleading', 'harassment', 'fake_listing', 'hidden_fee', 'wrong_location', 'already_rented', 'unsafe_agent', 'price_changed', 'photos_dont_match', 'other'],

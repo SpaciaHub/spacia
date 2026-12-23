@@ -5,7 +5,7 @@ import { useTabData } from '@/lib/useTabData'
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUp, Search } from 'lucide-react'
+import { ArrowLeft, Camera, Search } from 'lucide-react'
 import RequireAuth from '@/components/auth/RequireAuth'
 import DashboardShell from '@/components/dashboard/DashboardShell'
 import RefreshNotice from '@/components/dashboard/RefreshNotice'
@@ -13,12 +13,10 @@ import '@/components/roofline/roofline.css'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/lib/api'
 
-interface Message {
-  _id: string
-  sender_id: string
-  content: string
-  created_at: string
-}
+import ChatComposer, { proofLabel, type ChatMessage } from '@/components/messages/ChatComposer'
+import ChatPhotos from '@/components/messages/ChatPhotos'
+import { areas } from '@/lib/photoEvidence'
+import '@/components/messages/chat.css'
 
 interface Participant {
   _id: string
@@ -31,7 +29,7 @@ interface Conversation {
   student_id: Participant
   landlord_id: Participant
   listing_id?: { _id: string; title: string; photos: string[]; price_per_year: number }
-  messages: Message[]
+  messages: ChatMessage[]
   last_message_at: string
   student_read_at?: string
   landlord_read_at?: string
@@ -60,13 +58,15 @@ function MessagesContent() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const { data: conversations = [], isLoading: loading, mutate, error: loadError, isValidating } = useTabData<Conversation[]>('messages', activeId ? 6000 : 18000)
   const active = conversations.find(c => c._id === activeId)
-  const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
+  const [reply, setReply] = useState<ChatMessage>()
+  const [composing, setComposing] = useState(false)
   const [search, setSearch] = useState('')
-  const [error, setError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-
+  const answers = new Map<string, ChatMessage>()
+  for (const message of active?.messages ?? []) {
+    if (message.proof_reply_to) answers.set(message.proof_reply_to, message)
+  }
+  const pending = active?.messages.filter(m => m.proof_request && !answers.has(m._id)) ?? []
 
   function unread(c: Conversation) {
     const last = c.messages.at(-1)
@@ -98,31 +98,11 @@ function MessagesContent() {
     return (mine ? 'You: ' : '') + last.content
   }
 
-  async function handleSend(e: React.FormEvent) {
-    e.preventDefault()
-    if (!text.trim() || !active || sending) return
-    setSending(true)
-    setError('')
-    try {
-      const updated = await api.messages.send(active._id, { content: text }) as Conversation
-      await mutate((prev = []) => [updated, ...prev.filter(c => c._id !== updated._id)], { revalidate: false })
-      setText(current => current === text ? '' : current)
-      inputRef.current?.focus()
-    } catch {
-      setError('Message not sent. Try again.')
-    }
-    finally { setSending(false) }
-  }
-
-  function handleSelect(conv: Conversation) {
-    setActiveId(conv._id)
-    setText('')
-    setError('')
-  }
-
-  function closeConversation() {
-    setActiveId(null)
-    setText('')
+  function handleSelect(conv?: Conversation) {
+    if (conv?._id === activeId) return
+    setActiveId(conv?._id ?? null)
+    setReply(undefined)
+    setComposing(false)
   }
 
   const filtered = conversations.filter((c) => {
@@ -178,9 +158,9 @@ function MessagesContent() {
         </div>
 
         {active && other ? (
-          <div className="rp-thread">
+          <div className="rp-thread" key={active._id}>
             <div className="rp-thread-h">
-              <button type="button" onClick={closeConversation} className="rp-thread-back" aria-label="Back to conversations">
+              <button type="button" onClick={() => handleSelect()} className="rp-thread-back" aria-label="Back to conversations">
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <Avatar name={other.full_name} url={other.avatar_url} />
@@ -194,25 +174,41 @@ function MessagesContent() {
               {active.messages.length === 0 && <p className="rp-day">Say hello. Ask about the room, the fees or a viewing time.</p>}
               {active.messages.map((msg, i) => {
                 const mine = msg.sender_id === user?.id
+                const answer = answers.get(msg._id)
+                const original = msg.proof_reply_to ? active.messages.find(item => item._id === msg.proof_reply_to) : undefined
+                const category = msg.proof_request ?? original?.proof_request
+                const label = category && areas[category]
+                const autoText = msg.proof_request ? 'Photo requested: ' + label
+                  : original ? 'Photo proof: ' + label : msg.photos?.length === 1 ? 'Photo' : String(msg.photos?.length) + ' photos'
                 const showTime = i === 0 || new Date(msg.created_at).getTime() - new Date(active.messages[i - 1].created_at).getTime() > 5 * 60 * 1000
                 return (
                   <div key={msg._id ?? i} className="contents">
                     {showTime && <p className="rp-day">{formatTime(msg.created_at)}</p>}
-                    <p className={`rp-msg ${mine ? 'me' : 'them'}`}>{msg.content}</p>
+                    <div className={`rp-msg ${mine ? 'me' : 'them'} ${label || msg.photos?.length ? 'chat-media' : ''}`}>
+                      {label && <div className="chat-proof">
+                        <strong>{msg.proof_request ? 'Photo requested' : 'Photo proof'}: {label}</strong>
+                        <span>{proofLabel(msg.proof_request ? answer : msg)}</span>
+                        {msg.proof_request && !answer && isLister && !mine && (
+                          <button type="button" disabled={composing} title={composing ? 'Finish the current message first' : 'Reply with photos'} onClick={() => setReply(msg)}>
+                            <Camera size={16} />Reply with photos
+                          </button>
+                        )}
+                      </div>}
+                      {!!msg.photos?.length && <ChatPhotos id={active._id} photos={msg.photos} mine={mine} match={msg.proof_photo} />}
+                      {(!(label || msg.photos?.length) || msg.content !== autoText) && <p>{msg.content}</p>}
+                    </div>
                   </div>
                 )
               })}
               <div ref={bottomRef} />
             </div>
 
-            {error && <p role="alert" className="rp-notice bad" style={{ margin: '0 0 0 28px', paddingTop: 10 }}><span className="rp-notice-dot" aria-hidden="true" />{error}</p>}
-            <form onSubmit={handleSend} className="rp-compose">
-              <label className="sr-only" htmlFor="rp-compose-input">Message</label>
-              <input id="rp-compose-input" ref={inputRef} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${other.full_name.split(' ')[0]}…`} autoComplete="off" />
-              <button type="submit" className="rp-send" disabled={sending || !text.trim()} aria-label="Send">
-                <ArrowUp className="h-4 w-4" />
-              </button>
-            </form>
+            <ChatComposer key={active._id} id={active._id} student={user?.role === 'student'} other={other.full_name}
+              pending={pending} reply={reply} cancelReply={() => setReply(undefined)} onBusy={setComposing}
+              onSent={async result => {
+                const updated = result as Conversation
+                await mutate((prev = []) => [updated, ...prev.filter(c => c._id !== updated._id)], { revalidate: false })
+              }} />
           </div>
         ) : (
           <div className="rp-thread blank rp-blank">

@@ -15,7 +15,7 @@ const sections = [
   },
   {
     title: 'Messages and safety',
-    body: 'In-app messages and viewing records may be reviewed when investigating reports, disputes, suspected fraud, harassment, fake listings, or platform abuse.',
+    body: 'Chat photos are stored on Cloudinary and accessible in Spacia only to the two participants. Photos sent as a reply to a proof request are also processed by OpenAI to check for the requested feature. Ordinary chat photos are not sent for AI analysis. Reports share the photo reference and your description with moderators. Messages and viewing records may be reviewed when investigating reports or disputes.',
   },
   {
     title: 'Payments and verification providers',

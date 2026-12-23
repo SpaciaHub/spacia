@@ -271,12 +271,14 @@ function ListingsContent() {
                 <p className="-rotate-2 font-hand text-3xl text-[var(--mo-signal)]">nothing here yet…</p>
                 <p className="mt-4 max-w-md text-2xl font-semibold leading-tight tracking-[-0.03em] text-ink">No rooms match these filters.</p>
                 <p className="mt-2 max-w-md text-ink-muted">Try another gate, a wider price range or a longer walk.</p>
-                {interestSchool?.count === 0 && <SchoolInterest code={interestSchool.code} />}
-                {activeFilterCount > 0 && (
-                  <button type="button" onClick={clearFilters} className="mt-6 rounded-full bg-[var(--mo-signal)] px-5 py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] hover:opacity-90">
-                    Clear filters
-                  </button>
-                )}
+                <div className="mt-6 flex flex-wrap items-center gap-3 [&>*]:!mt-0">
+                  {interestSchool?.count === 0 && <SchoolInterest code={interestSchool.code} />}
+                  {activeFilterCount > 0 && (
+                    <button type="button" onClick={clearFilters} className="rounded-full bg-[var(--mo-signal)] px-5 py-2.5 text-sm font-semibold text-[var(--mo-on-signal)] hover:opacity-90">
+                      Clear filters
+                    </button>
+                  )}
+                </div>
               </motion.div>
             ) : (
               <motion.div key={`grid-${page}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

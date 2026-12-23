@@ -671,6 +671,87 @@ test('reservation transactions, charge callbacks, publication and signup', {
     const seen = { last_message_at: chats.map(c => c.last_message_at).sort().at(-1) }
     await request(agent, readPath, 'PATCH', seen, 404)
     await request(actor, readPath, 'PATCH', seen)
+    await t.test('private chat photos, participant access, proof requests and reports', async t => {
+      const store = require('../src/services/chat-photos')
+      const Report = require('../src/models/Report').default
+      const image = await require('sharp')({ create: { width: 48, height: 32, channels: 3, background: 'white' } }).png().toBuffer()
+      const media = new Map()
+      t.mock.method(store, 'storeChatPhoto', async (id, bytes) => { media.set(id, bytes) })
+      t.mock.method(store, 'readChatPhoto', async id => media.get(id))
+      t.mock.method(store, 'discardChatPhotos', async ids => ids.forEach(id => media.delete(id)))
+      const oldFetch = global.fetch
+      const env = process.env
+      process.env = { ...env, OPENAI_API_KEY: 'test-only' }
+      t.after(() => { global.fetch = oldFetch; process.env = env })
+      let scans = 0
+      global.fetch = async (url, options) => {
+        scans++
+        const body = JSON.parse(options.body)
+        assert.equal(body.store, false)
+        assert.match(body.messages[1].content[1].image_url.url, /^data:image\/jpeg;base64,/)
+        assert.ok(!options.body.includes('private caption'))
+        return Response.json({ choices: [{ finish_reason: 'stop', message: {
+          content: JSON.stringify({ photos: [{ photo: 1, detected: ['meter'] }] }),
+        } }] })
+      }
+      const form = (reply, count = 1, bytes = image) => {
+        const body = new FormData()
+        body.append('content', 'private caption')
+        if (reply) body.append('proof_reply_to', reply)
+        for (let i = 0; i < count; i++) body.append('photos', new Blob([bytes], { type: 'image/png' }), 'x.png')
+        return body
+      }
+      const thread = '/messages/' + chats[0]._id
+      const post = (who, body, status = 200) => request(who, thread + '/messages', 'POST', body, status)
+      const originalProof = (await Listing.findById(win._id).lean()).ai_proof
+      await post(agent, form(), 404)
+      await post(visitor, form(null, 6), 400)
+      await post(visitor, form(null, 1, Buffer.from('invalid')), 400)
+      await post(actor, { proof_request: 'meter' }, 403)
+      await post(visitor, { proof_request: 'anything' }, 400)
+      const ordinary = (await post(visitor, form(null, 5))).messages.at(-1)
+      assert.equal(ordinary.photos.length, 5)
+      assert.equal(scans, 0)
+      const path = thread + '/photos/' + ordinary.photos[0]
+      for (const participant of [actor, visitor]) {
+        const photo = await request(participant, path, 'GET', undefined, null)
+        assert.equal(photo.status, 200)
+        assert.equal(photo.headers.get('content-type'), 'image/jpeg')
+        assert.match(photo.headers.get('cache-control'), /no-store/)
+        assert.equal(Buffer.from(await photo.arrayBuffer()).toString('hex', 0, 2), 'ffd8')
+      }
+      await request(agent, path, 'GET', undefined, 404)
+      await request(reviewer, path + '?preview=1', 'GET', undefined, 404)
+      const report = { reason: 'misleading', details: 'not this room' }
+      await request(agent, path + '/report', 'POST', report, 404)
+      await request(visitor, path + '/report', 'POST', report, 404)
+      await request(actor, path + '/report', 'POST', report, 201)
+      await request(actor, path + '/report', 'POST', report, 201)
+      const reports = await Report.find({ message_id: ordinary._id })
+      assert.equal(reports.length, 1)
+      assert.equal(String(reports[0].reported_user_id), visitor.id)
+      const ask = async area => (await post(visitor, { proof_request: area })).messages.at(-1)._id
+      const id = await ask('meter')
+      await post(visitor, { proof_request: 'meter' }, 409)
+      await post(visitor, form(id), 403)
+      await post(actor, { content: 'fake', proof_reply_to: id }, 400)
+      await post(actor, form(ordinary._id), 400)
+      const answer = (await post(actor, form(id))).messages.at(-1)
+      assert.equal(answer.proof_result, 'matched')
+      assert.equal(answer.proof_photo, 1)
+      await post(actor, form(id), 409)
+      assert.equal(scans, 1)
+      const noMatch = await post(actor, form(await ask('bedroom')))
+      assert.equal(noMatch.messages.at(-1).proof_result, 'not_detected')
+      global.fetch = async () => new Response(null, { status: 503 })
+      const unavailable = await post(actor, form(await ask('water_source')))
+      assert.equal(unavailable.messages.at(-1).proof_result, 'unavailable')
+      assert.equal(unavailable.messages.at(-1).photos.length, 1)
+      const forged = await post(actor, { content: 'text only', photos: ['foo'], proof_result: 'matched' })
+      assert.equal(forged.messages.at(-1).photos, undefined)
+      assert.equal(forged.messages.at(-1).proof_result, undefined)
+      assert.deepEqual((await Listing.findById(win._id).lean()).ai_proof, originalProof)
+    })
     const slot = { listing_id: win._id, requested_date: new Date(Date.now() + 7200000).toISOString() }
     await request(visitor, '/viewings', 'POST', msg, 400)
     const requests = await Promise.all([1, 2].map(() => request(visitor, '/viewings', 'POST', slot, null)))
